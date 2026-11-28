@@ -72,7 +72,7 @@ git submodule update --init third_party/zxing-cpp             # once per checkou
 cd android
 echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties   # once per checkout
 ./gradlew assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r --user current app/build/outputs/apk/debug/app-debug.apk
 ```
 
 iOS: the Xcode project is generated, not committed. The simulator has no

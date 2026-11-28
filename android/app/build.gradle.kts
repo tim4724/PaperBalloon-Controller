@@ -150,6 +150,14 @@ android {
       // dialogs settle instantly instead of racing the screenshot capture.
       animationsDisabled = true
     }
+
+    installation {
+        // pm's default is INSTALL_ALL_USERS, so installDebug and connected tests
+        // would show up in every user on the device. "current" is whoever is in
+        // the foreground. `adb install` does not read this; that command has to
+        // pass the same flag itself.
+        installOptions.addAll(listOf("--user", "current"))
+    }
 }
 
 kotlin {
