@@ -753,14 +753,15 @@ private fun HomeTopBar(profile: Profile, onEditProfile: () -> Unit, onOpenAbout:
   }
 }
 
-// Tactile press feedback shared by the tappable cards: a subtle spring scale-down
-// while held, matching iOS's PressableCardButtonStyle.
+private const val GAME_CARD_PRESSED_SCALE = 0.98f
+private val CARD_PRESS_SPRING = spring<Float>(stiffness = Spring.StiffnessMediumLow)
+
 @Composable
-private fun rememberPressScale(interaction: MutableInteractionSource): State<Float> {
+private fun rememberPressScale(interaction: MutableInteractionSource, pressedScale: Float): State<Float> {
   val pressed by interaction.collectIsPressedAsState()
   return animateFloatAsState(
-    targetValue = if (pressed) 0.97f else 1f,
-    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+    targetValue = if (pressed) pressedScale else 1f,
+    animationSpec = CARD_PRESS_SPRING,
     label = "cardPress",
   )
 }
@@ -855,7 +856,7 @@ private fun RoomCard(
   onClick: () -> Unit,
 ) {
   val interaction = remember { MutableInteractionSource() }
-  val scale by rememberPressScale(interaction)
+  val scale by rememberPressScale(interaction, pressedScale = 0.97f)
   val onCard = MaterialTheme.colorScheme.onSurface
   // "Wohnzimmer · Apple TV" — which box, on its own line. Either half may be missing.
   val locator = listOfNotNull(label.ifBlank { null }, deviceName(platform)).joinToString(" · ")
@@ -1135,7 +1136,10 @@ private fun GameCard(
   onOpen: (Game) -> Unit,
 ) {
   val interaction = remember { MutableInteractionSource() }
-  val scale by rememberPressScale(interaction)
+  val scale by rememberPressScale(interaction, GAME_CARD_PRESSED_SCALE)
+  val tapScale = remember { Animatable(1f) }
+  val scope = rememberCoroutineScope()
+  val haptics = LocalHapticFeedback.current
   val art = rememberArt(game.art)
   // Whether the art is light where the status bar's icon row crosses this poster; null
   // while the bar is elsewhere (the card body is the theme's own tone) or the art hasn't
@@ -1151,12 +1155,22 @@ private fun GameCard(
   }
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
   Card(
-    onClick = { onOpen(game) },
+    onClick = {
+      haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+      // In a scroll container a quick tap can emit press and release in the same
+      // frame. Give the accepted click its own rebound as the sheet opens.
+      scope.launch {
+        tapScale.snapTo(GAME_CARD_PRESSED_SCALE)
+        tapScale.animateTo(1f, CARD_PRESS_SPRING)
+      }
+      onOpen(game)
+    },
     modifier = modifier
       .fillMaxWidth()
       .graphicsLayer {
-        scaleX = scale
-        scaleY = scale
+        val cardScale = minOf(scale, tapScale.value)
+        scaleX = cardScale
+        scaleY = cardScale
         compositingStrategy = posterCompositing
       }
       .background(MaterialTheme.colorScheme.glass, MaterialTheme.shapes.large),
