@@ -1018,6 +1018,7 @@ private struct SkyBackdrop: View {
     // Whether the fleet and the stars are on screen: scrolled past them, nothing moving shows.
     @State private var fleetInView = true
     @State private var starsInView = true
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
     // Per balloon: a tap's count (the swing's trigger) and which way it pushed, and its
     // slips (that animation's trigger) and when it last slipped.
     @State private var swings = [Int](repeating: 0, count: Self.fleet.count)
@@ -1101,7 +1102,7 @@ private struct SkyBackdrop: View {
     /// night the stars.
     private var ticking: Bool {
         moving && (fleetInView || scheme == .dark && starsInView)
-            && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
+            && !reduceMotion && !lowPower
     }
 
     var body: some View {
@@ -1115,130 +1116,90 @@ private struct SkyBackdrop: View {
         let height = Self.above + Self.paper
         GeometryReader { geo in
             let width = geo.size.width
-            TimelineView(.animation(paused: !ticking)) { timeline in
-                let t = (heldAt ?? timeline.date).timeIntervalSince(clockStart)
-                ZStack(alignment: .topLeading) {
-                    LinearGradient(
-                        stops: dark ? [
-                            .init(color: PBPalette.skyNight[0], location: (Self.above + Self.screenTop) / height),
-                            .init(color: PBPalette.skyNight[1], location: (Self.above + Self.nightMid) / height),
-                            .init(color: PBPalette.skyNight[2], location: (Self.above + Self.nightHorizon) / height),
-                            .init(color: palette.background, location: 1),
-                        ] : [
-                            .init(color: PBPalette.skyLight[0], location: (Self.above + Self.screenTop) / height),
-                            .init(color: PBPalette.skyLight[1], location: (Self.above + Self.horizon) / height),
-                            .init(color: palette.background, location: 1),
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .frame(width: width, height: height)
-                    if dark {
-                        Canvas { context, _ in
-                            for (i, star) in Self.stars.enumerated() {
-                                // Every third star twinkles, each on its own slow beat.
-                                let opacity = i % 3 == 0
-                                    ? 0.45 + 0.3 * sin(t * 2 * .pi / (2.4 + Double(i % 4) * 0.6) + Double(i))
-                                    : 0.75
-                                context.fill(Circle().path(in: CGRect(x: star.x * width - star.r,
-                                                                      y: star.y - Self.starBand.top - star.r,
-                                                                      width: star.r * 2, height: star.r * 2)),
-                                             with: .color(palette.onSurface.opacity(opacity)))
-                            }
-                            if let at = shootingStarAt {
-                                // A streak falling right at 25°: its tail grows as it goes, and it
-                                // flares and fades.
-                                let p = timeline.date.timeIntervalSince(at) / Self.shootingStarDuration
-                                if p > 0, p < 1 {
-                                    let (dx, dy) = (cos(Self.shootingStarAngle), sin(Self.shootingStarAngle))
-                                    let head = CGPoint(x: shootingFrom.x * width + dx * 260 * p,
-                                                       y: Self.screenTop - Self.starBand.top + shootingFrom.y + dy * 260 * p)
-                                    let tailLength = min(1, p * 3) * 90
-                                    let tail = CGPoint(x: head.x - dx * tailLength, y: head.y - dy * tailLength)
-                                    var streak = Path()
-                                    streak.move(to: tail)
-                                    streak.addLine(to: head)
-                                    context.stroke(streak, with: .linearGradient(
-                                        Gradient(colors: [.clear, palette.onSurface.opacity(sin(p * .pi))]),
-                                        startPoint: tail, endPoint: head),
-                                        style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                                }
-                            }
-                        }
-                        .frame(width: width, height: Self.starBand.height)
-                        .offset(y: Self.above + Self.starBand.top)
-                    } else {
-                        ForEach(Self.clouds.indices, id: \.self) { i in
-                            let cloud = Self.clouds[i]
-                            Puff()
-                                .fill(.white)
-                                .frame(width: cloud.width, height: cloud.width * 0.45)
-                                .offset(x: cloud.fromRight ? width + cloud.x - cloud.width : cloud.x,
-                                        y: Self.above + cloud.y)
-                        }
-                    }
-                    ForEach(Self.fleet.indices, id: \.self) { i in
-                        let balloon = Self.fleet[i]
-                        let balloonHeight = balloon.width / Self.balloonAspect
-                        let period = Self.bobPeriods[i]
-                        // The silhouette masks the balloon's gradient.
-                        LinearGradient(colors: fleetColors[i], startPoint: .top, endPoint: .bottom)
-                            .mask(Image("SkyBalloon").resizable())
-                            .frame(width: balloon.width, height: balloonHeight)
-                            .keyframeAnimator(initialValue: Swing(), trigger: swings[i]) { content, swing in
-                                content
-                                    .rotationEffect(.degrees(swing.angle), anchor: .bottom)
-                                    .offset(y: swing.lift)
-                            } keyframes: { _ in
-                                // Pushed from the left it swings right, about its knot.
-                                KeyframeTrack(\.angle) {
-                                    CubicKeyframe(pushes[i] * 9, duration: 0.12)
-                                    SpringKeyframe(0, duration: 1.6, spring: Spring(response: 0.45, dampingRatio: 0.25))
-                                }
-                                KeyframeTrack(\.lift) {
-                                    CubicKeyframe(-4, duration: 0.1)
-                                    SpringKeyframe(0, duration: 1.2, spring: Spring(response: 0.45, dampingRatio: 0.4))
-                                }
-                            }
-                            .keyframeAnimator(initialValue: Slip(), trigger: slips[i]) { content, slip in
-                                content
-                                    .scaleEffect(slip.scale, anchor: .bottom)
-                                    .offset(x: slip.sway, y: slip.rise)
-                            } keyframes: { _ in
-                                // Rising, swaying as it goes, out past the top of the sky, so a
-                                // pull-down never finds it waiting up there; a moment later a
-                                // new one inflates in its place.
-                                KeyframeTrack(\.rise) {
-                                    LinearKeyframe(-(Self.above + balloon.top + balloonHeight), duration: Self.slipRise,
-                                                   timingCurve: Self.slipCurve)
-                                    LinearKeyframe(-(Self.above + balloon.top + balloonHeight), duration: Self.slipAway - Self.slipRise)
-                                    MoveKeyframe(0)
-                                }
-                                KeyframeTrack(\.sway) {
-                                    CubicKeyframe(balloon.width * 0.2, duration: Self.slipRise / 6)
-                                    CubicKeyframe(-balloon.width * 0.2, duration: Self.slipRise / 3)
-                                    CubicKeyframe(balloon.width * 0.2, duration: Self.slipRise / 3)
-                                    CubicKeyframe(0, duration: Self.slipRise / 6)
-                                }
-                                KeyframeTrack(\.scale) {
-                                    LinearKeyframe(1, duration: Self.slipAway)
-                                    MoveKeyframe(0)
-                                    SpringKeyframe(1, duration: 1.2, spring: Spring(response: 0.5, dampingRatio: 0.45))
-                                }
-                            }
-                            // The smaller, further balloons bob less. All of it pivots on the knot.
-                            .rotationEffect(.degrees(3 * sin(t * 2 * .pi / (period * 1.4) + Double(i))), anchor: .bottom)
-                            .offset(y: sin(t * 2 * .pi / period + Double(i) * 1.7) * balloon.width * Self.bobDepth)
-                            .offset(x: width - balloon.end - balloon.width, y: Self.above + balloon.top)
+            ZStack(alignment: .topLeading) {
+                LinearGradient(
+                    stops: dark ? [
+                        .init(color: PBPalette.skyNight[0], location: (Self.above + Self.screenTop) / height),
+                        .init(color: PBPalette.skyNight[1], location: (Self.above + Self.nightMid) / height),
+                        .init(color: PBPalette.skyNight[2], location: (Self.above + Self.nightHorizon) / height),
+                        .init(color: palette.background, location: 1),
+                    ] : [
+                        .init(color: PBPalette.skyLight[0], location: (Self.above + Self.screenTop) / height),
+                        .init(color: PBPalette.skyLight[1], location: (Self.above + Self.horizon) / height),
+                        .init(color: palette.background, location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+                .frame(width: width, height: height)
+                if dark {
+                    starField(width: width)
+                } else {
+                    ForEach(Self.clouds.indices, id: \.self) { i in
+                        let cloud = Self.clouds[i]
+                        Puff()
+                            .fill(.white)
+                            .frame(width: cloud.width, height: cloud.width * 0.45)
+                            .offset(x: cloud.fromRight ? width + cloud.x - cloud.width : cloud.x,
+                                    y: Self.above + cloud.y)
                     }
                 }
-                .offset(y: -Self.above)
-                // Its balloons' taps come from the window (WindowTaps): the sky itself
-                // never takes a touch.
-                .allowsHitTesting(false)
+                ForEach(Self.fleet.indices, id: \.self) { i in
+                    let balloon = Self.fleet[i]
+                    let balloonHeight = balloon.width / Self.balloonAspect
+                    // The silhouette masks the balloon's gradient.
+                    LinearGradient(colors: fleetColors[i], startPoint: .top, endPoint: .bottom)
+                        .mask(Image("SkyBalloon").resizable())
+                        .frame(width: balloon.width, height: balloonHeight)
+                        .keyframeAnimator(initialValue: Swing(), trigger: swings[i]) { content, swing in
+                            content
+                                .rotationEffect(.degrees(swing.angle), anchor: .bottom)
+                                .offset(y: swing.lift)
+                        } keyframes: { _ in
+                            // Pushed from the left it swings right, about its knot.
+                            KeyframeTrack(\.angle) {
+                                CubicKeyframe(pushes[i] * 9, duration: 0.12)
+                                SpringKeyframe(0, duration: 1.6, spring: Spring(response: 0.45, dampingRatio: 0.25))
+                            }
+                            KeyframeTrack(\.lift) {
+                                CubicKeyframe(-4, duration: 0.1)
+                                SpringKeyframe(0, duration: 1.2, spring: Spring(response: 0.45, dampingRatio: 0.4))
+                            }
+                        }
+                        .keyframeAnimator(initialValue: Slip(), trigger: slips[i]) { content, slip in
+                            content
+                                .scaleEffect(slip.scale, anchor: .bottom)
+                                .offset(x: slip.sway, y: slip.rise)
+                        } keyframes: { _ in
+                            // Rising, swaying as it goes, out past the top of the sky, so a
+                            // pull-down never finds it waiting up there; a moment later a
+                            // new one inflates in its place.
+                            KeyframeTrack(\.rise) {
+                                LinearKeyframe(-(Self.above + balloon.top + balloonHeight), duration: Self.slipRise,
+                                               timingCurve: Self.slipCurve)
+                                LinearKeyframe(-(Self.above + balloon.top + balloonHeight), duration: Self.slipAway - Self.slipRise)
+                                MoveKeyframe(0)
+                            }
+                            KeyframeTrack(\.sway) {
+                                CubicKeyframe(balloon.width * 0.2, duration: Self.slipRise / 6)
+                                CubicKeyframe(-balloon.width * 0.2, duration: Self.slipRise / 3)
+                                CubicKeyframe(balloon.width * 0.2, duration: Self.slipRise / 3)
+                                CubicKeyframe(0, duration: Self.slipRise / 6)
+                            }
+                            KeyframeTrack(\.scale) {
+                                LinearKeyframe(1, duration: Self.slipAway)
+                                MoveKeyframe(0)
+                                SpringKeyframe(1, duration: 1.2, spring: Spring(response: 0.5, dampingRatio: 0.45))
+                            }
+                        }
+                        .modifier(BalloonDrift(index: i, clockStart: clockStart, heldAt: heldAt,
+                                               moving: ticking && fleetInView))
+                        .offset(x: width - balloon.end - balloon.width, y: Self.above + balloon.top)
+                }
             }
-            // Outside the sky's timeline, which would rebuild it every frame while it is out
-            // of sight: on a clock of its own, running only while a pull shows it.
+            .offset(y: -Self.above)
+            .allowsHitTesting(false)
+            // The hidden craft's clock runs only while a pull shows it.
             .overlay(alignment: .topLeading) {
                 TimelineView(.animation(paused: !ticking || hiddenSkyAt == nil)) { timeline in
                     let t = (heldAt ?? timeline.date).timeIntervalSince(clockStart)
@@ -1261,6 +1222,9 @@ private struct SkyBackdrop: View {
         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY + Self.fleetReach > 0 } action: { fleetInView = $0 }
         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY + Self.starsReach > 0 } action: { starsInView = $0 }
         .accessibilityHidden(true)
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
         .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.7), trigger: swings)
         .onChange(of: ticking, initial: true) { _, isTicking in
             if !isTicking {
@@ -1276,6 +1240,69 @@ private struct SkyBackdrop: View {
             guard !Task.isCancelled else { return }
             shootingStarAt = .now
             Self.shootingStarShown = true
+        }
+    }
+
+    private func starField(width: CGFloat) -> some View {
+        let paths = Self.stars.map { star in
+            Circle().path(in: CGRect(x: star.x * width - star.r, y: star.y - Self.starBand.top - star.r,
+                                     width: star.r * 2, height: star.r * 2))
+        }
+        var fixedStars = Path()
+        for i in paths.indices where i % 3 != 0 {
+            fixedStars.addPath(paths[i])
+        }
+        let ink = palette.onSurface
+        return TimelineView(.animation(paused: !ticking || !starsInView)) { timeline in
+            let t = (heldAt ?? timeline.date).timeIntervalSince(clockStart)
+            Canvas { context, _ in
+                context.fill(fixedStars, with: .color(ink.opacity(0.75)))
+                for i in stride(from: 0, to: paths.count, by: 3) {
+                    let opacity = 0.45 + 0.3 * sin(t * 2 * .pi / (2.4 + Double(i % 4) * 0.6) + Double(i))
+                    context.fill(paths[i], with: .color(ink.opacity(opacity)))
+                }
+                if let at = shootingStarAt {
+                    // A streak falling right at 25°: its tail grows as it goes, and it
+                    // flares and fades.
+                    let p = timeline.date.timeIntervalSince(at) / Self.shootingStarDuration
+                    if p > 0, p < 1 {
+                        let (dx, dy) = (cos(Self.shootingStarAngle), sin(Self.shootingStarAngle))
+                        let head = CGPoint(x: shootingFrom.x * width + dx * 260 * p,
+                                           y: Self.screenTop - Self.starBand.top + shootingFrom.y + dy * 260 * p)
+                        let tailLength = min(1, p * 3) * 90
+                        let tail = CGPoint(x: head.x - dx * tailLength, y: head.y - dy * tailLength)
+                        var streak = Path()
+                        streak.move(to: tail)
+                        streak.addLine(to: head)
+                        context.stroke(streak, with: .linearGradient(
+                            Gradient(colors: [.clear, ink.opacity(sin(p * .pi))]),
+                            startPoint: tail, endPoint: head),
+                            style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    }
+                }
+            }
+        }
+        .frame(width: width, height: Self.starBand.height)
+        .offset(y: Self.above + Self.starBand.top)
+    }
+
+    // Only the bob and lean change every frame. The artwork and tap keyframes
+    // arrive as the modifier's content and keep their own update schedule.
+    private struct BalloonDrift: ViewModifier {
+        let index: Int
+        let clockStart: Date
+        let heldAt: Date?
+        let moving: Bool
+
+        func body(content: Content) -> some View {
+            let period = SkyBackdrop.bobPeriods[index]
+            let depth = SkyBackdrop.fleet[index].width * SkyBackdrop.bobDepth
+            TimelineView(.animation(paused: !moving)) { timeline in
+                let t = (heldAt ?? timeline.date).timeIntervalSince(clockStart)
+                content
+                    .rotationEffect(.degrees(3 * sin(t * 2 * .pi / (period * 1.4) + Double(index))), anchor: .bottom)
+                    .offset(y: sin(t * 2 * .pi / period + Double(index) * 1.7) * depth)
+            }
         }
     }
 
