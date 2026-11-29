@@ -41,10 +41,12 @@ object ManifestStore {
   }
 
   /** Fetches the served manifest and, when it validates, persists + publishes it live. */
-  suspend fun refresh(context: Context) {
+  internal suspend fun refresh(context: Context, fetch: () -> String? = ::fetchText) {
     if (refreshed) return
     refreshed = true
-    val text = withContext(Dispatchers.IO) { fetchText() } ?: return
+    // A restored navigation stack can start in a game before home reads the catalog.
+    games(context)
+    val text = withContext(Dispatchers.IO) { fetch() } ?: return
     // Identical to the seeded copy (the common case every launch) — the current
     // list already reflects it, so skip the re-parse and the prefs rewrite.
     if (text != prefs(context).getString(KEY_JSON, null)) {
