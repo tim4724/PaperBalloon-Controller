@@ -45,12 +45,7 @@ struct MainScreen: View {
     /// mDNS discovery never "completes" — it just keeps listening — so a spinner would
     /// spin forever with the TV off. Settle to a plain "not found" after a grace period.
     @State private var nearbySearchSettled = false
-    /// An advertised code becomes a card only once the relay has resolved it — that call
-    /// is what supplies the join URL, `pbp` and the occupancy check.
-    @State private var resolvedNearby: [String: NearbyRoom] = [:]
-    // A record that stops appearing doesn't end a room — only the relay does, and a
-    // held room keeps being probed until it answers (see AdvertLinger).
-    @State private var linger = AdvertLinger()
+    @State private var poll = HomeRoomPoll()
     @State private var profile: Profile = ProfileStore.load()
     // Item-based presentation: values are snapshotted into the request at
     // present time. @State read inside a sheet/cover content closure is not
@@ -64,7 +59,6 @@ struct MainScreen: View {
     @State private var joinTask: Task<Void, Never>?
     @State private var joining = false
     @State private var scanRequest: ScanRequest? = nil
-    @State private var rejoin: RecentRoom? = nil
     @State private var infoGame: Game? = nil
     // A scan/enter action tapped inside the info sheet, run once it dismisses.
     @State private var pendingSheetAction: SheetAction? = nil
@@ -80,6 +74,7 @@ struct MainScreen: View {
     // MARK: Body
 
     var body: some View {
+        let home = homeRooms(poll.rooms(games: games), rejoin: poll.rejoin)
         ZStack(alignment: .bottom) {
             palette.background.ignoresSafeArea()
                 .onGeometryChange(for: CGSize.self) { proxy in
@@ -94,7 +89,7 @@ struct MainScreen: View {
                 // sections, rooms you can enter and the catalog, each open under a heading
                 // with room above it.
                 VStack(spacing: 12) {
-                    VStack(spacing: 12) { rooms }
+                    VStack(spacing: 12) { rooms(home) }
                         .frame(maxWidth: isWide ? wideColumn : nil)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     VStack(spacing: 12) { catalog(grid: isWide) }
@@ -109,7 +104,8 @@ struct MainScreen: View {
                                 && profileRequest == nil && codeEntry == nil && !joining)
                 }
                 .animation(.spring(duration: 0.45), value: messages.gameEndBanner)
-                .animation(.spring(duration: 0.45), value: resolvedNearby.count)
+                .animation(.spring(duration: 0.45), value: home.nearby.count)
+                .animation(.spring(duration: 0.45), value: poll.rejoin?.joinUrl)
             }
             // The dock sits in a bar at the bottom edge: the list scrolls under it, and
             // the content is inset so the last card stays reachable.
@@ -194,7 +190,10 @@ struct MainScreen: View {
         // gating as the room poll, and it keeps the Local Network prompt off the
         // game host and off a first launch nobody asked anything of yet.
         .onChange(of: isTopVisible, initial: true) { _, visible in
-            if !visible { cancelJoin() }
+            if !visible {
+                cancelJoin()
+                poll.stop()
+            }
             if visible {
                 // Re-read the profile on pop-back: a rename inside the game host writes
                 // the store, and home's chip — and the next game's name — must follow.
@@ -214,12 +213,16 @@ struct MainScreen: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
             if isTopVisible && lanAsked { nearby.start() }
         }
-        // Keyed on visibility too, so nothing polls while this screen isn't the visible top
-        // (lingering adverts would otherwise keep it probing behind the game host).
         .task(id: isTopVisible ? nearby.adverts : nil) {
             guard isTopVisible else { return }
-            await runRoomPoll()
+            // Refresh membership for the linger window and the recent-room TTL.
+            // Each code keeps its own probe across label or membership changes.
+            while !Task.isCancelled {
+                poll.update(nearby.adverts)
+                do { try await Task.sleep(for: roomPollInterval) } catch { return }
+            }
         }
+        .onDisappear { poll.stop() }
         // Keyed on the LAN too: Wi-Fi coming back restarts the grace period, so the slot
         // reads "Searching…" again instead of a stale instant "No rooms found".
         .task(id: [lanAsked, lan.hasLan]) {
@@ -233,17 +236,6 @@ struct MainScreen: View {
             #endif
             try? await Task.sleep(for: .seconds(8))
             nearbySearchSettled = true
-        }
-        .onChange(of: messages.gameEndBanner) { _, banner in
-            // A just-ended game (banner appeared) may have cleared the saved room — a
-            // room_not_found end drops it. Drop the card the instant the banner lands
-            // rather than letting it linger up to a poll tick. Only ever clears: a card
-            // is put up by a confirming probe and nothing else. (Android needs no
-            // counterpart — its Main entry is disposed under the game host, so it comes
-            // back with an empty slot anyway.)
-            if banner != nil, RecentRoomStore.current() == nil {
-                withAnimation(.spring(duration: 0.45)) { rejoin = nil }
-            }
         }
         .appSheet(item: $codeEntry) { entry in
             CodeSheet(entry: entry) { resolveAndJoin($0, in: entry) }
@@ -318,7 +310,7 @@ struct MainScreen: View {
     // MARK: Sections
 
     /// Rooms the player can enter now, and the search for them.
-    @ViewBuilder private var rooms: some View {
+    @ViewBuilder private func rooms(_ home: HomeRooms) -> some View {
         // The game-end notice sits atop the content, above the rejoin card
         // (present only while the room is alive) — a high-contrast strip
         // where the player's eye already is, not a bottom overlay.
@@ -330,7 +322,7 @@ struct MainScreen: View {
         // The rejoin room's own advertisement folds INTO the rejoin card, name
         // and all, rather than standing up a second card for the room the
         // player is already being offered.
-        let home = homeRooms(Array(resolvedNearby.values), rejoin: rejoin)
+        let rejoin = poll.rejoin
         // Heads rooms only: the ask and the status lines speak for themselves,
         // and a heading over "No rooms found" would announce a section with
         // nothing in it.
@@ -509,64 +501,7 @@ struct MainScreen: View {
         joining = false
         codeEntry?.loading = false
     }
-    // MARK: Room polling
 
-    /// A card is offered only while the relay vouches for its room: the rejoin card for the
-    /// room the player just left, a nearby card for each one advertised on the LAN. Both
-    /// promise "you can enter this", so each tick asks the relay once per room code — codes
-    /// are global, so one answer serves both cards — and both notice together when a room
-    /// dies or fills. The answer also supplies a nearby card's join URL and `pbp`.
-    @MainActor
-    private func runRoomPoll() async {
-        while !Task.isCancelled {
-            // Re-read the saved room EVERY tick — never capture it once. A game that ended
-            // with room_not_found clears the store from under this poll; the next tick must
-            // drop the card, not re-show the dead room off a stale captured value. No code
-            // (a scanned URL that surfaced none) leaves nothing to ask about.
-            let recent = RecentRoomStore.current().flatMap { $0.roomCode.isEmpty ? nil : $0 }
-            // One probe per ROOM, not per record: a room announced by its display and by
-            // every phone in it is still one code.
-            let adverts = linger.hold(distinctAdverts(nearby.adverts)).filter { validRoomCode($0.code) }
-            let codes = Set(adverts.map(\.code) + [recent?.roomCode].compactMap { $0 })
-            var lookups: [String: RoomLookup] = [:]
-            await withTaskGroup(of: (String, RoomLookup).self) { group in
-                for code in codes {
-                    group.addTask { (code, await RoomDirectory.lookup(code: code)) }
-                }
-                for await (code, lookup) in group { lookups[code] = lookup }
-            }
-            if Task.isCancelled { return }
-
-            resolvedNearby = adverts.reduce(into: [:]) { rooms, advert in
-                if let lookup = lookups[advert.code] { rooms[advert.code] = nearbyRoom(advert, lookup: lookup, games: games) }
-            }
-
-            var room: RecentRoom?
-            if let recent, let lookup = lookups[recent.roomCode] {
-                switch lookup {
-                case .found(let url, _, _) where !lookup.isFull:
-                    // Not when it reads FULL (the `where` above), like a nearby card: there's
-                    // no seat to offer one tap into. The room stays remembered, though, so
-                    // the card is back once one frees. Unlike a nearby card it needs no usable
-                    // template: it loads the URL the player joined with. The template still
-                    // names the room's box when nothing on the LAN is advertising it —
-                    // re-read the slot to pick that up.
-                    RecentRoomStore.putPlatform(fromTemplate: url)
-                    room = RecentRoomStore.current() ?? recent
-                case .notFound:
-                    // Only an ANSWER ends it for good: a 404 forgets the room…
-                    RecentRoomStore.clear()
-                default:
-                    // …while a full room or an unreachable relay just means no card right
-                    // now: the room stays remembered and the next tick asks again.
-                    break
-                }
-            }
-            withAnimation(.spring(duration: 0.45)) { rejoin = room }
-
-            do { try await Task.sleep(for: roomPollInterval) } catch { return }
-        }
-    }
 }
 
 // MARK: - Private types

@@ -159,14 +159,11 @@ import androidx.lifecycle.repeatOnLifecycle
 import games.paperballoon.controller.data.Game
 import games.paperballoon.controller.data.ManifestStore
 import games.paperballoon.controller.data.JoinOutcome
-import games.paperballoon.controller.data.AdvertLinger
 import games.paperballoon.controller.data.NearbyAdvert
 import games.paperballoon.controller.data.NearbyRoom
-import games.paperballoon.controller.data.distinctAdverts
 import games.paperballoon.controller.data.nearbyAdverts
 import games.paperballoon.controller.data.homeRooms
 import games.paperballoon.controller.data.lanAvailable
-import games.paperballoon.controller.data.nearbyRoom
 import games.paperballoon.controller.data.clearLocalNetworkAsked
 import games.paperballoon.controller.data.localNetworkPermanentlyDenied
 import games.paperballoon.controller.data.localNetworkPermissionGranted
@@ -176,12 +173,8 @@ import games.paperballoon.controller.data.setNearbyOptedIn
 import games.paperballoon.controller.data.Profile
 import games.paperballoon.controller.data.ProfileStore
 import games.paperballoon.controller.data.RecentRoom
-import games.paperballoon.controller.data.RecentRoomStore
 import games.paperballoon.controller.data.ROOM_POLL_MS
-import games.paperballoon.controller.data.RoomDirectory
-import games.paperballoon.controller.data.RoomLookup
 import games.paperballoon.controller.data.resolveJoin
-import games.paperballoon.controller.data.validRoomCode
 import androidx.compose.ui.tooling.preview.Preview
 import games.paperballoon.controller.theme.PaperBalloonTheme
 import games.paperballoon.controller.theme.FleetDusk
@@ -221,9 +214,6 @@ import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.roundToInt
 import kotlin.random.Random
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -272,7 +262,6 @@ fun MainScreen(
   // A join being resolved outside the code sheet (which shows its own progress): the
   // directory probe a scan or App Link takes can cost a round trip.
   var joining by remember { mutableStateOf(false) }
-  var rejoin by remember { mutableStateOf<RecentRoom?>(null) }
   // Newest last: a closing sheet lets taps through (AppSheet), so a card tapped while
   // one slides away opens the next sheet over it.
   var infoSheets by remember { mutableStateOf(listOf<InfoSheet>()) }
@@ -304,62 +293,22 @@ fun MainScreen(
   // is also what makes a hand-edited permission take effect without a relaunch. (A revoke
   // arrives as a process kill instead, so the initializers above cover that direction.)
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshDiscovery() }
-  // A card is offered only while the relay vouches for its room: the rejoin card for the
-  // room the player just left, a nearby card for each one advertised on the LAN. Both
-  // promise "you can enter this", so each tick asks the relay once per room code — codes
-  // are global, so one answer serves both cards — and both notice together when a room
-  // dies or fills. The answer also supplies a nearby card's join URL and `pbp`.
-  // Lifecycle-gated — no polling while backgrounded.
-  val resolved = remember { mutableStateMapOf<String, NearbyRoom>() }
-  // A record that stops appearing doesn't end a room — only the relay does, and a held
-  // room keeps being probed until it answers (see AdvertLinger).
-  val linger = remember { AdvertLinger() }
-  LaunchedEffect(adverts, games) {
+  val poll = remember { HomeRoomPoll() }
+  LaunchedEffect(lifecycleOwner) {
     lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-      while (true) {
-        // Re-read the saved room EVERY tick — never capture it once. A game that ended
-        // with room_not_found clears the store from under this poll; the next tick must
-        // drop the card, not re-show the dead room off a stale captured value. No code
-        // (a scanned URL that surfaced none) leaves nothing to ask about.
-        val recent = RecentRoomStore.current()?.takeIf { it.roomCode.isNotBlank() }
-        // One probe per ROOM, not per record: a room announced by its display and by
-        // every phone in it is still one code.
-        val held = linger.hold(distinctAdverts(adverts)).filter { validRoomCode(it.code) }
-        val codes = (held.map { it.code } + listOfNotNull(recent?.roomCode)).distinct()
-        val lookups = coroutineScope { codes.map { async { it to RoomDirectory.lookup(it) } }.awaitAll() }.toMap()
-
-        resolved.keys.retainAll(held.map { it.code }.toSet())
-        for (advert in held) {
-          val room = nearbyRoom(advert, lookups.getValue(advert.code), games)
-          if (room == null) resolved.remove(advert.code) else resolved[advert.code] = room
+      try {
+        launch { snapshotFlow { adverts }.collect { poll.update(it, this) } }
+        while (true) {
+          delay(ROOM_POLL_MS)
+          poll.update(adverts, this)
         }
-
-        rejoin = when (val lookup = recent?.let { lookups.getValue(it.roomCode) }) {
-          // Not when it reads FULL, like a nearby card: there's no seat to offer one tap
-          // into. The room stays remembered, though, so the card is back once one frees.
-          // Unlike a nearby card it needs no usable template: it loads the URL the player
-          // joined with. The template still names the room's box when nothing on the LAN
-          // is advertising it — re-read the slot to pick that up.
-          is RoomLookup.Found -> if (lookup.isFull) null else {
-            RecentRoomStore.putPlatform(lookup.url)
-            RecentRoomStore.current() ?: recent
-          }
-          // Only an ANSWER ends it for good: a 404 forgets the room…
-          RoomLookup.NotFound -> {
-            RecentRoomStore.clear()
-            null
-          }
-          // …while an unreachable relay just means we can't vouch for the offer right
-          // now, so the room stays remembered and the next tick asks again.
-          RoomLookup.Error, null -> null
-        }
-        delay(ROOM_POLL_MS)
+      } finally {
+        poll.stop()
       }
     }
   }
-  // The rejoin room's own advertisement folds INTO the rejoin card, name and all, rather
-  // than standing up a second card for the room the player is already being offered.
-  val home = remember(resolved.toMap(), rejoin) { homeRooms(resolved.values.toList(), rejoin) }
+  val rejoin = poll.rejoin
+  val home by remember(poll, games) { derivedStateOf { homeRooms(poll.rooms(games), poll.rejoin) } }
   val nearby = home.nearby
   // Whether a network mDNS could traverse — Wi-Fi or Ethernet — is up at all. Only picks
   // the status line's wording — discovery keeps running regardless (see lanAvailable on

@@ -437,9 +437,10 @@ fun nearbyAdverts(context: Context): Flow<List<NearbyAdvert>> = callbackFlow {
   val found = LinkedHashMap<String, NearbyAdvert>()
   val pending = ArrayDeque<NsdServiceInfo>()
   var resolving = false
+  var activeName: String? = null
 
-  fun emit() {
-    trySend(synchronized(lock) { found.values.toList() })
+  fun emitLocked() {
+    trySend(found.values.toList())
   }
 
   fun resolveNext() {
@@ -447,10 +448,14 @@ fun nearbyAdverts(context: Context): Flow<List<NearbyAdvert>> = callbackFlow {
       if (resolving) return
       val head = pending.removeFirstOrNull() ?: return
       resolving = true
+      activeName = head.serviceName
       head
     }
     val onDone = {
-      synchronized(lock) { resolving = false }
+      synchronized(lock) {
+        activeName = null
+        resolving = false
+      }
       resolveNext()
     }
     runCatching {
@@ -462,8 +467,12 @@ fun nearbyAdverts(context: Context): Flow<List<NearbyAdvert>> = callbackFlow {
           override fun onServiceResolved(info: NsdServiceInfo) {
             val advert = info.toAdvert()
             if (advert != null) {
-              synchronized(lock) { found[info.serviceName] = advert }
-              emit()
+              synchronized(lock) {
+                if (activeName == next.serviceName) {
+                  found[next.serviceName] = advert
+                  emitLocked()
+                }
+              }
             }
             onDone()
           }
@@ -489,13 +498,13 @@ fun nearbyAdverts(context: Context): Flow<List<NearbyAdvert>> = callbackFlow {
     }
 
     override fun onServiceLost(info: NsdServiceInfo) {
-      val removed = synchronized(lock) {
+      synchronized(lock) {
         // Purge the resolve queue too, or a lost-while-queued service resolves later
         // and re-enters `found` as a ghost that never goes away.
+        if (activeName == info.serviceName) activeName = null
         pending.removeAll { it.serviceName == info.serviceName }
-        found.remove(info.serviceName) != null
+        if (found.remove(info.serviceName) != null) emitLocked()
       }
-      if (removed) emit()
     }
   }
 
