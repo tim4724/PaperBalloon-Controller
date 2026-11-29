@@ -74,7 +74,7 @@ enum ProfileStore {
         .appendingPathComponent("games-manifest.json")
     private static let manifestURL = URL(string: "https://\(PB.launcherHost)/games-manifest.json")!
     /// Sanity cap for a served manifest (ours is ~1 KB) — a deploy mistake must not balloon memory.
-    private static let maxBytes = 1 << 20
+    nonisolated private static let maxBytes = 1 << 20
 
     private var refreshed = false
 
@@ -87,15 +87,26 @@ enum ProfileStore {
         }
     }
 
+    /// Check both the advertised length and the bytes delivered. Chunked responses
+    /// may omit the length and compressed responses can expand beyond it.
+    nonisolated static func fetchManifest(from url: URL, session: URLSession = .shared) async throws -> Data? {
+        let (bytes, response) = try await session.bytes(from: url)
+        defer { bytes.task.cancel() }
+        guard (response as? HTTPURLResponse)?.statusCode == 200,
+              response.expectedContentLength <= maxBytes else { return nil }
+        var data = Data()
+        for try await byte in bytes {
+            guard data.count < maxBytes else { return nil }
+            data.append(byte)
+        }
+        return data
+    }
+
     /// Fetches the served manifest and, when it validates, persists + publishes it live.
     func refresh() async {
         guard !refreshed else { return }
         refreshed = true
-        guard let (data, response) = try? await URLSession.shared.data(from: Self.manifestURL),
-              (response as? HTTPURLResponse)?.statusCode == 200,
-              data.count <= Self.maxBytes else {
-            return
-        }
+        guard let data = try? await Self.fetchManifest(from: Self.manifestURL) else { return }
         // Identical to the seeded copy (the common case every launch) — the
         // current list already reflects it, so skip the re-parse, the rewrite,
         // and the objectWillChange.
