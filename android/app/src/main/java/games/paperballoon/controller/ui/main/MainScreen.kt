@@ -82,6 +82,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -99,7 +100,7 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -497,15 +498,15 @@ fun MainScreen(
         moving = !showScanner && !joining && infoSheets.isEmpty() && !showProfile && !showCodeEntry,
       )
       // The list is drawn through a layer so the dock's panel can draw it again, blurred.
-      val listLayer = rememberGraphicsLayer()
+      val listLayer = if (Build.VERSION.SDK_INT >= 31) rememberGraphicsLayer() else null
       Column(
         Modifier
           .fillMaxSize()
           .onSizeChanged { band.extent = it.height.toFloat() }
-          .drawWithContent {
+          .then(if (listLayer == null) Modifier else Modifier.drawWithContent {
             listLayer.record { this@drawWithContent.drawContent() }
             drawLayer(listLayer)
-          }
+          })
           .verticalScroll(scroll, overscrollEffect = band)
           .offset { IntOffset(0, band.offset.roundToInt()) },
       ) {
@@ -755,14 +756,13 @@ private fun HomeTopBar(profile: Profile, onEditProfile: () -> Unit, onOpenAbout:
 // Tactile press feedback shared by the tappable cards: a subtle spring scale-down
 // while held, matching iOS's PressableCardButtonStyle.
 @Composable
-private fun rememberPressScale(interaction: MutableInteractionSource): Float {
+private fun rememberPressScale(interaction: MutableInteractionSource): State<Float> {
   val pressed by interaction.collectIsPressedAsState()
-  val scale by animateFloatAsState(
+  return animateFloatAsState(
     targetValue = if (pressed) 0.97f else 1f,
     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
     label = "cardPress",
   )
-  return scale
 }
 
 // The game-end notice: a high-contrast strip in the rejoin slot. Auto-dismisses after
@@ -855,7 +855,7 @@ private fun RoomCard(
   onClick: () -> Unit,
 ) {
   val interaction = remember { MutableInteractionSource() }
-  val scale = rememberPressScale(interaction)
+  val scale by rememberPressScale(interaction)
   val onCard = MaterialTheme.colorScheme.onSurface
   // "Wohnzimmer · Apple TV" — which box, on its own line. Either half may be missing.
   val locator = listOfNotNull(label.ifBlank { null }, deviceName(platform)).joinToString(" · ")
@@ -1079,6 +1079,16 @@ private fun GamesSection(
   modifier: Modifier = Modifier,
   onOpen: (Game) -> Unit,
 ) {
+  val context = LocalContext.current
+  val posterCompositing = remember(context) {
+    // Reuse the rasterized card in both the catalog and the blurred dock. Keep the
+    // texture out of the budget on low-RAM devices and where the dock is opaque.
+    if (Build.VERSION.SDK_INT >= 31 && !context.getSystemService(ActivityManager::class.java).isLowRamDevice) {
+      CompositingStrategy.Offscreen
+    } else {
+      CompositingStrategy.Auto
+    }
+  }
   Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Column(Modifier.padding(bottom = 2.dp)) {
       SectionTitle(stringResource(R.string.games_title))
@@ -1092,12 +1102,12 @@ private fun GamesSection(
     if (grid) {
       games.chunked(2).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-          pair.forEach { game -> GameCard(game, underBar, Modifier.weight(1f), onOpen) }
+          pair.forEach { game -> GameCard(game, underBar, posterCompositing, Modifier.weight(1f), onOpen) }
           if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
       }
     } else {
-      games.forEach { game -> GameCard(game, underBar, Modifier, onOpen) }
+      games.forEach { game -> GameCard(game, underBar, posterCompositing, Modifier, onOpen) }
     }
   }
 }
@@ -1120,11 +1130,12 @@ private const val ICON_FLIP_LUMINANCE = 0.4f
 private fun GameCard(
   game: Game,
   underBar: SnapshotStateMap<String, Boolean>,
+  posterCompositing: CompositingStrategy,
   modifier: Modifier,
   onOpen: (Game) -> Unit,
 ) {
   val interaction = remember { MutableInteractionSource() }
-  val scale = rememberPressScale(interaction)
+  val scale by rememberPressScale(interaction)
   val art = rememberArt(game.art)
   // Whether the art is light where the status bar's icon row crosses this poster; null
   // while the bar is elsewhere (the card body is the theme's own tone) or the art hasn't
@@ -1143,7 +1154,11 @@ private fun GameCard(
     onClick = { onOpen(game) },
     modifier = modifier
       .fillMaxWidth()
-      .graphicsLayer { scaleX = scale; scaleY = scale }
+      .graphicsLayer {
+        scaleX = scale
+        scaleY = scale
+        compositingStrategy = posterCompositing
+      }
       .background(MaterialTheme.colorScheme.glass, MaterialTheme.shapes.large),
     interactionSource = interaction,
     shape = MaterialTheme.shapes.large,
@@ -1391,7 +1406,7 @@ private fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Boole
     if (dark) {
       // On a layer of their own: the twinkle redraws them every tick, and the sky under
       // them needn't be.
-      Canvas(Modifier.fillMaxSize().graphicsLayer()) {
+      Canvas(Modifier.fillMaxWidth().height(SKY_STARS_REACH).graphicsLayer()) {
         SKY_STARS.forEachIndexed { i, (x, y, r) ->
           // Every third star twinkles, each on its own slow beat.
           val alpha = if (i % 3 == 0) 0.45f + 0.3f * sin(time * TWO_PI / (2.4f + i % 4 * 0.6f) + i) else 0.75f
@@ -1613,40 +1628,37 @@ private const val SLIP_HAPTIC = "slow_rise,0.5,0"
 // there is no sharp-to-blurred crossfade to show as a double image. Below API 31 (no render
 // effects) the panel is plain paper.
 @Composable
-private fun DockPanel(list: GraphicsLayer, scrolled: () -> Float, modifier: Modifier) {
-  val blur = rememberGraphicsLayer()
+private fun DockPanel(list: GraphicsLayer?, scrolled: () -> Float, modifier: Modifier) {
   val background = MaterialTheme.colorScheme.background
+  val panel = modifier.fillMaxWidth()
+  if (list == null) {
+    Box(panel.background(background))
+    return
+  }
+  val blur = rememberGraphicsLayer()
   Box(
-    modifier
-      .fillMaxWidth()
-      .drawBehind {
-        scrolled() // read here so every scroll frame redraws the panel
-        if (Build.VERSION.SDK_INT >= 31) {
-          // The list layer is the whole viewport; this panel is its bottom slice. The blur
-          // takes in the list above the panel too and is clipped back to it: blurring only
-          // the slice clamps at its top edge and smears the top row into streaks. The slice
-          // is blurred at half size and scaled back up, which the blur hides: the blur's work
-          // is what costs, not redrawing the list.
-          val radius = DOCK_PANEL_BLUR.toPx()
-          val reach = 2 * radius
-          val above = list.size.height - size.height - reach
-          val small = IntSize(
-            ceil(size.width * DOCK_PANEL_SCALE).toInt(),
-            ceil((size.height + reach) * DOCK_PANEL_SCALE).toInt(),
-          )
-          blur.record(small) {
-            scale(DOCK_PANEL_SCALE, pivot = Offset.Zero) { translate(top = -above) { drawLayer(list) } }
-          }
-          val smallRadius = radius * DOCK_PANEL_SCALE
-          blur.renderEffect = BlurEffect(smallRadius, smallRadius, TileMode.Clamp)
-          clipRect {
-            translate(top = -reach) { scale(1 / DOCK_PANEL_SCALE, pivot = Offset.Zero) { drawLayer(blur) } }
-          }
-          drawRect(background.copy(alpha = 0.5f))
-        } else {
-          drawRect(background)
+    panel.drawWithCache {
+      val radius = DOCK_PANEL_BLUR.toPx()
+      val reach = 2 * radius
+      val small = IntSize(
+        ceil(size.width * DOCK_PANEL_SCALE).toInt(),
+        ceil((size.height + reach) * DOCK_PANEL_SCALE).toInt(),
+      )
+      val smallRadius = radius * DOCK_PANEL_SCALE
+      blur.renderEffect = BlurEffect(smallRadius, smallRadius, TileMode.Clamp)
+      onDrawBehind {
+        scrolled() // refresh the sampled list when it scrolls or springs back
+        // Include the list above the panel so the blur samples real pixels at its top edge.
+        val above = list.size.height - size.height - reach
+        blur.record(small) {
+          scale(DOCK_PANEL_SCALE, pivot = Offset.Zero) { translate(top = -above) { drawLayer(list) } }
         }
-      },
+        clipRect {
+          translate(top = -reach) { scale(1 / DOCK_PANEL_SCALE, pivot = Offset.Zero) { drawLayer(blur) } }
+        }
+        drawRect(background.copy(alpha = 0.5f))
+      }
+    },
   )
 }
 
