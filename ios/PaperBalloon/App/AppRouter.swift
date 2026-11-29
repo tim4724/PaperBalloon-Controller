@@ -40,14 +40,14 @@ enum Route: Hashable {
         pendingDeepLink = nil
     }
 
+    func join(game: Game, roomCode: String, url: String) -> Bool {
+        guard path.isEmpty, pendingDeepLink == nil else { return false }
+        RecentRoomStore.remember(game: game, joinUrl: url, roomCode: roomCode)
+        path.append(.gameHost(GameHostParams(joinUrl: url, title: game.name, allowedHosts: game.hosts)))
+        return true
+    }
+
     func push(_ route: Route) {
-        // One live game host at a time: a second join racing the first (rejoin card
-        // tapped while a typed code resolves, or a double-tap) must not stack two
-        // running WebViews. Android needs no guard — its joins all pass through
-        // launchJoin on a single Main entry that leaves the screen on the first one.
-        if case .gameHost = route, path.contains(where: { if case .gameHost = $0 { return true } else { return false } }) {
-            return
-        }
         // A second tap that lands while the first push is still sliding in would stack
         // the same screen twice.
         if path.last == route { return }
@@ -139,9 +139,7 @@ struct RootView: View {
                     deepLink: router.pendingDeepLink,
                     isTopVisible: router.path.isEmpty,
                     onDeepLinkConsumed: { router.consumeDeepLink() },
-                    onJoin: { url, title, hosts in
-                        router.push(.gameHost(GameHostParams(joinUrl: url, title: title, allowedHosts: hosts)))
-                    },
+                    onJoin: router.join,
                     // A privacy/imprint link opens the in-app doc viewer over Main,
                     // rather than routing the URL through the join resolver.
                     onOpenLegalDoc: { url in

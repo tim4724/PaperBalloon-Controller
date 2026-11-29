@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
       PaperBalloonTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
           MainNavigation(
-            deepLink = pendingDeepLink,
+            pendingDeepLink = { pendingDeepLink },
             onDeepLinkConsumed = { pendingDeepLink = null },
           )
         }

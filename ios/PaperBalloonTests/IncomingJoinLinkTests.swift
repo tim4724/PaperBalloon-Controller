@@ -22,4 +22,22 @@ final class IncomingJoinLinkTests: XCTestCase {
     func testAnyOtherLinkIsItsOwnJoinLink() throws {
         XCTAssertEqual(incomingJoinLink(try XCTUnwrap(URL(string: join))), join)
     }
+
+    @MainActor func testRouterRejectsJoinsWhileLinkIsPendingOrGameIsOpen() throws {
+        let router = AppRouter()
+        let game = Game(id: "demo", name: "Demo", status: "live")
+        let first = "https://demo.example/ABCDEF"
+        let second = "https://demo.example/UVWXYZ"
+        RecentRoomStore.clear()
+        defer { RecentRoomStore.clear() }
+
+        router.handleIncomingURL(try XCTUnwrap(URL(string: second)))
+        XCTAssertFalse(router.join(game: game, roomCode: "ABCDEF", url: first))
+        XCTAssertNil(RecentRoomStore.current())
+        router.consumeDeepLink()
+        XCTAssertTrue(router.join(game: game, roomCode: "UVWXYZ", url: second))
+        XCTAssertFalse(router.join(game: game, roomCode: "ABCDEF", url: first))
+        XCTAssertEqual(RecentRoomStore.current()?.joinUrl, second)
+        XCTAssertEqual(router.path, [.gameHost(GameHostParams(joinUrl: second, title: "Demo", allowedHosts: []))])
+    }
 }

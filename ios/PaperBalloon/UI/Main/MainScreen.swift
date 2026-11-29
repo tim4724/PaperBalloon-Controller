@@ -11,12 +11,12 @@ struct MainScreen: View {
     /// router's path emptiness is the signal — mirroring Android's STARTED gating.
     let isTopVisible: Bool
     let onDeepLinkConsumed: () -> Void
-    let onJoin: (String, String, [String]) -> Void   // (joinUrl, title, allowedHosts)
+    let onJoin: (Game, String, String) -> Bool
     let onOpenLegalDoc: (String) -> Void
     let onOpenAbout: () -> Void
 
     init(deepLink: String?, isTopVisible: Bool, onDeepLinkConsumed: @escaping () -> Void,
-         onJoin: @escaping (String, String, [String]) -> Void,
+         onJoin: @escaping (Game, String, String) -> Bool,
          onOpenLegalDoc: @escaping (String) -> Void,
          onOpenAbout: @escaping () -> Void) {
         self.deepLink = deepLink
@@ -61,6 +61,7 @@ struct MainScreen: View {
     // A join being resolved outside the code sheet (which shows its own progress): the
     // directory probe a scan or link takes can cost a round trip, and the cover below is
     // the only sign the tap landed.
+    @State private var joinTask: Task<Void, Never>?
     @State private var joining = false
     @State private var scanRequest: ScanRequest? = nil
     @State private var rejoin: RecentRoom? = nil
@@ -166,6 +167,7 @@ struct MainScreen: View {
         .ignoresSafeArea(.keyboard)
         .onChange(of: deepLink, initial: true) { _, newValue in
             guard let link = newValue else { return }
+            cancelJoin()
             // The router already popped to Main — clear anything presented over it,
             // or the cover/sheet would sit on top of the game host this link pushes.
             scanRequest = nil
@@ -192,6 +194,7 @@ struct MainScreen: View {
         // gating as the room poll, and it keeps the Local Network prompt off the
         // game host and off a first launch nobody asked anything of yet.
         .onChange(of: isTopVisible, initial: true) { _, visible in
+            if !visible { cancelJoin() }
             if visible {
                 // Re-read the profile on pop-back: a rename inside the game host writes
                 // the store, and home's chip — and the next game's name — must follow.
@@ -243,7 +246,7 @@ struct MainScreen: View {
             }
         }
         .appSheet(item: $codeEntry) { entry in
-            CodeSheet(entry: entry) { submitCode($0, in: entry) }
+            CodeSheet(entry: entry) { resolveAndJoin($0, in: entry) }
         }
         .fullScreenCover(item: $scanRequest, onDismiss: {
             // Deferred, like the info sheet's actions: presenting the code sheet while the
@@ -461,9 +464,8 @@ struct MainScreen: View {
     @MainActor
     private func launchJoin(_ target: JoinOutcome) {
         guard case .success(let game, let roomCode, let joinUrl) = target else { return }
-        successTick += 1
-        RecentRoomStore.remember(game: game, joinUrl: joinUrl, roomCode: roomCode)
-        onJoin(joinUrl, game.name, game.hosts)
+        cancelJoin()
+        if onJoin(game, roomCode, joinUrl) { successTick += 1 }
     }
 
     @MainActor
@@ -477,48 +479,36 @@ struct MainScreen: View {
         }
     }
 
-    /// Scan, Universal Link, rejoin and nearby taps all land here. `resolveJoin` only
-    /// touches the network for an origin-less input (a bare code or a paperballoon.games/<code>
-    /// link) — a URL that names its own controller resolves offline, so a rejoin tap stays
-    /// instant.
+    /// Typed codes, scans, Universal Links and rejoin taps carry raw input. Nearby
+    /// cards already have the relay's answer and pass their target straight to launchJoin.
     @MainActor
-    private func resolveAndJoin(_ raw: String) {
-        joining = true
-        Task { @MainActor in
+    private func resolveAndJoin(_ raw: String, in entry: CodeEntry? = nil) {
+        cancelJoin()
+        joining = entry == nil
+        entry?.error = nil
+        entry?.loading = true
+        joinTask = Task { @MainActor in
             let outcome = await resolveJoin(raw, games: games)
+            guard !Task.isCancelled, entry == nil || codeEntry === entry else { return }
+            entry?.loading = false
             joining = false
-            switch outcome {
-            case .success:
-                launchJoin(outcome)
-            case .failure(let message):
-                errorTick += 1
-                messages.showToast(message)
-            }
-        }
-    }
-
-    /// The sheet stays up while the code resolves and shows the outcome itself: an
-    /// error under the code, or it closes into the game. A sheet swiped away meanwhile
-    /// was a change of mind: its code doesn't join.
-    @MainActor
-    private func submitCode(_ code: String, in entry: CodeEntry) {
-        entry.error = nil
-        entry.loading = true
-        Task { @MainActor in
-            let outcome = await resolveJoin(code, games: games)
-            entry.loading = false
-            guard codeEntry === entry else { return }
             switch outcome {
             case .success:
                 codeEntry = nil
                 launchJoin(outcome)
             case .failure(let message):
                 errorTick += 1
-                entry.error = message
+                if let entry { entry.error = message } else { messages.showToast(message) }
             }
         }
     }
 
+    private func cancelJoin() {
+        joinTask?.cancel()
+        joinTask = nil
+        joining = false
+        codeEntry?.loading = false
+    }
     // MARK: Room polling
 
     /// A card is offered only while the relay vouches for its room: the rejoin card for the

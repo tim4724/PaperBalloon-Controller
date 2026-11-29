@@ -40,13 +40,12 @@ import java.util.UUID
 import kotlinx.coroutines.delay
 
 @Composable
-fun MainNavigation(deepLink: String? = null, onDeepLinkConsumed: () -> Unit = {}) {
+fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Unit) {
+  val deepLink = pendingDeepLink()
   val backStack = rememberNavBackStack(Main)
   // A second tap that lands while the first push is still animating in would stack the
-  // same screen twice (iOS: AppRouter.push). One live game host at a time too: every join
-  // is a distinct key, so the same-screen check can't catch a second join.
+  // same screen twice (iOS: AppRouter.push).
   fun push(key: NavKey) {
-    if (key is GameHost && backStack.lastOrNull() is GameHost) return
     if (backStack.lastOrNull() != key) backStack.add(key)
   }
   // Likewise a second tap on a closing screen's back button: it would pop the screen
@@ -155,10 +154,19 @@ fun MainNavigation(deepLink: String? = null, onDeepLinkConsumed: () -> Unit = {}
     entryProvider = entryProvider {
       entry<Main> {
         MainScreen(
-          deepLink = deepLink,
-          onDeepLinkConsumed = onDeepLinkConsumed,
-          onJoin = { joinUrl, title, allowedHosts ->
-            push(GameHost(joinUrl, title, allowedHosts, UUID.randomUUID().toString()))
+          deepLink = deepLink.takeIf { top == Main },
+          consumeDeepLink = { link ->
+            val current = link == pendingDeepLink()
+            if (current) onDeepLinkConsumed()
+            current
+          },
+          onJoin = { target ->
+            val accepted = backStack.lastOrNull() == Main && pendingDeepLink() == null
+            if (accepted) {
+              RecentRoomStore.remember(target.game, target.joinUrl, target.roomCode)
+              push(GameHost(target.joinUrl, target.game.name, target.game.hosts, UUID.randomUUID().toString()))
+            }
+            accepted
           },
           // A scanned privacy/imprint QR opens the in-app doc viewer over Main,
           // rather than routing the URL through the join resolver.

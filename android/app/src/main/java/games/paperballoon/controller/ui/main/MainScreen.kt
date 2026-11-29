@@ -224,6 +224,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -234,8 +235,8 @@ import kotlinx.coroutines.launch
 fun MainScreen(
   modifier: Modifier = Modifier,
   deepLink: String? = null,
-  onDeepLinkConsumed: () -> Unit = {},
-  onJoin: (joinUrl: String, title: String, allowedHosts: List<String>) -> Unit = { _, _, _ -> },
+  consumeDeepLink: (String) -> Boolean = { true },
+  onJoin: (JoinOutcome.Success) -> Boolean = { false },
   onOpenLegalDoc: (url: String) -> Unit = {},
   onOpenAbout: () -> Unit = {},
   // Set when a game reports it ended and the host popped back here — shown as a banner
@@ -266,9 +267,8 @@ fun MainScreen(
   var showCodeEntry by remember { mutableStateOf(false) }
   var codeLoading by remember { mutableStateOf(false) }
   var codeError by remember { mutableStateOf<String?>(null) }
-  // The code being resolved: a sheet closed while it resolves cancels it, so a dismissed
-  // code never pulls the player into a game.
-  var codeJob by remember { mutableStateOf<Job?>(null) }
+  // Every input supersedes the previous join, including a code submitted from the sheet.
+  var joinJob by remember { mutableStateOf<Job?>(null) }
   // A join being resolved outside the code sheet (which shows its own progress): the
   // directory probe a scan or App Link takes can cost a round trip.
   var joining by remember { mutableStateOf(false) }
@@ -383,14 +383,15 @@ fun MainScreen(
     }
   }
 
-  // Every successful join funnels through here: remember the room for one-tap
-  // rejoin and open the game host. Closes the scanner too, so leaving the game
-  // lands back on home, not on a live camera.
+  // Navigation remembers the room when it accepts the join. Closing the scanner
+  // here brings the player back to home when they leave the game.
   fun launchJoin(target: JoinOutcome.Success) {
-    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-    showScanner = false
-    RecentRoomStore.remember(target.game, target.joinUrl, target.roomCode)
-    onJoin(target.joinUrl, target.game.name, target.game.hosts)
+    joinJob?.cancel()
+    joining = false
+    if (onJoin(target)) {
+      haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+      showScanner = false
+    }
   }
 
   // Every failure surface — a bad link, a dead room — pairs the toast with a
@@ -405,17 +406,30 @@ fun MainScreen(
     showCodeEntry = true
   }
 
-  // Scan, App Link, rejoin and nearby taps all land here. [resolveJoin] only touches the
-  // network for an origin-less input (a bare code or a paperballoon.games/<code> link) — a URL
-  // that names its own controller resolves offline, so a rejoin tap stays instant.
-  fun resolveAndJoin(raw: String) {
-    scope.launch {
-      joining = true
-      val r = resolveJoin(raw, games)
+  // Typed codes, scans, App Links and rejoin taps carry raw input. Nearby cards
+  // already have the relay's answer and pass their target straight to launchJoin.
+  fun resolveAndJoin(raw: String, fromCodeSheet: Boolean = false) {
+    joinJob?.cancel()
+    joining = !fromCodeSheet
+    codeLoading = fromCodeSheet
+    codeError = null
+    if (!fromCodeSheet) showCodeEntry = false
+    joinJob = scope.launch {
+      val outcome = resolveJoin(raw, games)
+      ensureActive()
       joining = false
-      when (r) {
-        is JoinOutcome.Success -> launchJoin(r)
-        is JoinOutcome.Failure -> fail(r.messageRes)
+      codeLoading = false
+      when (outcome) {
+        is JoinOutcome.Success -> {
+          showCodeEntry = false
+          launchJoin(outcome)
+        }
+        is JoinOutcome.Failure -> if (fromCodeSheet) {
+          haptics.performHapticFeedback(HapticFeedbackType.Reject)
+          codeError = resources.getString(outcome.messageRes)
+        } else {
+          fail(outcome.messageRes)
+        }
       }
     }
   }
@@ -439,10 +453,7 @@ fun MainScreen(
 
   // An incoming App Link joins like a scan.
   LaunchedEffect(deepLink) {
-    if (deepLink != null) {
-      resolveAndJoin(deepLink)
-      onDeepLinkConsumed()
-    }
+    if (deepLink != null && consumeDeepLink(deepLink)) resolveAndJoin(deepLink)
   }
 
   // The status bar is fully transparent and its icons follow what's under them. Posters
@@ -674,31 +685,14 @@ fun MainScreen(
       // A sheet closed while its code resolves was a change of mind: the code doesn't join,
       // even if the answer lands during the slide-out.
       onClosing = {
-        codeJob?.cancel()
+        if (codeLoading) joinJob?.cancel()
         codeLoading = false
       },
       onDismiss = {
         showCodeEntry = false
         codeError = null
       },
-      onSubmit = { code ->
-        codeError = null
-        codeLoading = true
-        codeJob = scope.launch {
-          val outcome = resolveJoin(code, games)
-          codeLoading = false
-          when (outcome) {
-            is JoinOutcome.Success -> {
-              showCodeEntry = false
-              launchJoin(outcome)
-            }
-            is JoinOutcome.Failure -> {
-              haptics.performHapticFeedback(HapticFeedbackType.Reject)
-              codeError = resources.getString(outcome.messageRes)
-            }
-          }
-        }
-      },
+      onSubmit = { code -> resolveAndJoin(code, fromCodeSheet = true) },
     )
   }
 
