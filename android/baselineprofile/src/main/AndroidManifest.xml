@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- For the generator's fake room (BaselineProfileGenerator.kt): its relay socket, and its NSD
+     advert, which Android 17 counts as local-network traffic. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+</manifest>

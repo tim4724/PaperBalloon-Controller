@@ -2,10 +2,12 @@
 // drives the release build on an emulator and records which methods hot startup
 // actually runs; the result is checked in at app/src/release/generated/baselineProfiles/.
 //
-// Regenerate (after major startup-path changes) with an emulator running, API 33+:
+// Regenerate (after major startup-path changes) with an emulator running, API 37+ (below
+// it, home asks before looking for the journey's nearby room):
 //   ANDROID_SERIAL=emulator-XXXX ./gradlew :app:generateReleaseBaselineProfile
 // (ANDROID_SERIAL matters: useConnectedDevices would otherwise also grab any
-// attached physical phone.)
+// attached physical phone.) Needs network: the journey opens a relay room and the
+// deployed contract test page.
 plugins {
   alias(libs.plugins.android.test)
   alias(libs.plugins.baselineprofile)
@@ -43,4 +45,5 @@ dependencies {
   implementation(libs.androidx.test.ext.junit)
   implementation(libs.androidx.uiautomator)
   implementation(libs.androidx.benchmark.macro.junit4)
+  implementation(libs.okhttp)
 }
