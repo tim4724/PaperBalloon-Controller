@@ -9,6 +9,11 @@
 #     key (the TestFlight build IS the release candidate — no .ipa artifact). The
 #     appstore job then readies that version for submission.
 #
+# The Android bundle waits for a baseline profile generated for the tag (baseline-profile.yml,
+# in its own job without the release secrets) and, when the release used it, commits it to
+# main as shipped. A failed generation never blocks a release: the bundle falls back to the
+# profile in git, with a warning on the run.
+#
 # A tag readies a release on both stores but submits neither: sending it to review
 # stays a deliberate step, in Play Console and App Store Connect. What's New is the
 # same short line every time, for both stores (store/play/whatsnew); edit it in the
@@ -34,11 +39,21 @@ concurrency:
   group: release-${{ github.ref }}
 
 jobs:
+  baseline-profile:
+    uses: ./.github/workflows/baseline-profile.yml
+    with:
+      advisory: true
+
   android:
     name: Android (AAB)
+    needs: baseline-profile
+    # Also when the profile couldn't be generated: the bundle then ships the one in git.
+    if: ${{ !cancelled() }}
     environment: release
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      profile: ${{ steps.profile.outcome }}
     steps:
       # third_party/zxing-cpp is compiled from source by :app (see android/app/build.gradle.kts),
       # so the submodule has to be present or CMake configuration fails. Not recursive: zxing's
@@ -46,6 +61,26 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           submodules: true
+
+      # No artifact when generation failed, so a failed download means the fallback. Into a
+      # scratch folder: a download can fail after writing some files.
+      - name: Download the baseline profile generated for this tag
+        id: profile
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: baseline-profile
+          path: ${{ runner.temp }}/baseline-profile
+
+      - name: Use it, or fall back to the baseline profile in git
+        env:
+          OUTCOME: ${{ steps.profile.outcome }}
+        run: |
+          if [ "$OUTCOME" = success ]; then
+            cp "$RUNNER_TEMP"/baseline-profile/*.txt android/app/src/release/generated/baselineProfiles/
+          else
+            echo "::warning::The generated baseline profile is unavailable; this release ships the profile in git."
+          fi
 
       - name: Materialize the upload keystore from secrets
         env:
@@ -122,6 +157,41 @@ jobs:
           tracks: production
           status: draft
           whatsNewDirectory: store/play/whatsnew
+
+  # The profile that shipped, onto main, so the next fallback and local release builds use it.
+  # Rebased onto whatever reached main since the tag; nothing else writes these files.
+  commit-profile:
+    name: Commit the shipped baseline profile
+    needs: android
+    # Explicit: an implicit success() would also require the generator, which may fail after
+    # its upload.
+    if: ${{ !cancelled() && needs.android.result == 'success' && needs.android.outputs.profile == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: main
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: baseline-profile
+          path: android/app/src/release/generated/baselineProfiles
+
+      - name: Commit to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android/app/src/release/generated/baselineProfiles
+          if git diff --cached --quiet; then echo "Profile unchanged"; exit 0; fi
+          git commit -m "perf(android): baseline profile as shipped in $GITHUB_REF_NAME"
+          for _ in 1 2 3; do
+            git push origin HEAD:main && exit 0
+            git pull --rebase origin main
+          done
+          exit 1
 
   ios:
     name: iOS (TestFlight)

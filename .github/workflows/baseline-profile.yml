@@ -1,0 +1,79 @@
+# Regenerates the Android baseline profile (android/baselineprofile) on an API 37 emulator
+# and uploads it as the `baseline-profile` artifact. release-build.yml calls it on every
+# release tag, builds the bundle with it and commits it back to main as shipped. Run it by
+# hand to check the generator without releasing. Needs network: the journey opens a relay
+# room and the deployed contract test page.
+name: Baseline profile
+
+on:
+  workflow_call:
+    inputs:
+      advisory:
+        description: A failed generation leaves the run green, with no artifact; the caller falls back to the profile in git.
+        type: boolean
+        default: false
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  generate:
+    name: Generate (API 37 emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # Advisory in a release: a red run invites "Re-run failed jobs", which would rerun the
+    # Android release too, whose version code Play has already taken.
+    continue-on-error: ${{ inputs.advisory == true }}
+    steps:
+      # third_party/zxing-cpp is compiled from source by :app — see release-build.yml.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          submodules: true
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6
+
+      - name: Generate the profile
+        id: generate
+        timeout-minutes: 35
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: "37.0" # quoted: as a number it would read as 37, and the SDK packages are android-37.0
+          arch: x86_64
+          target: google_apis
+          # A phone-sized screen, so the catalog card stays on screen below the nearby room.
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          # SwANGLE for the reason given in store-screenshots-android.yml.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
+          # Animations stay on: the profile is meant to record them.
+          disable-animations: false
+          working-directory: android
+          script: ./gradlew :app:generateReleaseBaselineProfile
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: steps.generate.outcome == 'success'
+        with:
+          name: baseline-profile
+          path: android/app/src/release/generated/baselineProfiles/
+          if-no-files-found: error
+
+      - name: Upload test reports on failure
+        if: ${{ !cancelled() && steps.generate.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: baseline-profile-reports
+          path: android/baselineprofile/build/reports
+          if-no-files-found: ignore

@@ -2,8 +2,9 @@
 // drives the release build on an emulator and records which methods hot startup
 // actually runs; the result is checked in at app/src/release/generated/baselineProfiles/.
 //
-// Regenerate (after major startup-path changes) with an emulator running, API 37+ (below
-// it, home asks before looking for the journey's nearby room):
+// Release tags regenerate it on CI and commit back the profile that shipped
+// (.github/workflows/baseline-profile.yml). By hand, with an emulator running, API 37+
+// (below it, home asks before looking for the journey's nearby room):
 //   ANDROID_SERIAL=emulator-XXXX ./gradlew :app:generateReleaseBaselineProfile
 // (ANDROID_SERIAL matters: useConnectedDevices would otherwise also grab any
 // attached physical phone.) Needs network: the journey opens a relay room and the
