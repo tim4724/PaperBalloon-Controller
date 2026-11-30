@@ -1,33 +1,31 @@
-# Runs the two store-screenshot smoke tests (Android emulator + iOS simulator) and
-# uploads the captured PNGs as artifacts. Doubles as the app's UI smoke check: each
-# test asserts the catalog, sheets, code gating, and About content before capturing.
-# Every UI test runs here, so this also runs the contract UI tests (ContractTest.kt,
-# ContractTests.swift). The emulator's WebView predates Chromium 136, so on Android they
-# check §4–5's legacy-WebView fallback, not the full path. §8's local-network wait has its
-# own API 37 job (android-lan-gate). The iOS job also runs the scheme's unit tests
-# (PaperBalloonTests); Android's run in checks.yml.
+# Runs the Android store-screenshot smoke test on an emulator and uploads the captured
+# PNGs as artifacts. Doubles as the app's UI smoke check: the test asserts the catalog,
+# sheets, code gating, and About content before capturing. The contract UI tests
+# (ContractTest.kt) run here too. The emulator's WebView predates Chromium 136, so they
+# check §4–5's legacy-WebView fallback, not the full path. §8's local-network wait has
+# its own API 37 job (android-lan-gate). Unit tests run in checks.yml.
+# iOS has its own workflow (store-screenshots-ios.yml), so a push runs only the platform
+# it touches.
 #
 # The captures are for review. The stores' own images come from tools/store_screenshots.py
 # on a dev machine: it needs a nearby room, both languages and the Duo's poses, none of
 # which a runner has.
-name: Store screenshots
+name: Store screenshots (Android)
 
 on:
   push:
     branches: [main]
     paths:
       - "android/**"
-      - "ios/**"
       - "third_party/**"
-      - "tests/**"
-      - ".github/workflows/store-screenshots.yml"
+      - ".gitmodules"
+      - ".github/workflows/store-screenshots-android.yml"
   pull_request:
     paths:
       - "android/**"
-      - "ios/**"
       - "third_party/**"
-      - "tests/**"
-      - ".github/workflows/store-screenshots.yml"
+      - ".gitmodules"
+      - ".github/workflows/store-screenshots-android.yml"
   workflow_dispatch:
 
 permissions:
@@ -175,100 +173,4 @@ jobs:
         with:
           name: android-lan-gate-diagnostics
           path: diag
-          if-no-files-found: ignore
-
-  ios:
-    name: iOS (simulator)
-    runs-on: xcode-27
-    timeout-minutes: 45
-    env:
-      DEVICE: iPhone 17 Pro Max
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Select latest stable Xcode 27
-        run: |
-          # Real bundles only (the image's Xcode_27.2.app is a symlink to a beta), no
-          # betas, newest by the bundle's own version (the RC folder name sorts badly).
-          XCODE="$(find /Applications -maxdepth 1 -type d -name 'Xcode_27*.app' ! -name '*beta*' \
-            | while read -r x; do echo "$(defaults read "$x/Contents/Info" CFBundleShortVersionString) $x"; done \
-            | sort -V | tail -1 | cut -d' ' -f2-)"
-          echo "Using $XCODE"
-          sudo xcode-select -s "$XCODE"
-
-      - name: Install xcodegen
-        run: |
-          # The runner image ships an untrusted aws/tap that brew warns about on
-          # every invocation — drop it, we only need core.
-          brew untap aws/tap 2>/dev/null || true
-          brew install xcodegen
-
-      - name: Generate Xcode project
-        working-directory: ios
-        run: xcodegen generate
-
-      - name: Boot simulator with a clean status bar
-        run: |
-          # Runner images pre-create only some device types.
-          if ! xcrun simctl list devices available | grep -q "$DEVICE ("; then
-            xcrun simctl create "$DEVICE" "$DEVICE"
-          fi
-          xcrun simctl boot "$DEVICE"
-          xcrun simctl bootstatus "$DEVICE" -b
-          xcrun simctl status_bar "$DEVICE" override \
-            --time "9:41" --batteryState charged --batteryLevel 100 \
-            --cellularMode active --cellularBars 4 --operatorName " " --wifiBars 3
-          # A fresh simulator shows first-use keyboard tutorials (QuickPath education
-          # pane) over the typing screenshots — mark them as already seen.
-          xcrun simctl spawn "$DEVICE" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
-          xcrun simctl spawn "$DEVICE" defaults write com.apple.keyboard.preferences KeyboardDidShowProductivityTutorial -bool true
-          xcrun simctl spawn "$DEVICE" defaults write com.apple.keyboard.preferences DidShowGestureKeyboardIntroduction -bool true
-
-      - name: Run unit + screenshot UI tests
-        working-directory: ios
-        run: |
-          # retry-tests-on-failure absorbs simulator-infrastructure flakes
-          # (kAXErrorIPCTimeout etc.) that hit cold, freshly-created simulators on
-          # slow runners — the retry runs against a warmed-up simulator.
-          xcodebuild test \
-            -project PaperBalloon.xcodeproj \
-            -scheme PaperBalloon \
-            -destination "platform=iOS Simulator,name=$DEVICE" \
-            -resultBundlePath TestResults.xcresult \
-            -retry-tests-on-failure -test-iterations 3 \
-            CODE_SIGNING_ALLOWED=NO
-
-      - name: Export screenshots from the result bundle
-        run: |
-          xcrun xcresulttool export attachments --path ios/TestResults.xcresult --output-path out
-          # Exported files are UUID-named; manifest.json carries the attachment names.
-          # Keep only each test's last repetition — the one that passed; a retried
-          # one's captures (and Xcode's automatic failure attachments) are dropped.
-          python3 - <<'EOF'
-          import json, os
-          for test in json.load(open("out/manifest.json")):
-              last = max(a.get("repetitionNumber", 1) for a in test["attachments"])
-              for a in test["attachments"]:
-                  path = os.path.join("out", a["exportedFileName"])
-                  name = a["suggestedHumanReadableName"].split("_")[0]
-                  if a.get("repetitionNumber", 1) == last and name[:2].isdigit():
-                      os.rename(path, os.path.join("out", name + ".png"))
-                  else:
-                      os.remove(path)
-          EOF
-          rm out/manifest.json
-          ls -la out
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: games.paperballoon.controller-screenshots-ios
-          path: out
-          if-no-files-found: error
-
-      - name: Upload result bundle on failure
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: ios-test-results
-          path: ios/TestResults.xcresult
           if-no-files-found: ignore

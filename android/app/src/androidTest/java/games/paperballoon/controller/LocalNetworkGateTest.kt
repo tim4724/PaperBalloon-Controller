@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
  * call through.
  *
  * It needs the permission ungranted when the app starts, and revoking it kills the app —
- * this process — so the run has to begin that way: store-screenshots.yml's API 37 job
+ * this process — so the run has to begin that way: store-screenshots-android.yml's API 37 job
  * revokes it, then instruments this class alone. Anywhere else it skips: below API 37,
  * where nothing is gated, and after a grant, ContractTest's seed included.
  */

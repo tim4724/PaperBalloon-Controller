@@ -40,7 +40,7 @@ import org.junit.runner.RunWith
  * LocalNetworkGateTest.
  *
  * §4–5 assert whichever path the device's WebView takes ([legacyWebView]); CI's emulator
- * takes the legacy one (store-screenshots.yml).
+ * takes the legacy one (store-screenshots-android.yml).
  */
 @RunWith(AndroidJUnit4::class)
 class ContractTest {

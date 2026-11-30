@@ -1,6 +1,6 @@
 # Fast checks on every push to any branch, including direct pushes to main (a PR's
 # branch pushes report here too, so there's no separate pull_request trigger). The
-# iOS unit tests run in store-screenshots.yml, which already pays for the simulator.
+# iOS unit tests run in store-screenshots-ios.yml, which already pays for the simulator.
 name: Checks
 
 on:
