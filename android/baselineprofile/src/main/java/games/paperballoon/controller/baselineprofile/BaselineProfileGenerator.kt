@@ -84,7 +84,9 @@ class BaselineProfileGenerator {
 
   @Test
   fun generate() = FakeRoom(shell).use { room ->
-    rule.collect(packageName = PACKAGE) {
+    // At most five rounds, not until stable: later rounds only add stray library rules,
+    // within the variation between two full runs, at the whole journey's cost each.
+    rule.collect(packageName = PACKAGE, maxIterations = 5) {
       prepareApp()
       room.advertise()
       // By day first, so the night pass at the end covers the other theme whatever the
