@@ -5,6 +5,8 @@ import UIKit
 
 struct MainScreen: View {
     let deepLink: String?
+    /// See `AppRouter.deepLinkIsRepeat`.
+    let deepLinkIsRepeat: Bool
     /// True while this screen is the visible top of the stack. Drives the rejoin
     /// poll: onAppear does NOT re-fire on NavigationStack pop-back, and scenePhase
     /// proved unreliable as a task trigger here (stuck .inactive at launch), so the
@@ -15,11 +17,13 @@ struct MainScreen: View {
     let onOpenLegalDoc: (String) -> Void
     let onOpenAbout: () -> Void
 
-    init(deepLink: String?, isTopVisible: Bool, onDeepLinkConsumed: @escaping () -> Void,
+    init(deepLink: String?, deepLinkIsRepeat: Bool, isTopVisible: Bool,
+         onDeepLinkConsumed: @escaping () -> Void,
          onJoin: @escaping (Game, String, String) -> Bool,
          onOpenLegalDoc: @escaping (String) -> Void,
          onOpenAbout: @escaping () -> Void) {
         self.deepLink = deepLink
+        self.deepLinkIsRepeat = deepLinkIsRepeat
         self.isTopVisible = isTopVisible
         self.onDeepLinkConsumed = onDeepLinkConsumed
         self.onJoin = onJoin
@@ -181,6 +185,8 @@ struct MainScreen: View {
             } else if PB.isAppClip, !validRoomCode(firstSegment ?? "") {
                 // A clip opens for every URL under an experience's prefix, including
                 // Apple's own room-less App Clip link — those just show home.
+            } else if deepLinkIsRepeat, let code = firstSegment {
+                joinIfLive(link, code: code)
             } else {
                 resolveAndJoin(link)
             }
@@ -491,6 +497,33 @@ struct MainScreen: View {
             case .failure(let message):
                 errorTick += 1
                 if let entry { entry.error = message } else { messages.showToast(message) }
+            }
+        }
+    }
+
+    /// A link the clip may have been reopened with rather than one the player just scanned
+    /// (`AppRouter.deepLinkIsRepeat`): joins only a room that is still there, and otherwise
+    /// stays home without a word, like Android's relaunch from recents. Nobody asked to
+    /// join, so "Room not found" would be noise — and for the same reason no joining cover
+    /// while it asks. A live room that answers late, or after the player opened something
+    /// over home, becomes the rejoin card instead: a game jumping in then would surprise.
+    private func joinIfLive(_ link: String, code: String) {
+        cancelJoin()
+        joinTask = Task { @MainActor in
+            let asked = ContinuousClock.now
+            let lookup = await RoomDirectory.lookup(code: code)
+            guard !Task.isCancelled, case .found = lookup else { return }
+            // A paperballoon.games link resolves through this same answer (resolveJoin);
+            // asking the relay again would only repeat it.
+            let target = originlessCode(link) == nil ? JoinResolver.resolve(link, games: games)
+                                                     : resolveLookup(lookup, games: games)
+            let homeUntouched = scanRequest == nil && infoGame == nil && profileRequest == nil
+                && codeEntry == nil
+            if ContinuousClock.now - asked < .seconds(1) && homeUntouched {
+                launchJoin(target)
+            } else if case .success(let game, let roomCode, let joinUrl) = target {
+                RecentRoomStore.remember(game: game, joinUrl: joinUrl, roomCode: roomCode)
+                poll.update(nearby.adverts)
             }
         }
     }

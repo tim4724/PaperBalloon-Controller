@@ -28,16 +28,29 @@ enum Route: Hashable {
 
     var path: [Route] = []
     var pendingDeepLink: String? = nil
+    /// App Clip only: the pending link is the one the clip was last opened by. iOS reopens
+    /// a clip from App Library or Spotlight with its last invocation URL, unasked, and
+    /// nothing tells that apart from a fresh scan of the same QR. Android can, and drops
+    /// the link (FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY in MainActivity).
+    var deepLinkIsRepeat = false
     let messages = MessageCenter()
+
+    private static let lastLinkKey = "clip.lastLink"
 
     func handleIncomingURL(_ url: URL) {
         // Deep link always lands on Main; MainScreen owns the resolve + join.
         path.removeAll()
-        pendingDeepLink = incomingJoinLink(url)
+        let link = incomingJoinLink(url)
+        pendingDeepLink = link
+        if PB.isAppClip {
+            deepLinkIsRepeat = link != nil && link == UserDefaults.standard.string(forKey: Self.lastLinkKey)
+            UserDefaults.standard.set(link, forKey: Self.lastLinkKey)
+        }
     }
 
     func consumeDeepLink() {
         pendingDeepLink = nil
+        deepLinkIsRepeat = false
     }
 
     func join(game: Game, roomCode: String, url: String) -> Bool {
@@ -137,6 +150,7 @@ struct RootView: View {
             NavigationStack(path: $router.path) {
                 MainScreen(
                     deepLink: router.pendingDeepLink,
+                    deepLinkIsRepeat: router.deepLinkIsRepeat,
                     isTopVisible: router.path.isEmpty,
                     onDeepLinkConsumed: { router.consumeDeepLink() },
                     onJoin: router.join,
