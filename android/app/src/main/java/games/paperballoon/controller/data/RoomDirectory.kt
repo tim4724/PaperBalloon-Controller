@@ -60,7 +60,8 @@ object RoomDirectory {
         200 -> {
           val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
           RoomLookup.Found(
-            url = json.optString("url", "").ifBlank { null },
+            // Not optString: that reads a JSON null as the string "null".
+            url = (json.opt("url") as? String)?.ifBlank { null },
             clients = json.optInt("clients", 0),
             maxClients = json.optInt("maxClients", 0),
           )
@@ -90,10 +91,9 @@ object RoomDirectory {
 suspend fun resolveJoin(raw: String, games: List<Game>): JoinOutcome {
   val trimmed = raw.trim()
   if (trimmed.isEmpty()) return JoinOutcome.Failure(R.string.error_enter_room_code)
-  // Has an origin of its own (or is a launcher link with no code at all): nothing to
-  // look up — the offline resolver already knows what to load, or why it can't.
-  val code = originlessCode(trimmed)
-  if (code.isNullOrEmpty()) return JoinResolver.resolve(trimmed, games)
+  // Has an origin of its own: nothing to look up — the offline resolver already knows
+  // what to load, or why it can't.
+  val code = originlessCode(trimmed) ?: return JoinResolver.resolve(trimmed, games)
   return resolveLookup(RoomDirectory.lookup(code), games)
 }
 
@@ -112,13 +112,11 @@ fun resolveLookup(lookup: RoomLookup, games: List<Game>): JoinOutcome {
   // offer, and a full room has no seat to offer one tap into.
 
   return when (lookup) {
-    // The relay knows the room and handed back the controller URL — load exactly that. A
-    // `url` that is itself origin-less (a paperballoon.games/<code> template) declares
-    // nothing the directory hadn't already told us, so it doesn't count as one; nor does
-    // none at all. §6: registering a usable template is what makes a code joinable, so
-    // either is a display bug, and the honest answer is to say the code can't be placed
-    // rather than guess a game for it.
-    is RoomLookup.Found -> lookup.url?.takeIf { originlessCode(it) == null }?.let { JoinResolver.resolve(it, games) }
+    // The relay knows the room and handed back the controller URL — load exactly that
+    // (untrusted; re-validated). §6: registering a template is what makes a code
+    // joinable, so none at all is a display bug, and the honest answer is to say the
+    // code can't be placed rather than guess a game for it.
+    is RoomLookup.Found -> lookup.url?.let { JoinResolver.resolve(it, games) }
       ?: JoinOutcome.Failure(R.string.error_code_unmatched)
     RoomLookup.NotFound -> JoinOutcome.Failure(R.string.error_room_not_found)
     RoomLookup.Error -> JoinOutcome.Failure(R.string.error_server_unreachable)

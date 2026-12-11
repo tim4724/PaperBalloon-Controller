@@ -513,8 +513,8 @@ struct MainScreen: View {
             let asked = ContinuousClock.now
             let lookup = await RoomDirectory.lookup(code: code)
             guard !Task.isCancelled, case .found = lookup else { return }
-            // A paperballoon.games link resolves through this same answer (resolveJoin);
-            // asking the relay again would only repeat it.
+            // A bare code resolves through this same answer (resolveJoin); asking the
+            // relay again would only repeat it.
             let target = originlessCode(link) == nil ? JoinResolver.resolve(link, games: games)
                                                      : resolveLookup(lookup, games: games)
             let homeUntouched = scanRequest == nil && infoGame == nil && profileRequest == nil

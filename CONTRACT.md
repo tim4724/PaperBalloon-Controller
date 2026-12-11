@@ -126,14 +126,15 @@ Client → relay:  create { clientId, maxClients, url? }
 
 - `url` is an https template of the join-URL shape — room code as the first path
   segment, instance in the fragment: `https://play.example.com/{room}#{instance}`.
-- It must name the controller's own origin; a template on the launcher domain is ignored.
+- It must name the controller's own origin. `paperballoon.games` itself is the website
+  and hosts no controller; its subdomains may.
 - An invalid template rejects the whole create, so plain-http dev setups pass none — their
   rooms are then joinable only by scanning.
 - It may carry `pbp=tvos|androidtv|web` naming the display. Put it in the template: the
   launcher reads it wherever it first appears and renders the device name itself.
 
-The launcher resolves every origin-less input — typed code, §8 nearby tap, a
-`paperballoon.games/<code>` link — through `GET {relayBase}/room/{code}`:
+The launcher resolves every origin-less input — typed code, §8 nearby tap — through
+`GET {relayBase}/room/{code}`:
 
 ```
 200 → { url?, origin?, clients, maxClients }   404 → not found

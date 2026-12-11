@@ -67,6 +67,8 @@ targets:
     # preview-<slug>.hexstacker.com), and JoinResolver already resolves those via
     # hostInDomain — only the OS-level claim was missing. Listing the apex
     # explicitly avoids depending on whether "*." is defined to cover it.
+    # paperballoon.games is the exception: only its subdomains are claimed (games
+    # hosted there and previews). The bare domain is the website; no room lives there.
     # Every subdomain must serve its own AASA: Apple fetches it per-domain and
     # does not inherit from the apex. Both sites serve /.well-known independently
     # of Host (nginx server_name _, HexStacker's handler matches on path only),
@@ -81,7 +83,6 @@ targets:
         com.apple.developer.associated-domains:
           - applinks:hexstacker.com
           - applinks:*.hexstacker.com
-          - applinks:paperballoon.games
           - applinks:*.paperballoon.games
         # The App Clip below. Its App ID must be registered in the portal as an App
         # Clip of this one, which is what admits this key into the profile.
@@ -189,6 +190,8 @@ targets:
     # App Clip domains can't be wildcards, so each invocation host is listed — and
     # each serves an AASA whose `appclips.apps` names this clip. Which URLs actually
     # open the clip is decided by the App Clip experiences in App Store Connect.
+    # Game hosts only: paperballoon.games itself is the website, and an experience
+    # there would open the clip for every page of it (ios/README.md).
     entitlements:
       path: PaperBalloonClip/PaperBalloonClip.entitlements
       properties:
@@ -196,7 +199,6 @@ targets:
           - $(AppIdentifierPrefix)games.paperballoon.controller
         com.apple.developer.associated-domains:
           - appclips:hexstacker.com
-          - appclips:paperballoon.games
           - appclips:tinytrack.paperballoon.games
         com.apple.security.application-groups:
           - group.games.paperballoon.controller

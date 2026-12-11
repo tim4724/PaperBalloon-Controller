@@ -82,9 +82,9 @@ func resolveJoin(_ raw: String, games: [Game]) async -> JoinOutcome {
     if trimmed.isEmpty {
         return .failure(message: String(localized: "Enter a room code."))
     }
-    // Has an origin of its own (or is a launcher link with no code at all): nothing to
-    // look up — the offline resolver already knows what to load, or why it can't.
-    guard let code = originlessCode(trimmed), !code.isEmpty else {
+    // Has an origin of its own: nothing to look up — the offline resolver already knows
+    // what to load, or why it can't.
+    guard let code = originlessCode(trimmed) else {
         return JoinResolver.resolve(trimmed, games: games)
     }
     return resolveLookup(await RoomDirectory.lookup(code: code), games: games)
@@ -105,13 +105,10 @@ func resolveLookup(_ lookup: RoomLookup, games: [Game]) -> JoinOutcome {
     switch lookup {
     case .found(let url, _, _):
         // The relay knows the room and handed back the controller URL → load exactly
-        // that (untrusted; re-validated). A url that is itself origin-less (a
-        // paperballoon.games/<code> template) declares nothing the directory hadn't
-        // already told us, so it doesn't count as one; nor does none at all. §6:
-        // registering a usable template is what makes a code joinable, so either is a
-        // display bug, and the honest answer is to say the code can't be placed rather
-        // than guess a game for it.
-        if let url, originlessCode(url) == nil {
+        // that (untrusted; re-validated). §6: registering a template is what makes a
+        // code joinable, so none at all is a display bug, and the honest answer is to
+        // say the code can't be placed rather than guess a game for it.
+        if let url {
             return JoinResolver.resolve(url, games: games)
         }
         return .failure(message: String(localized: "This code can’t be matched to a game right now."))

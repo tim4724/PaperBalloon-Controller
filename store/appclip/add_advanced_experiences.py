@@ -4,9 +4,10 @@ import sys, os, re; sys.path.insert(0, os.path.dirname(__file__))
 from asc import *
 D = os.path.dirname(os.path.abspath(__file__)) + '/'
 SUB = 'Your phone is the controller'
+# Game hosts only. An experience matches by URL prefix, so one on paperballoon.games would
+# open the clip for the website and its legal pages too (ios/README.md).
 for link, title, f in [('https://hexstacker.com', 'HexStacker', 'hexstacker-appclip-3000x2000.png'),
-                       ('https://tinytrack.paperballoon.games', 'Tiny Track', 'tinytrack-appclip-3000x2000.jpg'),
-                       ('https://paperballoon.games', 'Paper Balloon', 'paperballoon-appclip-gamenight-3000x2000.jpg')]:
+                       ('https://tinytrack.paperballoon.games', 'Tiny Track', 'tinytrack-appclip-3000x2000.jpg')]:
     try:
         try: iid = upload('appClipAdvancedExperienceImages', D + f)['id']
         except AssertionError as ex:  # identical bytes were uploaded before

@@ -21,7 +21,7 @@
     { "input": "https://paperballoon.games/notprivacy", "legal": false, "note": "the last path segment, not a suffix" },
     { "input": "https://paperballoon.games/privacy/more", "legal": false },
     { "input": "https://paperballoon.games/PRIVACY", "legal": false },
-    { "input": "https://paperballoon.games/A3KX9p", "legal": false, "note": "a room link" },
+    { "input": "https://paperballoon.games/A3KX9p", "legal": false, "note": "a room-shaped path" },
     { "input": "https://paperballoon.games/", "legal": false }
   ]
 }

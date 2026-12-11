@@ -47,23 +47,17 @@ fun isPrivateHost(host: String?): Boolean {
 
 /**
  * The room code an input names when it carries no controller origin of its own: a bare
- * typed code, or a canonical paperballoon.games/<code> link (bare domain or www — a subdomain
- * is a preview deployment and IS its own origin). Null when the input has an origin, in
- * which case that URL is the controller and loads verbatim. "" for a launcher link with
- * no path segment.
+ * typed code. Null when the input is a link, in which case that URL is the controller and
+ * loads verbatim.
  *
- * Such an input names a room but not a game — exactly what the relay directory answers —
- * so this is the one test [resolveJoin] needs, and the same test that tells a §6 `url`
- * that declares a controller apart from one that declares nothing.
+ * A bare code names a room but not a game — exactly what the relay directory answers —
+ * so this is the one test [resolveJoin] needs.
  */
 fun originlessCode(raw: String?): String? {
   val s = raw?.trim().orEmpty()
   if (s.isEmpty()) return null
   val uri = runCatching { s.toUri() }.getOrNull()
-  val host = uri?.host
-  if (uri?.scheme == null || host == null) return s
-  if (!host.equals(LAUNCHER_HOST, true) && !host.equals("www.$LAUNCHER_HOST", true)) return null
-  return uri.pathSegments.firstOrNull().orEmpty()
+  return if (uri?.scheme == null || uri.host == null) s else null
 }
 
 sealed interface JoinOutcome {
@@ -85,9 +79,8 @@ sealed interface JoinOutcome {
  * best-effort ([extractRoomCode]), used only to label and liveness-poll the rejoin
  * card; a URL that hides it still joins fine.
  *
- * An input with no origin of its own — a bare code, a canonical paperballoon.games/<code>
- * link — names a room but no controller, so it has nothing to resolve here and belongs
- * to the relay directory ([resolveJoin]).
+ * An input with no origin of its own — a bare code — names a room but no controller, so
+ * it has nothing to resolve here and belongs to the relay directory ([resolveJoin]).
  */
 object JoinResolver {
 
@@ -97,10 +90,8 @@ object JoinResolver {
 
     val uri = runCatching { s.toUri() }.getOrNull()
     val host = uri?.host
-    // No controller origin: a bare code, or a canonical paperballoon.games/<code> link —
-    // that link is the launcher asking the directory who owns the code, not an answer.
-    // (Launcher SUBdomains are preview deployments and load their own origin — below.)
-    // A null originlessCode already implies a parsed scheme and host; those two clauses
+    // No controller origin: a bare code, which only the relay directory can place. A
+    // null originlessCode already implies a parsed scheme and host; those two clauses
     // are what smart-casts them non-null below.
     if (originlessCode(s) != null || uri?.scheme == null || host == null) {
       return JoinOutcome.Failure(R.string.error_not_paperballoon_room)
@@ -108,10 +99,12 @@ object JoinResolver {
 
     // A game's own domain, or a launcher subdomain (preview/branch deployment). The
     // subdomain prefix names the game when it can ("tinytrack-…"), purely for
-    // title/metadata — the scanned URL itself is what gets loaded.
+    // title/metadata — the scanned URL itself is what gets loaded. The launcher domain
+    // itself (and www) is the website: no room lives there.
     val game = games.firstOrNull { g -> g.hosts.any { hostInDomain(host, it) } }
       ?: when {
-        hostInDomain(host, LAUNCHER_HOST) ->
+        hostInDomain(host, LAUNCHER_HOST) &&
+          !host.equals(LAUNCHER_HOST, true) && !host.equals("www.$LAUNCHER_HOST", true) ->
           games.firstOrNull { host.lowercase().startsWith(it.id) } ?: launcherGame()
         // Debug only: a LAN dev server isn't any known game's host — load it as its
         // own trusted controller so a locally served page can be tested end-to-end.

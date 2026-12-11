@@ -80,19 +80,13 @@
                 <data android:scheme="https" android:host="*.hexstacker.com" android:pathPattern="/......" />
             </intent-filter>
 
-            <!-- Canonical paperballoon.games join links: a room code is the whole path
-                 (paperballoon.games/<CODE>). pathPattern "/......" claims exactly six
-                 characters, so the marketing index and any non-6-char page fall through
-                 to the browser. pathPattern can't express base58, so avoid naming a page
-                 with a 6-char path — the app takes it, and a non-room code simply fails
-                 to resolve against the relay directory. /privacy and /imprint are
-                 deliberately not claimed: it would pull the site's own footer links
-                 into the app. -->
+            <!-- Launcher subdomains, under the same rule: games hosted there
+                 (tinytrack.paperballoon.games) and preview deployments. The bare domain
+                 is the website and is not claimed — no room lives there. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="paperballoon.games" android:pathPattern="/......" />
                 <data android:scheme="https" android:host="*.paperballoon.games" android:pathPattern="/......" />
             </intent-filter>
         </activity>

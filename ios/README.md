@@ -39,5 +39,9 @@ through `SceneDelegate`. Shared code must stay clip-safe: a clip has no Bonjour,
 [App Clip limitations](https://developer.apple.com/documentation/appclip/choosing-the-right-functionality-for-your-app-clip)).
 Invocation hosts are the clip's `appclips:` entitlements in `project.yml`; each must
 serve an AASA naming the clip, and which URLs open it is set by the App Clip
-experiences in App Store Connect. Apple's default App Clip link (room link in `url`)
-also opens the clip, and `incomingJoinLink` unwraps it.
+experiences in App Store Connect (`store/appclip/add_advanced_experiences.py`). An
+experience matches by URL prefix and takes no pattern, so one for a host opens the
+clip for every URL on it, the bare domain included. Only game hosts get one for that
+reason: `paperballoon.games` is the website, and no room QR points at it. Apple's
+default App Clip link (room link in `url`) also opens the clip, and `incomingJoinLink`
+unwraps it.

@@ -118,8 +118,8 @@ import zxingcpp.BarcodeReader
  * A decoded QR is shape-checked through [JoinResolver] right here: a bad code shows an
  * inline banner and scanning continues — the player never gets bounced out to
  * retry. A payload that resolves leaves the screen as its RAW value (via [onCode]),
- * for the caller to resolve for real — which room a canonical paperballoon.games link
- * names is the relay directory's call, not the camera's. The exception is a
+ * for the caller to resolve for real — which game a bare code belongs to is the relay
+ * directory's call, not the camera's. The exception is a
  * legal-page QR (the privacy/imprint URL printed on packaging or shown by a
  * game), which opens the in-app doc viewer instead, since it isn't a room.
  */
@@ -182,8 +182,8 @@ fun ScanScreen(
         onOpenLegalDoc(it)
         return
       }
-      // An origin-less payload (a bare code, a canonical paperballoon.games/<code> link)
-      // names a room but no controller, so only the relay directory can place it:
+      // An origin-less payload (a bare code) names a room but no controller, so only
+      // the relay directory can place it:
       // vet it on shape here and let the join path do the lookup.
       val originless = originlessCode(raw)
       val failureRes = if (originless != null) {

@@ -195,8 +195,8 @@ struct QRScannerScreen: View {
             finish(.code(value))
             return
         }
-        // An origin-less payload (a bare code, a canonical paperballoon.games/<code> link)
-        // names a room but no controller, so only the relay directory can place it:
+        // An origin-less payload (a bare code) names a room but no controller, so only
+        // the relay directory can place it:
         // vet it on shape here and let the join path do the lookup.
         let failure: String?
         if let originless = originlessCode(value) {
