@@ -450,6 +450,7 @@ fun MainScreen(
       val scroll = rememberScrollState()
       // iOS's band at the ends rather than a stretch, so a pull-down shows the sky above.
       val band = rememberRubberBand()
+      val slowList = rememberSlowList(scroll, band)
       SkyBackdrop(
         scrolled = { scroll.value - band.offset },
         taps = skyTaps,
@@ -559,7 +560,7 @@ fun MainScreen(
               }
             }
           }
-          GamesSection(games, underBar, grid = wide, Modifier.padding(top = 20.dp), onOpen = { infoSheets += InfoSheet(it) })
+          GamesSection(games, underBar, slowList, grid = wide, Modifier.padding(top = 20.dp), onOpen = { infoSheets += InfoSheet(it) })
           Spacer(Modifier.height(with(LocalDensity.current) { dockHeightPx.toDp() } + 28.dp))
         }
       }
@@ -1019,6 +1020,7 @@ private fun StatusLine(text: AnnotatedString, @DrawableRes icon: Int, showsProgr
 private fun GamesSection(
   games: List<Game>,
   underBar: SnapshotStateMap<String, Boolean>,
+  slowList: SlowList,
   grid: Boolean,
   modifier: Modifier = Modifier,
   onOpen: (Game) -> Unit,
@@ -1046,12 +1048,12 @@ private fun GamesSection(
     if (grid) {
       games.chunked(2).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-          pair.forEach { game -> GameCard(game, underBar, posterCompositing, Modifier.weight(1f), onOpen) }
+          pair.forEach { game -> GameCard(game, underBar, posterCompositing, slowList, Modifier.weight(1f), onOpen) }
           if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
       }
     } else {
-      games.forEach { game -> GameCard(game, underBar, posterCompositing, Modifier, onOpen) }
+      games.forEach { game -> GameCard(game, underBar, posterCompositing, slowList, Modifier, onOpen) }
     }
   }
 }
@@ -1075,6 +1077,7 @@ private fun GameCard(
   game: Game,
   underBar: SnapshotStateMap<String, Boolean>,
   posterCompositing: CompositingStrategy,
+  slowList: SlowList,
   modifier: Modifier,
   onOpen: (Game) -> Unit,
 ) {
@@ -1097,19 +1100,23 @@ private fun GameCard(
     onDispose { underBar.remove(game.id) }
   }
   val muted = MaterialTheme.colorScheme.onSurfaceVariant
+  val open = {
+    haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+    // In a scroll container a quick tap can emit press and release in the same
+    // frame. Give the accepted click its own rebound as the sheet opens.
+    scope.launch {
+      tapScale.snapTo(GAME_CARD_PRESSED_SCALE)
+      tapScale.animateTo(1f, CARD_PRESS_SPRING)
+    }
+    onOpen(game)
+  }
+  // The slow-list tap outlives a recomposition that hands this slot another game.
+  val currentOpen by rememberUpdatedState(open)
   Card(
-    onClick = {
-      haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
-      // In a scroll container a quick tap can emit press and release in the same
-      // frame. Give the accepted click its own rebound as the sheet opens.
-      scope.launch {
-        tapScale.snapTo(GAME_CARD_PRESSED_SCALE)
-        tapScale.animateTo(1f, CARD_PRESS_SPRING)
-      }
-      onOpen(game)
-    },
+    onClick = open,
     modifier = modifier
       .fillMaxWidth()
+      .tapThroughSlowList(slowList) { currentOpen() }
       .graphicsLayer {
         val cardScale = minOf(scale, tapScale.value)
         scaleX = cardScale
