@@ -962,10 +962,11 @@ private struct SkyBackdrop: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.pbPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.displayScale) private var displayScale
 
     // Sky time runs only while the sky ticks and carries on from where it stopped, so the
-    // fleet never jumps: `clockStart` is when sky time 0 would have been, `heldAt` when
-    // it last stopped.
+    // hidden craft never jumps: `clockStart` is when sky time 0 would have been, `heldAt`
+    // when it last stopped. (The fleet and the stars keep their own, `SkyMotionView`.)
     @State private var clockStart = Date.now
     @State private var heldAt: Date?
     @State private var shootingStarAt: Date?
@@ -1034,8 +1035,7 @@ private struct SkyBackdrop: View {
     /// stars.
     private static let fleetReach = fleet.map { $0.top + $0.width / balloonAspect + $0.width * bobDepth }.max()!
     private static let starsReach = stars.map { $0.y + $0.r }.max()!
-    /// The band the stars and the shooting star use, from the top of the content: the
-    /// star canvas covers only that, not the whole sky, as the twinkle redraws it every frame.
+    /// The band the stars and the shooting star use, from the top of the content.
     private static let starBand: (top: CGFloat, height: CGFloat) = (-200, 430)
     /// The smallest target a balloon gets: the small ones are far narrower than a finger.
     private static let target: CGFloat = 48
@@ -1105,9 +1105,8 @@ private struct SkyBackdrop: View {
                 ForEach(Self.fleet.indices, id: \.self) { i in
                     let balloon = Self.fleet[i]
                     let balloonHeight = balloon.width / Self.balloonAspect
-                    // The silhouette masks the balloon's gradient.
-                    LinearGradient(colors: fleetColors[i], startPoint: .top, endPoint: .bottom)
-                        .mask(Image("SkyBalloon").resizable())
+                    BalloonBob(art: balloonArt(i, colors: fleetColors[i], dark: dark), index: i,
+                               moving: ticking && fleetInView)
                         .frame(width: balloon.width, height: balloonHeight)
                         .keyframeAnimator(initialValue: Swing(), trigger: swings[i]) { content, swing in
                             content
@@ -1150,8 +1149,6 @@ private struct SkyBackdrop: View {
                                 SpringKeyframe(1, duration: 1.2, spring: Spring(response: 0.5, dampingRatio: 0.45))
                             }
                         }
-                        .modifier(BalloonDrift(index: i, clockStart: clockStart, heldAt: heldAt,
-                                               moving: ticking && fleetInView))
                         .offset(x: width - balloon.end - balloon.width, y: Self.above + balloon.top)
                 }
             }
@@ -1198,69 +1195,103 @@ private struct SkyBackdrop: View {
             guard !Task.isCancelled else { return }
             shootingStarAt = .now
             Self.shootingStarShown = true
+            // Cut short if the sky stops: it doesn't come back.
+            try? await Task.sleep(for: .seconds(Self.shootingStarDuration))
+            shootingStarAt = nil
         }
     }
 
+    /// A balloon's gradient through its silhouette, as a bitmap drawn once per look:
+    /// masked in place, the vector asset was drawn again on every frame of the bob.
+    private func balloonArt(_ i: Int, colors: [Color], dark: Bool) -> UIImage? {
+        let key = "\(i) \(dark) \(displayScale)"
+        if let art = Self.balloonArt[key] { return art }
+        let width = Self.fleet[i].width
+        let renderer = ImageRenderer(content:
+            LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
+                .mask(Image("SkyBalloon").resizable())
+                .frame(width: width, height: width / Self.balloonAspect))
+        renderer.scale = displayScale
+        let art = renderer.uiImage
+        Self.balloonArt[key] = art
+        return art
+    }
+    @MainActor private static var balloonArt: [String: UIImage] = [:]
+
+    /// The stars twinkle on their own (`StarField`); a shooting star, once a launch, is
+    /// drawn only while it crosses.
     private func starField(width: CGFloat) -> some View {
-        let paths = Self.stars.map { star in
-            Circle().path(in: CGRect(x: star.x * width - star.r, y: star.y - Self.starBand.top - star.r,
-                                     width: star.r * 2, height: star.r * 2))
-        }
-        var fixedStars = Path()
-        for i in paths.indices where i % 3 != 0 {
-            fixedStars.addPath(paths[i])
-        }
         let ink = palette.onSurface
-        return TimelineView(.animation(paused: !ticking || !starsInView)) { timeline in
-            let t = (heldAt ?? timeline.date).timeIntervalSince(clockStart)
-            Canvas { context, _ in
-                context.fill(fixedStars, with: .color(ink.opacity(0.75)))
-                for i in stride(from: 0, to: paths.count, by: 3) {
-                    let opacity = 0.45 + 0.3 * sin(t * 2 * .pi / (2.4 + Double(i % 4) * 0.6) + Double(i))
-                    context.fill(paths[i], with: .color(ink.opacity(opacity)))
-                }
+        return StarField(stars: Self.stars, width: width, top: Self.starBand.top, ink: UIColor(ink),
+                         moving: ticking && starsInView)
+            .overlay {
                 if let at = shootingStarAt {
-                    // A streak falling right at 25°: its tail grows as it goes, and it
-                    // flares and fades.
-                    let p = timeline.date.timeIntervalSince(at) / Self.shootingStarDuration
-                    if p > 0, p < 1 {
-                        let (dx, dy) = (cos(Self.shootingStarAngle), sin(Self.shootingStarAngle))
-                        let head = CGPoint(x: shootingFrom.x * width + dx * 260 * p,
-                                           y: Self.screenTop - Self.starBand.top + shootingFrom.y + dy * 260 * p)
-                        let tailLength = min(1, p * 3) * 90
-                        let tail = CGPoint(x: head.x - dx * tailLength, y: head.y - dy * tailLength)
-                        var streak = Path()
-                        streak.move(to: tail)
-                        streak.addLine(to: head)
-                        context.stroke(streak, with: .linearGradient(
-                            Gradient(colors: [.clear, ink.opacity(sin(p * .pi))]),
-                            startPoint: tail, endPoint: head),
-                            style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                    TimelineView(.animation(paused: !ticking)) { timeline in
+                        Canvas { context, _ in
+                            // A streak falling right at 25°: its tail grows as it goes, and it
+                            // flares and fades.
+                            let p = timeline.date.timeIntervalSince(at) / Self.shootingStarDuration
+                            guard p > 0, p < 1 else { return }
+                            let (dx, dy) = (cos(Self.shootingStarAngle), sin(Self.shootingStarAngle))
+                            let head = CGPoint(x: shootingFrom.x * width + dx * 260 * p,
+                                               y: Self.screenTop - Self.starBand.top + shootingFrom.y + dy * 260 * p)
+                            let tailLength = min(1, p * 3) * 90
+                            let tail = CGPoint(x: head.x - dx * tailLength, y: head.y - dy * tailLength)
+                            var streak = Path()
+                            streak.move(to: tail)
+                            streak.addLine(to: head)
+                            context.stroke(streak, with: .linearGradient(
+                                Gradient(colors: [.clear, ink.opacity(sin(p * .pi))]),
+                                startPoint: tail, endPoint: head),
+                                style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
+                        }
                     }
                 }
             }
-        }
-        .frame(width: width, height: Self.starBand.height)
-        .offset(y: Self.above + Self.starBand.top)
+            .frame(width: width, height: Self.starBand.height)
+            .offset(y: Self.above + Self.starBand.top)
     }
 
-    // Only the bob and lean change every frame. The artwork and tap keyframes
-    // arrive as the modifier's content and keep their own update schedule.
-    private struct BalloonDrift: ViewModifier {
+    /// A balloon bobbing on its string and leaning about its knot, each on its own periods so
+    /// the fleet never moves as one. Core Animation runs it, outside the app: driven from
+    /// SwiftUI, every frame of it re-rendered the whole home screen.
+    private struct BalloonBob: UIViewRepresentable {
+        let art: UIImage?
         let index: Int
-        let clockStart: Date
-        let heldAt: Date?
         let moving: Bool
 
-        func body(content: Content) -> some View {
-            let period = SkyBackdrop.bobPeriods[index]
-            let depth = SkyBackdrop.fleet[index].width * SkyBackdrop.bobDepth
-            TimelineView(.animation(paused: !moving)) { timeline in
-                let t = (heldAt ?? timeline.date).timeIntervalSince(clockStart)
-                content
-                    .rotationEffect(.degrees(3 * sin(t * 2 * .pi / (period * 1.4) + Double(index))), anchor: .bottom)
-                    .offset(y: sin(t * 2 * .pi / period + Double(index) * 1.7) * depth)
+        func makeUIView(context: Context) -> SkyMotionView {
+            let view = SkyMotionView()
+            let bob = CALayer()
+            let lean = CALayer()
+            lean.anchorPoint = CGPoint(x: 0.5, y: 1)  // the knot
+            bob.addSublayer(lean)
+            view.layer.addSublayer(bob)
+            view.art = lean
+            let period = bobPeriods[index]
+            let depth = fleet[index].width * bobDepth
+            SkyMotionView.wave(lean, "transform.rotation.z", by: 3 * .pi / 180, period: period * 1.4,
+                               phase: Double(index))
+            SkyMotionView.wave(bob, "transform.translation.y", by: depth, period: period, phase: Double(index) * 1.7)
+            view.place = { bounds in
+                bob.frame = bounds
+                lean.bounds = bounds
+                lean.position = CGPoint(x: bounds.midX, y: bounds.maxY)
             }
+            return view
+        }
+
+        func updateUIView(_ view: SkyMotionView, context: Context) {
+            if let lean = view.art, lean.contents as AnyObject? !== art?.cgImage {
+                // At once: a fade would never play while the sky holds still (paused layer
+                // time), leaving the other look's balloon in place.
+                CATransaction.begin()
+                CATransaction.setDisableActions(true)
+                lean.contents = art?.cgImage
+                lean.contentsScale = art?.scale ?? 1
+                CATransaction.commit()
+            }
+            view.moving = moving
         }
     }
 
@@ -1289,6 +1320,106 @@ private struct SkyBackdrop: View {
         slippedAt[i] = .now
         slips[i] += 1
         launcherHaptics.play(slipHaptic)
+    }
+}
+
+/// The night's stars, a third of them twinkling, run by Core Animation like the fleet.
+/// `top` is where the view's top sits in the stars' own y.
+private struct StarField: UIViewRepresentable {
+    let stars: [(x: CGFloat, y: CGFloat, r: CGFloat)]
+    let width: CGFloat
+    let top: CGFloat
+    let ink: UIColor
+    let moving: Bool
+
+    func makeUIView(context: Context) -> SkyMotionView { SkyMotionView() }
+
+    func updateUIView(_ view: SkyMotionView, context: Context) {
+        let ink = ink.resolvedColor(with: view.traitCollection).cgColor
+        if view.drawn != [width, ink] {
+            view.drawn = [width, ink]
+            view.layer.sublayers?.forEach { $0.removeFromSuperlayer() }
+            let dots = stars.map { star in
+                CGPath(ellipseIn: CGRect(x: star.x * width - star.r, y: star.y - top - star.r,
+                                         width: star.r * 2, height: star.r * 2), transform: nil)
+            }
+            let fixed = CAShapeLayer()
+            let path = CGMutablePath()
+            for i in dots.indices where i % 3 != 0 { path.addPath(dots[i]) }
+            fixed.path = path
+            fixed.fillColor = ink.copy(alpha: 0.75)
+            view.layer.addSublayer(fixed)
+            for i in stride(from: 0, to: dots.count, by: 3) {
+                let star = CAShapeLayer()
+                star.path = dots[i]
+                star.fillColor = ink
+                SkyMotionView.wave(star, "opacity", around: 0.45, by: 0.3, period: 2.4 + Double(i % 4) * 0.6,
+                                   phase: Double(i))
+                view.layer.addSublayer(star)
+            }
+        }
+        view.moving = moving
+    }
+}
+
+/// Hosts sky layers whose Core Animation clock holds while the sky does not move and
+/// carries on from there.
+private final class SkyMotionView: UIView {
+    /// Lays the layers out in the view's bounds.
+    var place: (CGRect) -> Void = { _ in }
+    /// A balloon's artwork.
+    var art: CALayer?
+    /// What the layers were last drawn for, so they're built again only when it changes.
+    var drawn: [AnyHashable] = []
+
+    var moving = true {
+        didSet {
+            guard moving != oldValue else { return }
+            if moving {
+                let held = layer.timeOffset
+                layer.speed = 1
+                layer.timeOffset = 0
+                layer.beginTime = 0
+                layer.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) - held
+            } else {
+                let now = layer.convertTime(CACurrentMediaTime(), from: nil)
+                layer.speed = 0
+                layer.timeOffset = now
+            }
+        }
+    }
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isUserInteractionEnabled = false
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        place(bounds)
+        CATransaction.commit()
+    }
+
+    /// Sets `keyPath` of `layer` swinging for ever through `around + by · sin(2πt / period + phase)`.
+    static func wave(_ layer: CALayer, _ keyPath: String, around: Double = 0, by: Double, period: Double,
+                     phase: Double) {
+        let wave = CABasicAnimation(keyPath: keyPath)
+        wave.fromValue = around - by
+        wave.toValue = around + by
+        wave.duration = period / 2
+        wave.autoreverses = true
+        wave.repeatCount = .infinity
+        // Close to a sine's easing, from trough to crest and back.
+        wave.timingFunction = CAMediaTimingFunction(controlPoints: 0.37, 0, 0.63, 1)
+        // The trough is a quarter turn before the phase's zero.
+        wave.timeOffset = (phase / (2 * .pi) + 0.25).truncatingRemainder(dividingBy: 1) * period
+        // Kept through the app's trips to the background.
+        wave.isRemovedOnCompletion = false
+        layer.add(wave, forKey: keyPath)
     }
 }
 
