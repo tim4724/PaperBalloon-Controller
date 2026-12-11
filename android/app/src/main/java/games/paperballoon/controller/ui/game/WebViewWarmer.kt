@@ -3,33 +3,46 @@ package games.paperballoon.controller.ui.game
 import android.content.Context
 import android.os.Looper
 import android.webkit.WebView
-import java.util.concurrent.atomic.AtomicBoolean
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewOutcomeReceiver
+import androidx.webkit.WebViewStartUpConfig
+import java.util.concurrent.Executor
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.asExecutor
 
 /**
- * Warms the WebView engine so the first game join doesn't pay provider load +
- * renderer spawn (commonly 100–300ms+ on mid-range devices) on top of the network
- * load. The first `WebView` instantiation in a process loads the provider APK's
- * classes and native libraries; that stays loaded process-wide, so the throwaway
- * instance is destroyed immediately.
+ * Starts the WebView engine at launch so the first game join doesn't pay provider load +
+ * Chromium start-up on top of the network load.
  *
- * Scheduled on a main-looper idle slot: WebView must be built on the main thread,
- * and idle means startup rendering and any pending input have already been served —
- * the one-time cost lands in a gap, not in the launch frames. Mirrors iOS's
- * WebViewWarmer (GameWebView.swift).
+ * Asynchronously: the provider's classes and native library load on a background thread,
+ * beside the launch frames, and a WebView that supports async start-up runs its
+ * main-thread part as short tasks. A throwaway `WebView` alone would do all of it as one
+ * main-thread block in the middle of home's first frames. Mirrors iOS's WebViewWarmer
+ * (GameWebView.swift).
  */
 object WebViewWarmer {
-  private val done = AtomicBoolean(false)
+  // Once per process; only touched from onCreate, on the main thread.
+  private var started = false
 
-  fun schedule(context: Context) {
-    if (done.get()) return
+  fun start(context: Context) {
+    if (started) return
+    started = true
     val appContext = context.applicationContext
-    Looper.getMainLooper().queue.addIdleHandler {
-      if (done.compareAndSet(false, true)) {
-        // Never let a broken/updating WebView provider crash the launcher over an
-        // optimization — the game host handles that failure at real use time.
-        runCatching { WebView(appContext).destroy() }
-      }
-      false // one-shot
-    }
+    // Never let a broken/updating WebView provider crash the launcher over an
+    // optimization. The provider loads inside the library's background task, so that is
+    // what the catch wraps.
+    val background = Executor { task -> Dispatchers.IO.asExecutor().execute { runCatching { task.run() } } }
+    WebViewCompat.startUpWebView(
+      appContext,
+      WebViewStartUpConfig.Builder(background).build(),
+      WebViewOutcomeReceiver {
+        // Start-up leaves out the first instance's own one-time setup, which must be on
+        // the main thread: a throwaway takes it off the first join.
+        Looper.getMainLooper().queue.addIdleHandler {
+          runCatching { WebView(appContext).destroy() }
+          false
+        }
+      },
+    )
   }
 }

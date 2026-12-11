@@ -41,8 +41,8 @@ class MainActivity : ComponentActivity() {
 
     applyEdgeToEdge()
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) splashScreen.setOnExitAnimationListener(::liftOff)
-    // Engine warm-up for the first game join; runs on a post-launch idle slot.
-    WebViewWarmer.schedule(this)
+    // Engine warm-up for the first game join.
+    WebViewWarmer.start(this)
     setContent {
       PaperBalloonTheme {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
