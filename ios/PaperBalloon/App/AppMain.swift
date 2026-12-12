@@ -48,11 +48,11 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         window.backgroundColor = UIColor(named: "LaunchBackground")
         window.rootViewController = root
         self.window = window
-        window.makeKeyAndVisible()
 
-        // Posters dominate the first frame — start their off-main decodes now
-        // rather than when each card's .task runs (after first paint).
-        ArtCache.prewarm(ManifestStore.shared.games)
+        // Set the screen's decode limit and queue the posters before the
+        // individual cards request them.
+        ArtCache.prewarm(ManifestStore.shared.games, screen: windowScene.screen)
+        window.makeKeyAndVisible()
 
         // Cold-start deep link: connectionOptions only exist at scene connect,
         // so "consumed once, never replayed" holds by construction.

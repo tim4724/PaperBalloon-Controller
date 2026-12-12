@@ -218,26 +218,32 @@ struct SkyBackdrop: View {
             }
             .offset(y: -Self.above)
             .allowsHitTesting(false)
-            // The hidden craft's clock runs only while a pull shows it.
+            // Measure the slot without laying out the hidden banner or drawing
+            // the craft until a pull actually brings it on screen.
             .overlay(alignment: .topLeading) {
-                TimelineView(.animation(paused: !ticking || hiddenSkyAt == nil)) { timeline in
-                    let t = (heldAt ?? timeline.date).timeIntervalSince(clockStart)
-                    HiddenSky(dark: dark, craft: dark ? Self.nightCraft : Self.dayCraft,
-                              flight: craftFlown + (hiddenSkyAt.map { max(0, t - $0) } ?? 0))
-                }
-                .frame(width: width)
-                .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY > 0 } action: { revealed in
-                    // The next pull finds it where this one left it.
-                    let t = (heldAt ?? .now).timeIntervalSince(clockStart)
-                    if !revealed, let at = hiddenSkyAt { craftFlown += t - at }
-                    hiddenSkyAt = revealed ? t : nil
-                }
-                .position(x: width / 2, y: Self.screenTop + HiddenSky.center)
-                .allowsHitTesting(false)
+                Color.clear
+                    .frame(width: width, height: HiddenSky.height)
+                    .overlay {
+                        if let hiddenSkyAt {
+                            TimelineView(.animation(paused: !ticking)) { timeline in
+                                let t = (heldAt ?? timeline.date).timeIntervalSince(clockStart)
+                                HiddenSky(dark: dark, craft: dark ? Self.nightCraft : Self.dayCraft,
+                                          flight: craftFlown + max(0, t - hiddenSkyAt))
+                            }
+                        }
+                    }
+                    .onGeometryChange(for: Bool.self) { $0.frame(in: .global).maxY > 0 } action: { revealed in
+                        // The next pull finds it where this one left it.
+                        let t = (heldAt ?? .now).timeIntervalSince(clockStart)
+                        if !revealed, let at = hiddenSkyAt { craftFlown += t - at }
+                        hiddenSkyAt = revealed ? t : nil
+                    }
+                    .position(x: width / 2, y: Self.screenTop + HiddenSky.center)
+                    .allowsHitTesting(false)
             }
             // In the content's own space: y 0 is the top of the content.
             .background {
-                if showFleet && !reduceMotion {
+                if moving && showFleet && fleetInView && !reduceMotion {
                     WindowTaps { tapped(at: $0, width: width) }
                 }
             }
@@ -364,7 +370,7 @@ struct SkyBackdrop: View {
     }
 
     private func tapped(at point: CGPoint, width: CGFloat) {
-        // Never behind a game: the window's taps reach here while home is covered too.
+        // Ignore a tap that finishes as home is being covered.
         guard moving else { return }
         // A balloon's target is its whole outline, widened to a fingertip for the small
         // ones; where two overlap, the nearer middle wins.
@@ -547,7 +553,7 @@ private struct HiddenSky: View {
     let flight: TimeInterval
 
     static let center: CGFloat = -105
-    private static let height: CGFloat = 190
+    static let height: CGFloat = 190
     // From the top of this view: the craft's top edge 36 points above the screen's top,
     // the sun or moon's middle 80.
     private static let craftTop: CGFloat = 164

@@ -109,8 +109,9 @@ struct JoiningCover: View {
 /// lookup uses lastPathComponent only), else the ArtworkCache copy downloaded from
 /// the manifest URL. Both lookups key on the URL/name, never on content, so a
 /// changed image must ship under a new file name (see README).
-enum ArtCache {
-    private static let lock = NSLock()
+@MainActor enum ArtCache {
+    private static let posterCeiling = CGSize(width: 1280, height: 720)
+    private static var maxPixelSize = posterCeiling
     private static var images: [String: UIImage] = [:]
     /// A cooldown for new requests. A visible placeholder never polls for artwork.
     private static var failures: [String: Date] = [:]
@@ -119,64 +120,49 @@ enum ArtCache {
 
     /// Synchronous accessor: non-nil only after a successful decode has been memoized.
     static func cached(forArt path: String) -> UIImage? {
-        lock.lock()
-        defer { lock.unlock() }
-        return images[path]
+        images[path]
     }
 
-    /// Decode once per art path, off-main, memoized forever (a failure for `retryAfter`).
+    /// Main-actor bookkeeping lets SwiftUI read a hit synchronously. All file
+    /// access and image processing stays in the shared background task.
     static func uiImage(forArt path: String) async -> UIImage? {
-        let pending: Task<UIImage?, Never>? = locked {
-            if images[path] != nil { return nil }
-            if let failed = failures[path], Date.now.timeIntervalSince(failed) < retryAfter { return nil }
-            if let task = inFlight[path] { return task }
-            let task = Task<UIImage?, Never>.detached(priority: .userInitiated) {
-                let result = await decode(artPath: path)
-                locked {
-                    if let result {
-                        images[path] = result
-                    } else {
-                        failures[path] = .now
-                    }
-                    inFlight[path] = nil
-                }
-                return result
-            }
-            inFlight[path] = task
-            return task
+        if let image = images[path] { return image }
+        if let failed = failures[path], Date.now.timeIntervalSince(failed) < retryAfter { return nil }
+        if let task = inFlight[path] { return await task.value }
+        let task = Task.detached(priority: .userInitiated) { [maxPixelSize] in
+            await decode(artPath: path, maxPixelSize: maxPixelSize)
         }
-        if let pending {
-            return await pending.value
+        inFlight[path] = task
+        let image = await task.value
+        inFlight[path] = nil
+        if let image {
+            images[path] = image
+            failures[path] = nil
+        } else {
+            failures[path] = .now
         }
-        return locked { images[path] }
+        return image
     }
 
-    /// Fire-and-forget decodes for every game's art. Called at scene connect so the
-    /// posters are ready at (or a beat after) first paint instead of popping in when
-    /// each GameArt's .task gets around to them; those tasks then join the in-flight
-    /// decode or hit the memo.
-    static func prewarm(_ games: [Game]) {
+    /// One full screen width covers both cards and sheets on 2× phones.
+    /// Round up to a 16:9 size. Keep 720p on 3× screens, including the Duo.
+    static func posterLimit(width: CGFloat, scale: CGFloat) -> CGSize {
+        guard scale < 3, width > 0 else { return posterCeiling }
+        let units = min(posterCeiling.width / 16, ceil(width * scale / 16))
+        return CGSize(width: units * 16, height: units * 9)
+    }
+
+    static func prewarm(_ games: [Game], screen: UIScreen) {
+        maxPixelSize = posterLimit(width: screen.bounds.width, scale: screen.scale)
         for game in games {
             guard let art = game.art else { continue }
             Task { _ = await uiImage(forArt: art) }
         }
     }
 
-    private static func locked<T>(_ body: () -> T) -> T {
-        lock.lock()
-        defer { lock.unlock() }
-        return body()
-    }
-
-    /// Decoded-bitmap ceiling. Cards render at most ~410pt wide (~1230px at 3x), so
-    /// 720p covers every device. The bundled covers are encoded to exactly this
-    /// (tools/encode_artwork.sh); the ceiling is what stops a larger one — served art,
-    /// or a future master — from decoding at full size.
-    private static let maxPixelSize = CGSize(width: 1280, height: 720)
-
-    private static func decode(artPath: String) async -> UIImage? {
+    nonisolated private static func decode(artPath: String, maxPixelSize: CGSize) async -> UIImage? {
         if let data = bundledData(artPath: artPath) {
-            return decode(data: data)
+            return decode(data: data, maxPixelSize: maxPixelSize)
         }
         // Not shipped in this build — the served manifest introduced or
         // re-versioned it. Pull it through the URL-keyed disk cache.
@@ -184,10 +170,10 @@ enum ArtCache {
               let file = await ArtworkCache.fetch(url),
               let data = try? Data(contentsOf: file)
         else { return nil }
-        return decode(data: data)
+        return decode(data: data, maxPixelSize: maxPixelSize)
     }
 
-    private static func bundledData(artPath: String) -> Data? {
+    nonisolated private static func bundledData(artPath: String) -> Data? {
         let file = (artPath as NSString).lastPathComponent
         let name = (file as NSString).deletingPathExtension
         let ext = (file as NSString).pathExtension
@@ -198,7 +184,7 @@ enum ArtCache {
         return try? Data(contentsOf: url)
     }
 
-    private static func decode(data: Data) -> UIImage? {
+    nonisolated static func decode(data: Data, maxPixelSize: CGSize) -> UIImage? {
         guard let image = UIImage(data: data) else { return nil }   // WebP decodes natively on iOS 17
         // UIImage(data:) only parses the header — without forcing it here, the
         // bitmap decode happens lazily inside the main thread's first CA commit,

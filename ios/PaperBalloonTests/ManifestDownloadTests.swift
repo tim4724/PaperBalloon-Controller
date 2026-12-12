@@ -19,6 +19,23 @@ private final class ManifestProtocol: URLProtocol {
 }
 
 final class ManifestDownloadTests: XCTestCase {
+    func testRefreshPersistsOnlyValidCatalogs() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
+        let data = Data(#"{"games":[{"id":"demo","name":"Demo"}]}"#.utf8)
+        let games = try XCTUnwrap(GamesManifest.parse(data))
+        let first = await ManifestStore.refreshedGames(data, current: [], cacheFile: file)
+        XCTAssertEqual(first, games)
+        XCTAssertEqual(try Data(contentsOf: file), data)
+
+        // A sentinel distinguishes reusing the current list from reparsing.
+        let same = await ManifestStore.refreshedGames(data, current: [], cacheFile: file)
+        XCTAssertEqual(same, [])
+        let invalid = await ManifestStore.refreshedGames(Data("{}".utf8), current: games, cacheFile: file)
+        XCTAssertNil(invalid)
+        XCTAssertEqual(try Data(contentsOf: file), data)
+    }
+
     func testDeclaredAndStreamedLimits() async throws {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [ManifestProtocol.self]

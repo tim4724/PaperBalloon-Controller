@@ -129,19 +129,23 @@ enum ProfileStore {
         return data
     }
 
-    /// Fetches the served manifest and, when it validates, persists + publishes it live.
+    /// Keep disk access and parsing off the main actor during the launch refresh.
+    /// Persist valid bytes even if only formatting or unknown fields changed.
+    nonisolated static func refreshedGames(_ data: Data, current: [Game], cacheFile: URL) async -> [Game]? {
+        if data == (try? Data(contentsOf: cacheFile)) { return current }
+        guard let fresh = GamesManifest.parse(data) else { return nil }
+        try? data.write(to: cacheFile, options: .atomic)
+        return fresh
+    }
+
+    /// Fetches the served manifest and publishes changes to the catalog.
     func refresh() async {
         guard !refreshed else { return }
         refreshed = true
-        guard let data = try? await Self.fetchManifest(from: Self.manifestURL) else { return }
-        // Identical to the seeded copy (the common case every launch) — the
-        // current list already reflects it, so skip the re-parse, the rewrite,
-        // and the objectWillChange.
-        if data != (try? Data(contentsOf: Self.cacheFile)) {
-            guard let fresh = GamesManifest.parse(data) else { return }
-            try? data.write(to: Self.cacheFile, options: .atomic)
-            games = fresh
-        }
+        guard let data = try? await Self.fetchManifest(from: Self.manifestURL),
+              let fresh = await Self.refreshedGames(data, current: games, cacheFile: Self.cacheFile)
+        else { return }
+        if games != fresh { games = fresh }
         // Every launch, not only on a change: a download the old list started can
         // land after the prune that orphaned it.
         let current = games
