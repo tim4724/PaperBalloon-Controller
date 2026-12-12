@@ -222,7 +222,7 @@ dependencies {
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.compose.material.icons.core)
 
-  // Card-state previews (MainScreen.kt, fed by ui/preview/CardSamples.kt). @Preview is
+  // Card-state previews (HomeRoomSection.kt, fed by ui/preview/CardSamples.kt). @Preview is
   // declared on main because it annotates the private composables it renders; the
   // renderer behind it is debug-only and never ships. (ui-tooling-preview already
   // arrives transitively via aboutlibraries-compose-m3 — declared anyway, because

@@ -10,7 +10,7 @@ import games.paperballoon.controller.data.RecentRoom
 import games.paperballoon.controller.data.devicePlatform
 
 /**
- * Sample rooms for the home-screen card previews (MainScreen.kt). Only states that
+ * Sample rooms for the home-screen card previews (HomeRoomSection.kt). Only states that
  * actually render differently earn an entry.
  *
  * These are the states that are painful or impossible to reach by hand: a display that
