@@ -11,7 +11,7 @@ final class ContractTests: XCTestCase {
 
     /// The App Link any build reaches the deployed page by (the site repo's README,
     /// "Reaching it from the app").
-    private let page = "https://test.paperballoon.games/PBTEST"
+    static let page = "https://test.paperballoon.games/PBTEST"
     private let newName = "Sam"
     private let app = XCUIApplication()
     /// The page's buttons are `buttons`, except its aria-pressed ones (the §9 and §10
@@ -26,17 +26,12 @@ final class ContractTests: XCTestCase {
             // DEBUG hooks, as in StoreScreenshotTests: Local Network already asked, and
             // the deep link Universal Links can't deliver in a simulator test.
             "-uitest.lanAsked", "YES",
-            "-uitest.deepLink", page,
+            "-uitest.deepLink", Self.page,
             "-AppleLanguages", "(en)",
             "-AppleLocale", "en_US",
         ]
         app.launch()
-        // The page's script has run once it has filled in its mode badge, and touches reach
-        // it once the launcher's join cover has faded (on the page's first frame). The load
-        // from a CI runner has taken over 30 s.
-        XCTAssertTrue(web.staticTexts["launcher shell"].waitForExistence(timeout: 60))
-        let joining = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Joining'")).firstMatch
-        XCTAssertTrue(joining.waitForNonExistence(timeout: 30))
+        app.waitForContractPage()
     }
 
     /// §1–2: the page reads the launcher's name, and a rename in the launcher's sheet reaches it.
@@ -137,5 +132,16 @@ final class ContractTests: XCTestCase {
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: turned, object: nil)], timeout: 15),
             .completed, file: file, line: line
         )
+    }
+}
+
+extension XCUIApplication {
+    func waitForContractPage() {
+        // The page's script has run once it has filled in its mode badge, and touches reach
+        // it once the launcher's join cover has faded (on the page's first frame). The load
+        // from a CI runner has taken over 30 s.
+        XCTAssertTrue(webViews.firstMatch.staticTexts["launcher shell"].waitForExistence(timeout: 60))
+        let joining = staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Joining'")).firstMatch
+        XCTAssertTrue(joining.waitForNonExistence(timeout: 30))
     }
 }

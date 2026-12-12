@@ -44,10 +44,14 @@ internal fun ComposeTestRule.inContractPage(body: (ActivityScenario<MainActivity
   val context = InstrumentationRegistry.getInstrumentation().targetContext
   val intent = Intent(Intent.ACTION_VIEW, CONTRACT_PAGE.toUri(), context, MainActivity::class.java)
   ActivityScenario.launch<MainActivity>(intent).use { scenario ->
-    waitUntil(PAGE_LOAD_TIMEOUT) {
-      scenario.evalJs("document.querySelector('#mode')?.textContent ?? null") == "launcher shell"
-    }
+    awaitContractPage(scenario)
     body(scenario)
+  }
+}
+
+internal fun ComposeTestRule.awaitContractPage(scenario: ActivityScenario<MainActivity>) {
+  waitUntil(PAGE_LOAD_TIMEOUT) {
+    scenario.evalJs("document.querySelector('#mode')?.textContent ?? null") == "launcher shell"
   }
 }
 

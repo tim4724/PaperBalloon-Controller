@@ -96,7 +96,13 @@ tests temporarily change the device theme and status bar.
 On iOS, run the PaperBalloon scheme's tests in Xcode. The UI tests pass
 `-uitest.playerName` to the debug app to keep profile edits and the Local
 Network prompt marker in memory. Only the nearby-room listing shot requests
-live Bonjour discovery. Both platforms' controller UI tests need internet.
+live Bonjour discovery.
+
+Both platforms' UI suites need internet. The room tests create temporary
+rooms on the live relay and close them automatically. They enter an expired
+code, recover with a valid code, leave and rejoin the deployed contract
+controller. No TV, fixed code or setup script is needed. The store
+screenshot workflows run these tests in CI.
 
 ## Localization
 

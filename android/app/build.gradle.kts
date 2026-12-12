@@ -121,6 +121,7 @@ android {
     sourceSets["main"].kotlin.srcDir("$zxingCppWrapperSrc/java")
     // The cross-platform test cases in tests/, shared with the iOS unit tests.
     sourceSets["test"].resources.srcDir("../../tests")
+    sourceSets["androidTest"].kotlin.directories.add("../test-support")
     externalNativeBuild {
         cmake {
             path = file("$zxingCppWrapperSrc/cpp/CMakeLists.txt")
@@ -264,6 +265,9 @@ dependencies {
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
   androidTestImplementation(libs.androidx.test.ext.junit)
   androidTestImplementation(libs.androidx.espresso.core)
+  // OkHttp's AndroidX Startup provider must share the instrumented app's
+  // classpath. The standalone test APK has no copy of AndroidX Startup.
+  add("instrumentedImplementation", libs.okhttp)
   // System permission dialogs (androidTest/LocalNetworkGateTest.kt)
   androidTestImplementation(libs.androidx.uiautomator)
 }

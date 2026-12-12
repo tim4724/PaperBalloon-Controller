@@ -186,7 +186,9 @@ fun MainScreen(
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshDiscovery() }
   val poll = remember { HomeRoomPoll() }
   LaunchedEffect(lifecycleOwner) {
-    lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+    // A quick rejoin and exit can keep home STARTED through both transitions.
+    // Re-read the remembered room on resume, including a game_full that cleared it.
+    lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
       try {
         launch { snapshotFlow { adverts }.collect { poll.update(it, this) } }
         while (true) {

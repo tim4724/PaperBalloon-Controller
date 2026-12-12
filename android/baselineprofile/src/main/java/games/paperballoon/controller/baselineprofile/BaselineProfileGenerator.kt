@@ -12,15 +12,7 @@ import androidx.test.uiautomator.BySelector
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
-import java.util.UUID
-import java.util.concurrent.CompletableFuture
-import java.util.concurrent.TimeUnit
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.Response
-import okhttp3.WebSocket
-import okhttp3.WebSocketListener
-import org.json.JSONObject
+import games.paperballoon.controller.testing.RelayRoom
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -31,8 +23,6 @@ private const val PACKAGE = "games.paperballoon.controller"
 
 /** The contract test controller: any build loads it by App Link, with no room behind it. */
 private const val CONTRACT_PAGE = "https://test.paperballoon.games/PBTEST"
-
-private const val RELAY = "wss://ws.paperballoon.games"
 
 /**
  * Records the launcher's hot paths for the baseline profile: cold start to the home
@@ -198,7 +188,7 @@ private fun UiDevice.awaitGone(selector: BySelector, timeout: Long = 5_000) =
 private class FakeRoom(shell: UiDevice) : AutoCloseable {
   private val context = InstrumentationRegistry.getInstrumentation().context
   private val nsd = context.getSystemService(NsdManager::class.java)
-  private val socket: WebSocket
+  private val room: RelayRoom
   val code: String
   private val info: NsdServiceInfo
   private var advert: NsdManager.RegistrationListener? = null
@@ -208,35 +198,8 @@ private class FakeRoom(shell: UiDevice) : AutoCloseable {
     check(Build.VERSION.SDK_INT >= 37) { "The nearby room needs API 37+: below it, home asks first" }
     // Advertising is local-network traffic too (Android 17).
     shell.executeShellCommand("pm grant ${context.packageName} android.permission.ACCESS_LOCAL_NETWORK")
-    val created = CompletableFuture<String>()
-    // No read timeout, like Tiny Track's display client: the socket stays quiet for
-    // minutes but for the relay's pings.
-    socket = OkHttpClient.Builder().readTimeout(0, TimeUnit.MILLISECONDS).build().newWebSocket(
-      Request.Builder().url(RELAY).build(),
-      object : WebSocketListener() {
-        override fun onMessage(webSocket: WebSocket, text: String) {
-          val msg = JSONObject(text)
-          when (msg.getString("type")) {
-            "created" -> created.complete(msg.getString("room"))
-            "error" -> created.completeExceptionally(IllegalStateException("Relay refused the room: $text"))
-          }
-        }
-
-        override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-          created.completeExceptionally(t)
-        }
-      },
-    )
-    socket.send(
-      JSONObject()
-        .put("type", "create")
-        .put("clientId", "baseline-profile-${UUID.randomUUID()}")
-        .put("maxClients", 9)
-        // As an Apple TV display sends it (fake_room.py's template).
-        .put("url", "https://main.hexstacker.com/{room}?pbp=tvos#{instance}")
-        .toString(),
-    )
-    code = created.get(15, TimeUnit.SECONDS)
+    room = RelayRoom("https://main.hexstacker.com/{room}?pbp=tvos#{instance}")
+    code = room.code
     info = NsdServiceInfo().apply {
       serviceName = "Living Room · Paper Balloon"
       serviceType = "_paperballoon._tcp"
@@ -266,7 +229,6 @@ private class FakeRoom(shell: UiDevice) : AutoCloseable {
 
   override fun close() {
     withdraw()
-    socket.send("""{"type":"close_room"}""")
-    socket.close(1000, null)
+    room.close()
   }
 }

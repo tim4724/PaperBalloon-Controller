@@ -15,6 +15,7 @@ plugins {
 }
 
 android {
+  sourceSets["main"].kotlin.directories.add("../test-support")
   namespace = "games.paperballoon.controller.baselineprofile"
   compileSdk = 37
   compileSdkMinor = 2
