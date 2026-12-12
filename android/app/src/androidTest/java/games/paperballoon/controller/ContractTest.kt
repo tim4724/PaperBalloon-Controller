@@ -46,12 +46,16 @@ import org.junit.runner.RunWith
 class ContractTest {
 
   @get:Rule val compose = createEmptyComposeRule()
+  @get:Rule val settings = TestDeviceSettings()
 
   private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
   private fun str(id: Int): String = context.getString(id)
 
-  @Before fun seed() = seedDevice()
+  @Before fun seed() {
+    settings.prepare()
+    seedDevice()
+  }
 
   /** Older than Chromium 136, which can't report system bars to the page (§5). */
   private fun legacyWebView() =

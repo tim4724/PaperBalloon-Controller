@@ -13,7 +13,6 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import java.net.ServerSocket
 import java.util.Locale
-import org.junit.After
 import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
@@ -36,6 +35,7 @@ import org.junit.runner.RunWith
 class ListingScreenshotTest {
 
   @get:Rule val compose = createEmptyComposeRule()
+  @get:Rule val settings = TestDeviceSettings()
 
   private val args = InstrumentationRegistry.getArguments()
   private val appContext get() = InstrumentationRegistry.getInstrumentation().targetContext
@@ -50,15 +50,10 @@ class ListingScreenshotTest {
   @Before
   fun setUp() {
     assumeTrue("run by tools/store_screenshots.py", args.getString("listingShots") != null)
+    settings.prepare(screenshots = true)
     seedDevice()
     // The per-app language goes with the uninstall after the run.
     shell("cmd locale set-app-locales ${appContext.packageName} --locales $language")
-  }
-
-  @After
-  fun resetDeviceState() {
-    shell("cmd uimode night no")
-    shell("am broadcast -a com.android.systemui.demo -e command exit")
   }
 
   @Test

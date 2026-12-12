@@ -2,12 +2,11 @@ import XCTest
 
 final class KeyboardSheetTests: XCTestCase {
     private let app = XCUIApplication()
-    private let playerName = "Alex"
 
     override func setUpWithError() throws {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
-        app.launchArguments = ["-pb_profile.name", playerName, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = UITestProfile.arguments + ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
     }
 
@@ -18,7 +17,7 @@ final class KeyboardSheetTests: XCTestCase {
     }
 
     func testOneDragCancelsNameEdit() {
-        let chip = app.buttons[playerName].firstMatch
+        let chip = app.buttons[UITestProfile.name].firstMatch
         XCTAssertTrue(chip.waitForExistence(timeout: 10))
         chip.tap()
         let title = app.editNameWithoutSaving()

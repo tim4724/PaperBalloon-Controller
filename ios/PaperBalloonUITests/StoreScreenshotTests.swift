@@ -13,7 +13,6 @@ import XCTest
 /// a live relay — only the in-game step needs network, to fetch the controller page.
 final class StoreScreenshotTests: XCTestCase {
 
-    private let playerName = "Alex"
     private let roomCode = "A3KX9p"
 
     /// The controller's own gallery/test harness (ControllerTestHarness.js, shipped in
@@ -21,7 +20,7 @@ final class StoreScreenshotTests: XCTestCase {
     /// Injected via the app's DEBUG `-uitest.deepLink` hook — Universal Links need a
     /// live AASA + Safari round-trip that a simulator test can't provide.
     private var inGameURL: String {
-        "https://hexstacker.com/\(roomCode)?scenario=playing&name=\(playerName)&color=0"
+        "https://hexstacker.com/\(roomCode)?scenario=playing&name=\(UITestProfile.name)&color=0"
     }
 
     /// Tiny Track's own harness (TestHarness.js): the lobby's car picker. Landscape-only —
@@ -46,11 +45,8 @@ final class StoreScreenshotTests: XCTestCase {
         let suffix = dark ? "dark" : "light"
         let app = XCUIApplication()
         XCUIDevice.shared.orientation = .portrait
-        // First launch mints a random FunnyName — the NSArgumentDomain override pins
-        // ProfileStore's UserDefaults key so assertions and screenshots are
-        // deterministic. English and the interface style are forced the same way.
-        let baseArguments = [
-            "-pb_profile.name", playerName,
+        // Seed a process-local profile and use a consistent locale and appearance.
+        let baseArguments = UITestProfile.arguments + [
             // Local Network already asked (app DEBUG hook), so home shows "Searching for
             // rooms…" rather than the one-time ask.
             "-uitest.lanAsked", "YES",
@@ -76,7 +72,7 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertEqual(app.staticTexts.matching(identifier: "Coming soon").count, 1)
         XCTAssertTrue(app.staticTexts["Games"].firstMatch.exists)
         XCTAssertTrue(app.buttons["Scan code"].firstMatch.exists)
-        XCTAssertTrue(app.buttons[playerName].firstMatch.exists)
+        XCTAssertTrue(app.buttons[UITestProfile.name].firstMatch.exists)
 
         // ---- Game info sheet: manifest copy + join actions for the live game ----
         app.staticTexts["HexStacker"].firstMatch.tap()
@@ -94,14 +90,14 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(steps.waitForNonExistence(timeout: 5))
 
         // ---- Profile sheet: seeded name round-trips through the field ----
-        app.buttons[playerName].firstMatch.tap()
+        app.buttons[UITestProfile.name].firstMatch.tap()
         let nameField = app.textFields.firstMatch
         XCTAssertTrue(nameField.waitForExistence(timeout: 5))
-        XCTAssertEqual(nameField.value as? String, playerName)
+        XCTAssertEqual(nameField.value as? String, UITestProfile.name)
         snap("03-profile-\(suffix)")
         app.buttons["Save"].firstMatch.tap()
         XCTAssertTrue(nameField.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons[playerName].firstMatch.exists)
+        XCTAssertTrue(app.buttons[UITestProfile.name].firstMatch.exists)
 
         // ---- Manual code entry: one character short, as the sixth submits (no relay dependency) ----
         let codeTitle = app.enterPartialRoomCode(String(roomCode.dropLast()))

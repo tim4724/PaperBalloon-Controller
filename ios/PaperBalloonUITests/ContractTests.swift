@@ -12,7 +12,6 @@ final class ContractTests: XCTestCase {
     /// The App Link any build reaches the deployed page by (the site repo's README,
     /// "Reaching it from the app").
     private let page = "https://test.paperballoon.games/PBTEST"
-    private let playerName = "Alex"
     private let newName = "Sam"
     private let app = XCUIApplication()
     /// The page's buttons are `buttons`, except its aria-pressed ones (the §9 and §10
@@ -23,8 +22,7 @@ final class ContractTests: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
         XCUIDevice.shared.orientation = .portrait
-        app.launchArguments = [
-            "-pb_profile.name", playerName,
+        app.launchArguments = UITestProfile.arguments + [
             // DEBUG hooks, as in StoreScreenshotTests: Local Network already asked, and
             // the deep link Universal Links can't deliver in a simulator test.
             "-uitest.lanAsked", "YES",
@@ -43,13 +41,13 @@ final class ContractTests: XCTestCase {
 
     /// §1–2: the page reads the launcher's name, and a rename in the launcher's sheet reaches it.
     func testRenameGoesThroughTheLauncherSheet() {
-        XCTAssertTrue(web.staticTexts["\"\(playerName)\""].waitForExistence(timeout: 5))
+        XCTAssertTrue(web.staticTexts["\"\(UITestProfile.name)\""].waitForExistence(timeout: 5))
         web.buttons["Rename"].tap()
         let field = nameField()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         // Return (the field's Done) saves: nothing to aim at while the rising keyboard is
         // still moving the sheet, which made a Save tap miss on a real phone.
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: playerName.count) + newName + "\n")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: UITestProfile.name.count) + newName + "\n")
         XCTAssertTrue(web.staticTexts["\"\(newName)\""].waitForExistence(timeout: 5))
     }
 
@@ -111,7 +109,7 @@ final class ContractTests: XCTestCase {
     /// The launcher's name sheet's field, which opens showing the name in force (the page
     /// has a text field of its own).
     private func nameField() -> XCUIElement {
-        app.textFields.matching(NSPredicate(format: "value == %@", playerName)).firstMatch
+        app.textFields.matching(NSPredicate(format: "value == %@", UITestProfile.name)).firstMatch
     }
 
     private func logLine(_ line: String) -> XCUIElement {

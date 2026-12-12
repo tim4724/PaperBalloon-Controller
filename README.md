@@ -84,6 +84,20 @@ xcodegen generate    # brew install xcodegen, once
 open PaperBalloon.xcodeproj
 ```
 
+## Running tests
+
+From `android/`, run `./gradlew :app:testDebugUnitTest` for unit tests.
+For device tests, set `ANDROID_SERIAL` to the emulator or phone you want and
+run `./gradlew :app:connectedInstrumentedAndroidTest`. The instrumented build
+uses `games.paperballoon.controller.uitest`, so its player name and permission
+grants stay separate from normal debug and release installs. The screenshot
+tests temporarily change the device theme and status bar.
+
+On iOS, run the PaperBalloon scheme's tests in Xcode. The UI tests pass
+`-uitest.playerName` to the debug app to keep profile edits and the Local
+Network prompt marker in memory. Only the nearby-room listing shot requests
+live Bonjour discovery. Both platforms' controller UI tests need internet.
+
 ## Localization
 
 Both apps ship in the same 11 languages: Android in

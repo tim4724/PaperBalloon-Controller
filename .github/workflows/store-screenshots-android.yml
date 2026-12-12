@@ -94,7 +94,7 @@ jobs:
             # (survives the post-test uninstall); clear leftovers so MediaStore
             # can't dedupe-rename.
             adb shell rm -rf /sdcard/Pictures/paperballoon-screenshots
-            ./gradlew :app:connectedDebugAndroidTest || { adb shell dumpsys window > ../diag/window.txt 2>&1; exit 1; }
+            ./gradlew :app:connectedInstrumentedAndroidTest || { adb shell dumpsys window > ../diag/window.txt 2>&1; exit 1; }
             adb pull /sdcard/Pictures/paperballoon-screenshots ../out
             ls -la ../out
 
@@ -158,14 +158,14 @@ jobs:
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
             mkdir -p ../diag
             adb logcat -v threadtime -b main,system,crash,events > ../diag/logcat.txt 2>&1 &
-            ./gradlew :app:installDebug :app:installDebugAndroidTest
-            adb shell pm revoke games.paperballoon.controller android.permission.ACCESS_LOCAL_NETWORK
-            adb shell pm clear-permission-flags games.paperballoon.controller android.permission.ACCESS_LOCAL_NETWORK user-set user-fixed
-            adb shell am instrument -w -e class games.paperballoon.controller.LocalNetworkGateTest games.paperballoon.controller.test/androidx.test.runner.AndroidJUnitRunner | tee ../diag/instrument.txt
+            ./gradlew :app:installInstrumented :app:installInstrumentedAndroidTest
+            adb shell pm revoke games.paperballoon.controller.uitest android.permission.ACCESS_LOCAL_NETWORK
+            adb shell pm clear-permission-flags games.paperballoon.controller.uitest android.permission.ACCESS_LOCAL_NETWORK user-set user-fixed
+            adb shell am instrument -w -e class games.paperballoon.controller.LocalNetworkGateTest games.paperballoon.controller.uitest.test/androidx.test.runner.AndroidJUnitRunner | tee ../diag/instrument.txt
             # am instrument exits 0 on failure, and a skip also reads OK. Only the test's last answer grants the permission.
             adb shell dumpsys window > ../diag/window.txt 2>&1
             grep -q "^OK (1 test)" ../diag/instrument.txt
-            adb shell dumpsys package games.paperballoon.controller | grep -q "ACCESS_LOCAL_NETWORK: granted=true"
+            adb shell dumpsys package games.paperballoon.controller.uitest | grep -q "ACCESS_LOCAL_NETWORK: granted=true"
 
       - name: Upload diagnostics on failure
         if: failure()

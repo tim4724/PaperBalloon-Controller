@@ -195,9 +195,20 @@ enum LocalNetworkAsked {
         .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("lan-asked")
 
-    static var isSet: Bool { FileManager.default.fileExists(atPath: marker.path) }
+    static var isSet: Bool {
+        #if DEBUG
+        if let test = UITestSession.current { return test.lanAsked }
+        #endif
+        return FileManager.default.fileExists(atPath: marker.path)
+    }
 
     static func set() {
+        #if DEBUG
+        if let test = UITestSession.current {
+            test.lanAsked = true
+            return
+        }
+        #endif
         guard !isSet else { return }
         let fm = FileManager.default
         try? fm.createDirectory(at: marker.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -230,6 +241,9 @@ enum LocalNetworkAsked {
     private var listener: NWListener?
 
     func start(roomCode: String) {
+        #if DEBUG
+        guard UITestSession.current == nil else { return }
+        #endif
         guard listener == nil, !roomCode.isEmpty, LocalNetworkAsked.isSet else { return }
         var txt = NWTXTRecord()
         txt[codeKey] = roomCode
@@ -312,6 +326,10 @@ enum LocalNetworkAsked {
     /// room, which is the same as an empty network — the join card's scan/code path
     /// is the fallback either way, so there's nothing to report.
     func start() {
+        #if DEBUG
+        // Only the listing test needs to discover an actual advertised room.
+        if UITestSession.current != nil && !UserDefaults.standard.bool(forKey: "uitest.liveDiscovery") { return }
+        #endif
         guard browser == nil else { return }
         let browser = NWBrowser(
             for: .bonjourWithTXTRecord(type: nearbyServiceType, domain: nil),

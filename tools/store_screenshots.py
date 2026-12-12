@@ -287,7 +287,7 @@ def capture_android(locales, room_for):
             arg = '-Pandroid.testInstrumentationRunnerArguments.'
             log = WORK / f'android-{locale}.log'
             with open(log, 'w') as f:
-                result = subprocess.run(['./gradlew', ':app:connectedDebugAndroidTest',
+                result = subprocess.run(['./gradlew', ':app:connectedInstrumentedAndroidTest',
                                          arg + 'class=games.paperballoon.controller.ListingScreenshotTest',
                                          arg + 'listingShots=' + ','.join(shots), arg + 'listingLocale=' + locale,
                                          arg + 'listingRoomCode=' + room.up(),

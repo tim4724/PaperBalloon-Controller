@@ -1,3 +1,4 @@
+import com.android.build.api.variant.HostTestBuilder
 import java.util.Properties
 
 plugins {
@@ -96,7 +97,15 @@ android {
         }
     }
 
+    // Instrumentation seeds a profile and exercises real permission grants.
+    // Give it a separate data container from both the app and local debug installs.
+    testBuildType = "instrumented"
     buildTypes {
+        create("instrumented") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".uitest"
+            matchingFallbacks.add("debug")
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true
@@ -158,6 +167,11 @@ android {
         // pass the same flag itself.
         installOptions.addAll(listOf("--user", "current"))
     }
+}
+
+// Only device tests need the isolated install. Keep the existing JVM test task.
+androidComponents.beforeVariants { variant ->
+    variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = variant.buildType == "debug"
 }
 
 kotlin {

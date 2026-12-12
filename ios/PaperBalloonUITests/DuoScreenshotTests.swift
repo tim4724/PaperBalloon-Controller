@@ -16,7 +16,6 @@ import XCTest
 /// interface reads upright; export with `xcresulttool export attachments`.
 final class DuoScreenshotTests: XCTestCase {
 
-    private let playerName = "Alex"
     private let roomCode = "A3KX9p"
 
     private var pose: String { ProcessInfo.processInfo.environment["DUO_POSE"] ?? "folded" }
@@ -36,7 +35,7 @@ final class DuoScreenshotTests: XCTestCase {
     /// The controllers' own preview harnesses, as in StoreScreenshotTests. A game page
     /// draws itself the same in either theme.
     func testInGame() {
-        captureGame("https://hexstacker.com/\(roomCode)?scenario=playing&name=\(playerName)&color=0", "6-hexstacker")
+        captureGame("https://hexstacker.com/\(roomCode)?scenario=playing&name=\(UITestProfile.name)&color=0", "6-hexstacker")
         captureGame("https://tinytrack.paperballoon.games/\(roomCode)?scenario=lobby-host&color=0", "7-tinytrack")
     }
 
@@ -57,7 +56,7 @@ final class DuoScreenshotTests: XCTestCase {
         snap("2-game-sheet-\(theme)")
 
         let profile = launch(dark: dark)
-        profile.buttons[playerName].firstMatch.tap()
+        profile.buttons[UITestProfile.name].firstMatch.tap()
         XCTAssertTrue(profile.textFields.firstMatch.waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 1)
         snap("3-name-sheet-\(theme)")
@@ -91,8 +90,7 @@ final class DuoScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         // Pinned name, asked-for Local Network held at "Searching…", English, and the
         // theme: the same DEBUG hooks as StoreScreenshotTests.
-        app.launchArguments = [
-            "-pb_profile.name", playerName,
+        app.launchArguments = UITestProfile.arguments + [
             "-uitest.lanAsked", "YES",
             "-uitest.holdSearch", "YES",
             "-AppleLanguages", "(en)",

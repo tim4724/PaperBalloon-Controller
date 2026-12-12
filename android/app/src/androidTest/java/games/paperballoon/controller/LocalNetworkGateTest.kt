@@ -35,6 +35,7 @@ import org.junit.runner.RunWith
 class LocalNetworkGateTest {
 
   @get:Rule val compose = createEmptyComposeRule()
+  @get:Rule val settings = TestDeviceSettings()
 
   private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
@@ -45,8 +46,7 @@ class LocalNetworkGateTest {
     assumeFalse("Nearby devices is already granted", localNetworkPermissionGranted(context))
     // A stale "asked" would read the re-askable permission as locked, and nothing would wait.
     clearLocalNetworkAsked(context)
-    // As seedDevice: the in-game host hides the system bars.
-    shell("settings put secure immersive_mode_confirmations confirmed")
+    settings.prepare()
   }
 
   @Test fun setLocalDescriptionWaitsForTheDialog() {

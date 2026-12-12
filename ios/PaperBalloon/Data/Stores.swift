@@ -1,6 +1,24 @@
 import Foundation
 import UIKit
 
+#if DEBUG
+/// UI tests exercise real edits without writing to the player’s defaults,
+/// the shared App Clip group or the Local Network marker.
+final class UITestSession {
+    static let current = UserDefaults.standard.string(forKey: "uitest.playerName").map {
+        UITestSession(name: $0, lanAsked: UserDefaults.standard.bool(forKey: "uitest.lanAsked"))
+    }
+
+    var profile: Profile
+    var lanAsked: Bool
+
+    init(name: String, lanAsked: Bool) {
+        profile = Profile(name: name)
+        self.lanAsked = lanAsked
+    }
+}
+#endif
+
 // MARK: - ProfileStore
 
 enum ProfileStore {
@@ -21,6 +39,9 @@ enum ProfileStore {
     /// and persists it — so every screen's load() reads the same identity instead of
     /// each minting its own.
     static func load(defaults: UserDefaults = .standard) -> Profile {
+        #if DEBUG
+        if defaults === UserDefaults.standard, let test = UITestSession.current { return test.profile }
+        #endif
         if defaults === UserDefaults.standard, let cached {
             return cached
         }
@@ -46,6 +67,12 @@ enum ProfileStore {
     /// Writes the name verbatim — no trimming on save.
     static func save(_ profile: Profile, defaults: UserDefaults = .standard) {
         if defaults === UserDefaults.standard {
+            #if DEBUG
+            if let test = UITestSession.current {
+                test.profile = profile
+                return
+            }
+            #endif
             cached = profile
             shared?.set(profile.name, forKey: nameKey)
         }

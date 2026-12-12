@@ -25,6 +25,7 @@ import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 import org.json.JSONTokener
 import org.junit.Assert.assertTrue
+import org.junit.rules.ExternalResource
 
 /** The profile name every UI test runs under. */
 internal const val PLAYER_NAME = "Alex"
@@ -65,15 +66,41 @@ internal fun seedDevice() {
   if (Build.VERSION.SDK_INT >= 37) {
     shell("pm grant ${context.packageName} android.permission.ACCESS_LOCAL_NETWORK")
   }
-  // A fresh device shows the one-time "Viewing full screen" education overlay the
-  // first time an app hides the system bars (the in-game host does) — pre-confirm it.
-  shell("settings put secure immersive_mode_confirmations confirmed")
 }
 
 /** Run a shell command with shell privileges and wait for it to finish. */
-internal fun shell(cmd: String) {
+internal fun shell(cmd: String): String {
   val pfd = InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(cmd)
-  ParcelFileDescriptor.AutoCloseInputStream(pfd).use { it.readBytes() }
+  return ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText().trim() }
+}
+
+/** App settings belong to the isolated test package. Restore the device-wide
+ * settings too, even if an assertion fails partway through a screenshot run. */
+class TestDeviceSettings : ExternalResource() {
+  private val restore = mutableListOf<String>()
+
+  private fun overrideSetting(namespace: String, key: String, value: String) {
+    val old = shell("settings get $namespace $key")
+    if (old == value) return
+    check(old.matches(Regex("[a-zA-Z0-9_]+")))
+    restore += if (old == "null") "settings delete $namespace $key" else "settings put $namespace $key $old"
+    shell("settings put $namespace $key $value")
+  }
+
+  fun prepare(screenshots: Boolean = false) {
+    // Suppress the one-time full-screen education overlay on fresh emulators.
+    overrideSetting("secure", "immersive_mode_confirmations", "confirmed")
+    if (!screenshots) return
+    val night = shell("cmd uimode night").substringAfterLast(' ')
+    check(night.matches(Regex("[a-z_]+")))
+    restore += "cmd uimode night $night"
+    overrideSetting("global", "sysui_demo_allowed", "1")
+    restore += "am broadcast -a com.android.systemui.demo -e command exit"
+  }
+
+  override fun after() {
+    restore.asReversed().forEach { shell(it) }
+  }
 }
 
 /**
@@ -82,7 +109,6 @@ internal fun shell(cmd: String) {
  * after the theme.
  */
 internal fun applyDemoStatusBar() {
-  shell("settings put global sysui_demo_allowed 1")
   shell("am broadcast -a com.android.systemui.demo -e command enter")
   shell("am broadcast -a com.android.systemui.demo -e command battery -e level 100 -e plugged false")
   shell("am broadcast -a com.android.systemui.demo -e command network -e wifi show -e level 4 -e fully true")

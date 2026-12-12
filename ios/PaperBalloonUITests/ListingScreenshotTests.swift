@@ -73,9 +73,9 @@ final class ListingScreenshotTests: XCTestCase {
         let app = XCUIApplication()
         // The same DEBUG hooks as StoreScreenshotTests: pinned name, Local Network already
         // asked, and (holdSearch) "Searching…" held rather than settling to "No rooms found".
-        app.launchArguments = [
-            "-pb_profile.name", "Alex",
+        app.launchArguments = UITestProfile.arguments + [
             "-uitest.lanAsked", "YES",
+            "-uitest.liveDiscovery", holdSearch ? "NO" : "YES",
             "-uitest.holdSearch", holdSearch ? "YES" : "NO",
             "-AppleLanguages", "(\(locale))",
             "-AppleLocale", locale == "de" ? "de_DE" : "en_US",

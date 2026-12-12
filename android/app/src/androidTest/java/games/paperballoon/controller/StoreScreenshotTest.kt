@@ -18,7 +18,6 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import org.junit.After
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -44,18 +43,16 @@ import org.junit.runner.RunWith
 class StoreScreenshotTest {
 
   @get:Rule val compose = createEmptyComposeRule()
+  @get:Rule val settings = TestDeviceSettings()
 
   private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
   private val appContext get() = instrumentation.targetContext
 
   private fun str(id: Int, vararg args: Any): String = appContext.getString(id, *args)
 
-  @Before fun seed() = seedDevice()
-
-  @After
-  fun resetDeviceState() {
-    shell("cmd uimode night no")
-    shell("am broadcast -a com.android.systemui.demo -e command exit")
+  @Before fun seed() {
+    settings.prepare(screenshots = true)
+    seedDevice()
   }
 
   @Test fun lightMode() = captureAll(dark = false)
