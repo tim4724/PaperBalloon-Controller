@@ -533,22 +533,27 @@ private fun DockPanel(list: GraphicsLayer?, scrolled: () -> Float, modifier: Mod
   Box(
     panel.drawWithCache {
       val radius = DOCK_PANEL_BLUR.toPx()
-      val reach = 2 * radius
+      // Save texture memory on dense screens. Keep half resolution where quarter
+      // resolution would leave fewer than four pixels for the blur radius.
+      val sampleScale = if (radius * 0.25f >= 4f) 0.25f else 0.5f
       val small = IntSize(
-        ceil(size.width * DOCK_PANEL_SCALE).toInt(),
-        ceil((size.height + reach) * DOCK_PANEL_SCALE).toInt(),
+        ceil(size.width * sampleScale).toInt(),
+        ceil((size.height + 2 * radius) * sampleScale).toInt(),
       )
-      val smallRadius = radius * DOCK_PANEL_SCALE
+      // Align the bottom of the texture with the list. Any extra row from rounding
+      // goes above the panel, so Clamp never extends a partly empty bottom row.
+      val recordedHeight = small.height / sampleScale
+      val smallRadius = radius * sampleScale
       blur.renderEffect = BlurEffect(smallRadius, smallRadius, TileMode.Clamp)
       onDrawBehind {
         scrolled() // refresh the sampled list when it scrolls or springs back
         // Include the list above the panel so the blur samples real pixels at its top edge.
-        val above = list.size.height - size.height - reach
+        val above = list.size.height - recordedHeight
         blur.record(small) {
-          scale(DOCK_PANEL_SCALE, pivot = Offset.Zero) { translate(top = -above) { drawLayer(list) } }
+          scale(sampleScale, pivot = Offset.Zero) { translate(top = -above) { drawLayer(list) } }
         }
         clipRect {
-          translate(top = -reach) { scale(1 / DOCK_PANEL_SCALE, pivot = Offset.Zero) { drawLayer(blur) } }
+          translate(top = size.height - recordedHeight) { scale(1 / sampleScale, pivot = Offset.Zero) { drawLayer(blur) } }
         }
         drawRect(background.copy(alpha = 0.5f))
       }
@@ -563,4 +568,3 @@ private val DOCK_PANEL_ABOVE = 8.dp
 private val WIDE_DOCK_WIDTH = 520.dp
 // One blur, not a progressive stack: every blur pass runs on each scroll frame.
 private val DOCK_PANEL_BLUR = 8.dp
-private const val DOCK_PANEL_SCALE = 0.5f

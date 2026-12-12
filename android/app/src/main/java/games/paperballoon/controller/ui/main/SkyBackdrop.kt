@@ -219,6 +219,8 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
             0f to SkyLight[0], SKY_HORIZON_DP / SKY_PAPER_DP to SkyLight[1], 1f to scheme.background, endY = paperAt,
           )
         },
+        // Below the last stop the activity's Surface already supplies the paper colour.
+        size = Size(size.width, minOf(size.height, paperAt)),
       )
       if (!dark) {
         for (cloud in SKY_CLOUDS) {
