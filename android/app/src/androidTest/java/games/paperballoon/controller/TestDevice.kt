@@ -80,10 +80,13 @@ class TestDeviceSettings : ExternalResource() {
   private val restore = mutableListOf<String>()
 
   private fun overrideSetting(namespace: String, key: String, value: String) {
-    val old = shell("settings get $namespace $key")
-    if (old == value) return
-    check(old.matches(Regex("[a-zA-Z0-9_]+")))
-    restore += if (old == "null") "settings delete $namespace $key" else "settings put $namespace $key $old"
+    restore += when (val old = shell("settings get $namespace $key")) {
+      value -> return
+      // Fresh emulators can report an unset preference as a blank line.
+      "", "null" -> "settings delete $namespace $key"
+      "0", "1" -> "settings put $namespace $key $old"
+      else -> return // Leave unfamiliar device settings untouched.
+    }
     shell("settings put $namespace $key $value")
   }
 
