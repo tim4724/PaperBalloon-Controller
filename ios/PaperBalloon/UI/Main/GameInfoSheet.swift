@@ -295,7 +295,7 @@ private struct ChipSurface: ViewModifier {
 struct GameplayLoopView: View {
     let game: Game
 
-    @State private var localURL: URL?
+    @State private var asset: AVURLAsset?
     @State private var hasAudio = false
     @State private var muted = true
     @State private var progress: Double?
@@ -308,8 +308,8 @@ struct GameplayLoopView: View {
     var body: some View {
         ZStack {
             GameArt(game: game)
-            if let localURL {
-                LoopingPlayerView(url: localURL, muted: muted, paused: fullscreen, resumeAt: resumeAt)
+            if let asset {
+                LoopingPlayerView(asset: asset, muted: muted, paused: fullscreen, resumeAt: resumeAt)
                     .contentShape(Rectangle())
                     // No cover animation: TrailerFullscreenView animates itself.
                     .onTapGesture { withTransaction(\.disablesAnimations, true) { fullscreen = true } }
@@ -322,7 +322,7 @@ struct GameplayLoopView: View {
         // last byte until the player takes over. Inset as a pill on its own track,
         // clear of the rounded corners.
         .overlay(alignment: .bottom) {
-            if let progress, localURL == nil {
+            if let progress, asset == nil {
                 GeometryReader { geo in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.black.opacity(0.35))
@@ -357,8 +357,8 @@ struct GameplayLoopView: View {
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
         .fullScreenCover(isPresented: $fullscreen) {
-            if let localURL {
-                TrailerFullscreenView(url: localURL, source: frame) { time in
+            if let asset {
+                TrailerFullscreenView(url: asset.url, source: frame) { time in
                     resumeAt = time
                     withTransaction(\.disablesAnimations, true) { fullscreen = false }
                 }
@@ -367,22 +367,30 @@ struct GameplayLoopView: View {
             }
         }
         .task {
-            guard localURL == nil,
+            guard asset == nil,
                   let remote = game.video.flatMap(URL.init(string:)) else { return }
             // Before any player exists: a muted AVPlayer still activates the shared
             // audio session, and the default category would stop the player's music.
             await GameAudioSession.configureForMutedTrailer()
+            guard !Task.isCancelled else { return }
             // Starts no sooner than 0.6s after the sheet opens, cached or not, so the
             // clip never starts under the sheet's slide-in. Any longer reads as loading.
             async let fetched = TrailerCache.fetch(remote) { fraction in
                 Task { @MainActor in progress = fraction }
             }
-            try? await Task.sleep(for: .seconds(0.6))
+            do { try await Task.sleep(for: .seconds(0.6)) } catch { return }
             // A failed download: back to the bare cover, not a bar stuck part-way.
             guard let local = await fetched else { progress = nil; return }
             guard !Task.isCancelled else { return }
-            hasAudio = (try? await AVURLAsset(url: local).loadTracks(withMediaType: .audio))?.isEmpty == false
-            localURL = local
+            // AVPlayerLooper needs the duration when constructed. Load it and
+            // the audio metadata asynchronously on the very asset it will use.
+            let clip = AVURLAsset(url: local)
+            guard let duration = try? await clip.load(.duration), duration.isNumeric, duration > .zero
+            else { progress = nil; return }
+            let audio = try? await clip.loadTracks(withMediaType: .audio)
+            guard !Task.isCancelled else { return }
+            hasAudio = audio?.isEmpty == false
+            asset = clip
         }
     }
 }
@@ -540,10 +548,12 @@ private class PlayerLayerUIView: UIView {
     /// backdrop while the fullscreen clip grows.
     func fadeInWhenReady() {
         alpha = 0
-        readyObservation = playerLayer.observe(\.isReadyForDisplay) { [weak self] layer, _ in
+        readyObservation = playerLayer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] layer, _ in
             guard layer.isReadyForDisplay else { return }
             Task { @MainActor in
-                UIView.animate(withDuration: 0.3) { self?.alpha = 1 }
+                guard let self, self.readyObservation != nil else { return }
+                self.readyObservation = nil
+                UIView.animate(withDuration: 0.3) { self.alpha = 1 }
             }
         }
     }
@@ -552,7 +562,7 @@ private class PlayerLayerUIView: UIView {
 // MARK: - Looping player (private)
 
 private struct LoopingPlayerView: UIViewRepresentable {
-    let url: URL
+    let asset: AVURLAsset
     let muted: Bool
     let paused: Bool
     let resumeAt: CMTime
@@ -562,9 +572,9 @@ private struct LoopingPlayerView: UIViewRepresentable {
         private var looper: AVPlayerLooper?
         private var wasPaused = false
 
-        func configure(url: URL, muted: Bool) {
+        func configure(asset: AVURLAsset, muted: Bool, paused: Bool) {
             guard player == nil else { return }
-            let item = AVPlayerItem(url: url)
+            let item = AVPlayerItem(asset: asset)
             let queuePlayer = AVQueuePlayer()
             queuePlayer.isMuted = muted
             looper = AVPlayerLooper(player: queuePlayer, templateItem: item)
@@ -572,7 +582,8 @@ private struct LoopingPlayerView: UIViewRepresentable {
             playerLayer.player = queuePlayer
             playerLayer.videoGravity = .resizeAspectFill
             fadeInWhenReady()
-            queuePlayer.play()
+            wasPaused = paused
+            if !paused { queuePlayer.play() }
             // The system pauses video in the background and leaves it paused.
             NotificationCenter.default.addObserver(
                 self, selector: #selector(resume),
@@ -588,17 +599,23 @@ private struct LoopingPlayerView: UIViewRepresentable {
         /// where an exact seek first decodes up to seconds of frames (the trailers'
         /// keyframes are ~4s apart) — and a loop hides the difference.
         func update(muted: Bool, paused: Bool, resumeAt: CMTime) {
-            player?.isMuted = muted
-            if paused {
-                player?.pause()
-            } else {
-                if wasPaused {
-                    player?.seek(to: resumeAt, toleranceBefore: .positiveInfinity,
-                                 toleranceAfter: .positiveInfinity)
-                }
-                player?.play()
+            guard let player else { return }
+            if player.isMuted != muted { player.isMuted = muted }
+            // SwiftUI can update this view on every frame of a sheet drag.
+            guard paused != wasPaused else {
+                // An audio interruption can pause the loop without opening
+                // fullscreen. Recover on the next update without seeking.
+                if !paused, player.timeControlStatus == .paused { player.play() }
+                return
             }
             wasPaused = paused
+            if paused {
+                player.pause()
+            } else {
+                player.seek(to: resumeAt, toleranceBefore: .positiveInfinity,
+                            toleranceAfter: .positiveInfinity)
+                player.play()
+            }
         }
 
         func teardown() {
@@ -612,7 +629,7 @@ private struct LoopingPlayerView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> PlayerUIView {
         let view = PlayerUIView()
-        view.configure(url: url, muted: muted)
+        view.configure(asset: asset, muted: muted, paused: paused)
         return view
     }
 
