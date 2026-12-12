@@ -27,7 +27,7 @@ struct QRScannerScreen: View {
     @State private var finished = false
     @State private var authorized = false
     @State private var denied = false
-    @State private var cameraAvailable = AVCaptureDevice.default(for: .video) != nil
+    @State private var cameraUnavailable = false
     // Why the last QR was refused, shown under the reticle while scanning continues.
     // Rejections are remembered so a bad code sitting in frame buzzes once, not
     // every frame.
@@ -38,13 +38,7 @@ struct QRScannerScreen: View {
         ZStack {
             Color.black.ignoresSafeArea()
 
-            if !cameraAvailable {
-                // Simulator / no camera hardware: degrade to a message + Cancel.
-                // Manual entry lives on the home screen.
-                Text("Camera unavailable")
-                    .font(.pbBodyMedium)
-                    .foregroundStyle(.white)
-            } else if authorized {
+            if authorized {
                 CameraPreview(
                     onCode: handleCode,
                     onFailure: { message in
@@ -100,9 +94,9 @@ struct QRScannerScreen: View {
                     Spacer()
                 }
                 Spacer(minLength: 0)
-                if authorized {
+                if authorized || cameraUnavailable {
                     VStack(spacing: 12) {
-                        Text("Scan the room QR code")
+                        Text(cameraUnavailable ? String(localized: "Camera unavailable") : String(localized: "Scan the room QR code"))
                             .font(.pbBodyLarge)
                             .foregroundStyle(.white)
                             .multilineTextAlignment(.center)
@@ -139,11 +133,17 @@ struct QRScannerScreen: View {
         // hint underneath is what the player needs while they keep scanning.
         .task(id: scanError) {
             guard scanError != nil else { return }
-            try? await Task.sleep(for: .seconds(3))
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
             scanError = nil
         }
         .task {
-            guard cameraAvailable else { return }
+            // Device discovery can be slow on first use. Keep it off the main
+            // thread and out of the view initializer during presentation.
+            let available = await Task.detached(priority: .userInitiated) {
+                AVCaptureDevice.default(for: .video) != nil
+            }.value
+            guard !Task.isCancelled, !finished else { return }
+            guard available else { cameraUnavailable = true; return }
             switch AVCaptureDevice.authorizationStatus(for: .video) {
             case .authorized:
                 authorized = true
@@ -189,7 +189,9 @@ struct QRScannerScreen: View {
     /// first decode end the scan. Same behavior as Android's ScanScreen: a stray QR
     /// buzzes and explains itself in place; the scan goes on.
     private func handleCode(_ value: String) {
-        guard !finished else { return }
+        // The metadata delegate runs on the main queue. A stationary code can
+        // arrive every frame, but the manifest is fixed for this scan.
+        guard !finished, !rejected.contains(value) else { return }
         if PB.legalDocUrl(value) != nil {
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             finish(.code(value))
@@ -200,7 +202,7 @@ struct QRScannerScreen: View {
            case .failure(let failure) = JoinResolver.resolve(value, games: games) {
             // Once per distinct payload — the same code decodes on every frame, and
             // two bad codes in one frame must not take turns buzzing.
-            guard rejected.insert(value).inserted else { return }
+            rejected.insert(value)
             UINotificationFeedbackGenerator().notificationOccurred(.error)
             scanError = failure
             return
@@ -425,8 +427,9 @@ private struct CameraPreview: UIViewRepresentable {
         }
 
         func stop() {
-            sessionQueue.async { [weak self] in
-                guard let self else { return }
+            // Keep the session alive until the queue has stopped it, even if
+            // SwiftUI releases the coordinator immediately after dismantling.
+            sessionQueue.async {
                 self.stopped = true
                 if self.session.isRunning {
                     self.session.stopRunning()
