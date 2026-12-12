@@ -172,7 +172,7 @@ struct GameHostScreen: View {
         // The launcher's own name sheet (CONTRACT.md §2), in the page's scheme,
         // theme-color and accent-color so it reads as part of the game; it overrides the
         // host's system-mode palette below for itself alone.
-        .appSheet(item: $renameRequest, onDismiss: {
+        .keyboardSheet(item: $renameRequest, onDismiss: {
             if let shown = shownRename { settleRename(shown, name: nil) }
             shownRename = nil
             if !queuedRenames.isEmpty {

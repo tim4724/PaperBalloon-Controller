@@ -56,12 +56,8 @@ final class ContractTests: XCTestCase {
     /// §2: a dismissed sheet resolves editName with null, and the player stays in the game.
     func testDismissedSheetResolvesNull() {
         web.buttons["Rename"].tap()
-        let title = app.staticTexts["Name"]
-        XCTAssertTrue(title.waitForExistence(timeout: 5))
-        // Dragged down off the screen, as a hand would.
-        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)))
-        XCTAssertTrue(title.waitForNonExistence(timeout: 5))
+        let title = app.editNameWithoutSaving()
+        app.dismissWithOneDrag(from: title)
         XCTAssertTrue(logLine("editName → null").waitForExistence(timeout: 5))
         XCTAssertTrue(web.exists)
     }

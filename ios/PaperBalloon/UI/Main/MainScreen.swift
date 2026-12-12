@@ -256,7 +256,7 @@ struct MainScreen: View {
             try? await Task.sleep(for: .seconds(8))
             nearbySearchSettled = true
         }
-        .appSheet(item: $joins.codeEntry) { entry in
+        .keyboardSheet(item: $joins.codeEntry) { entry in
             CodeSheet(entry: entry) { resolveAndJoin($0, in: entry) }
         }
         .fullScreenCover(item: $scanRequest, onDismiss: {
@@ -293,7 +293,7 @@ struct MainScreen: View {
             }
             .modifier(HorizontalBars())
         }
-        .appSheet(item: $profileRequest) { request in
+        .keyboardSheet(item: $profileRequest) { request in
             ProfileSheet(initial: request.profile) { p in
                 ProfileStore.save(p)
                 profile = p

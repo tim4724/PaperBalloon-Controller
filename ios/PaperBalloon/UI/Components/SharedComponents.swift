@@ -655,6 +655,27 @@ private struct SheetBackground: ViewModifier {
     }
 }
 
+/// iOS can use the first downward drag just to hide the keyboard. Dismiss
+/// the sheet on that same pull while leaving taps and horizontal edits alone.
+private struct KeyboardSheetDismissal: ViewModifier {
+    let close: () -> Void
+    @State private var atTop = true
+
+    func body(content: Content) -> some View {
+        content
+            // A sheet that overflows at large text sizes must still scroll.
+            .onGeometryChange(for: Bool.self) { proxy in
+                proxy.frame(in: .scrollView).minY >= -1
+            } action: { atTop = $0 }
+            .contentShape(Rectangle())
+            .simultaneousGesture(DragGesture(coordinateSpace: .global).onChanged { drag in
+                if atTop, drag.translation.height > max(48, abs(drag.translation.width)) {
+                    close()
+                }
+            })
+    }
+}
+
 extension View {
     /// An app sheet as a card of our own, `width` wide: on the open Duo held as a book iOS
     /// keeps a real sheet about a portrait phone wide, whatever size it is asked for. It
@@ -670,6 +691,20 @@ extension View {
             WideSheetCard(width: width, close: { item.wrappedValue = nil }) { content(value) }
                 .presentationBackground(.clear)
                 .modifier(HorizontalBars())
+        }
+    }
+
+    func keyboardSheet<Item: Identifiable, Content: View>(
+        item: Binding<Item?>,
+        onDismiss: (() -> Void)? = nil,
+        surfaceTint: Color? = nil,
+        @ViewBuilder content: @escaping (Item) -> Content
+    ) -> some View {
+        appSheet(item: item, onDismiss: onDismiss, surfaceTint: surfaceTint) { request in
+            content(request).modifier(KeyboardSheetDismissal {
+                // A gesture can keep delivering events as the next rename opens.
+                if item.wrappedValue?.id == request.id { item.wrappedValue = nil }
+            })
         }
     }
 

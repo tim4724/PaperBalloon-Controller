@@ -104,17 +104,10 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons[playerName].firstMatch.exists)
 
         // ---- Manual code entry: one character short, as the sixth submits (no relay dependency) ----
-        app.buttons["Enter code manually"].firstMatch.tap()
-        let codeTitle = app.staticTexts["Enter room code"]
-        XCTAssertTrue(codeTitle.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-        app.typeText(String(roomCode.dropLast()))
+        let codeTitle = app.enterPartialRoomCode(String(roomCode.dropLast()))
         XCTAssertTrue(app.staticTexts["Start a game on your TV or in your browser, then enter the code it shows."].exists)
         snap("04-enter-code-\(suffix)")
-        // Dragged down off the screen, as a hand would (a swipe only takes the keyboard).
-        codeTitle.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.05, thenDragTo: app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 1)))
-        XCTAssertTrue(codeTitle.waitForNonExistence(timeout: 5))
+        app.dismissWithOneDrag(from: codeTitle)
 
         // ---- About: legal hub reachable, version label present ----
         app.buttons["About"].firstMatch.tap()
