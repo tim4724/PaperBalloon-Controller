@@ -30,6 +30,7 @@ struct WebDocScreen: View {
             WebDocView(url: url, surface: UIColor(palette.background), isLoading: $isLoading,
                        failed: $failed, reloadToken: reloadToken, onOpenDoc: onOpenDoc)
                 .ignoresSafeArea(.container, edges: .bottom)
+                .accessibilityHidden(failed)
             if isLoading && !failed {
                 ProgressView()
             }
@@ -170,6 +171,21 @@ private struct WebDocView: UIViewRepresentable {
             }
         }
 
+        func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
+                     decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
+            if let http = navigationResponse.response as? HTTPURLResponse,
+               shouldRetryDocument(mainFrame: navigationResponse.isForMainFrame, status: http.statusCode) {
+                reportLoadFailure()
+                decisionHandler(.cancel)
+            } else {
+                decisionHandler(.allow)
+            }
+        }
+
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+            reportLoadFailure()
+        }
+
         func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
             setLoading(true)
             setFailed(false)  // a fresh load (incl. Retry) clears any prior error
@@ -190,9 +206,9 @@ private struct WebDocView: UIViewRepresentable {
         // A real load failure (offline, host unreachable, TLS/timeout) surfaces the
         // error state; a deliberately-cancelled navigation (external links, the
         // cross-doc push) is not one.
-        private func reportLoadFailure(_ error: Error) {
+        private func reportLoadFailure(_ error: Error? = nil) {
             setLoading(false)
-            if isDeliberateNavigationCancellation(error) { return }
+            if let error, isDeliberateNavigationCancellation(error) { return }
             setFailed(true)
         }
     }

@@ -35,6 +35,11 @@ struct ChromeGlass<S: Shape>: ViewModifier {
 
 // MARK: - RetryCover
 
+/// HTTP errors complete a navigation, but the main document still needs Retry.
+func shouldRetryDocument(mainFrame: Bool, status: Int) -> Bool {
+    mainFrame && status >= 400
+}
+
 /// Opaque "couldn't reach the server / try again" cover shown over a dead WebView
 /// (host unreachable) — same copy and shape in the game host and the legal doc
 /// viewer. The fill differs (a live game's surface vs the screen background), so the

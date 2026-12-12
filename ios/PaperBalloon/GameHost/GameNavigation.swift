@@ -88,8 +88,8 @@ extension GameWebView.Coordinator: WKNavigationDelegate {
     /// favicon, script or image is the page's own business.
     func webView(_ webView: WKWebView, decidePolicyFor navigationResponse: WKNavigationResponse,
                  decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        if navigationResponse.isForMainFrame,
-           let http = navigationResponse.response as? HTTPURLResponse, http.statusCode >= 400 {
+        if let http = navigationResponse.response as? HTTPURLResponse,
+           shouldRetryDocument(mainFrame: navigationResponse.isForMainFrame, status: http.statusCode) {
             showRetry()
         }
         decisionHandler(.allow)

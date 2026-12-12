@@ -1,5 +1,6 @@
 package games.paperballoon.controller.ui.legal
 
+import games.paperballoon.controller.ui.components.shouldRetryDocument
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
@@ -15,13 +16,21 @@ import org.robolectric.RobolectricTestRunner
 class LegalLinksTest {
 
   // tests/ is on the unit-test resource path (app/build.gradle.kts).
-  private val cases = JSONObject(javaClass.getResource("/legal-links.json")!!.readText()).getJSONArray("cases")
+  private val spec = JSONObject(javaClass.getResource("/legal-links.json")!!.readText())
 
   @Test
   fun legalDocUrl() {
-    for (case in cases.objects()) {
+    for (case in spec.getJSONArray("cases").objects()) {
       val input = case.getString("input")
       assertEquals(input, input.takeIf { case.getBoolean("legal") }, LegalLinks.legalDocUrl(input))
+    }
+  }
+
+  @Test
+  fun documentErrors() {
+    for (case in spec.getJSONArray("responses").objects()) {
+      val retry = shouldRetryDocument(case.getBoolean("mainFrame"), case.getInt("status"))
+      assertEquals("$case", case.getBoolean("retry"), retry)
     }
   }
 

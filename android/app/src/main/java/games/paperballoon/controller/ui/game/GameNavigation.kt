@@ -15,6 +15,7 @@ import androidx.core.net.toUri
 import games.paperballoon.controller.BuildConfig
 import games.paperballoon.controller.data.hostInDomain
 import games.paperballoon.controller.data.isPrivateHost
+import games.paperballoon.controller.ui.components.shouldRetryDocument
 
 internal enum class GameNavigation { Load, External, Block }
 
@@ -69,7 +70,7 @@ internal class AllowListWebViewClient(
   // player — so it gets the same retry cover, with its close, as a lost connection. A
   // failing favicon, script or image is the page's own business, same as above.
   override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
-    if (request.isForMainFrame && errorResponse.statusCode >= 400) onConnectionError()
+    if (shouldRetryDocument(request.isForMainFrame, errorResponse.statusCode)) onConnectionError()
   }
 
   // The renderer died (OOM kill while backgrounded, or a crash) — returning false

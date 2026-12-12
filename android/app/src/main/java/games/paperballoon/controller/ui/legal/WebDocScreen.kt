@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
@@ -19,6 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewCompat
@@ -27,6 +30,7 @@ import games.paperballoon.controller.data.LAUNCHER_HOST
 import games.paperballoon.controller.ui.components.BackScaffold
 import games.paperballoon.controller.ui.components.ServerUnreachableRetry
 import games.paperballoon.controller.ui.components.denyLocalFileAccess
+import games.paperballoon.controller.ui.components.shouldRetryDocument
 
 // The page renders its own <h1> title (e.g. "DATENSCHUTZERKLÄRUNG"); in-app the
 // nav bar already shows it, so hide the page copy to avoid the duplicate. Injected
@@ -96,7 +100,7 @@ fun WebDocScreen(
   BackScaffold(title = title, onBack = onBack) { innerPadding ->
     Box(Modifier.fillMaxSize().padding(innerPadding)) {
       AndroidView(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().semantics { if (failed) hideFromAccessibility() },
         factory = { ctx ->
           WebView(ctx).apply {
             layoutParams = ViewGroup.LayoutParams(
@@ -111,11 +115,9 @@ fun WebDocScreen(
             // Best-effort: hide the page's own heading before first paint. Falls
             // back to a post-load inject (brief flash) on WebViews that lack the
             // document-start feature.
-            val hasDocumentStart =
-              WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)
-            if (hasDocumentStart) {
+            val headingScript = if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
               WebViewCompat.addDocumentStartJavaScript(this, HIDE_HEADING_JS, LEGAL_ORIGINS)
-            }
+            } else null
             webViewClient = object : WebViewClient() {
               override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val target = request.url.toString()
@@ -145,12 +147,15 @@ fun WebDocScreen(
               }
               override fun onPageFinished(view: WebView?, url: String?) {
                 loading = false
-                if (!hasDocumentStart) view?.evaluateJavascript(HIDE_HEADING_JS, null)
+                if (headingScript == null && !failed) view?.evaluateJavascript(HIDE_HEADING_JS, null)
               }
               override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                 // Only the main document counts — a failed subresource shouldn't blank
                 // the page. (An HTTP 4xx/5xx arrives via onReceivedHttpError, not here.)
                 if (request.isForMainFrame) failed = true
+              }
+              override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
+                if (shouldRetryDocument(request.isForMainFrame, errorResponse.statusCode)) failed = true
               }
               // A dead renderer would otherwise take the app down with it: the screen
               // goes, and its WebView with it.
@@ -164,12 +169,12 @@ fun WebDocScreen(
         },
         onRelease = { it.destroy() },
       )
-      if (loading) {
+      if (loading && !failed) {
         LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
       }
       if (failed) {
         // Opaque, so it hides the stock WebView error page underneath.
-        ServerUnreachableRetry(onRetry = { webViewRef?.reload() })
+        ServerUnreachableRetry(onRetry = { webViewRef?.loadUrl(url) })
       }
     }
   }

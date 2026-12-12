@@ -1,5 +1,14 @@
 {
   "about": "Shared cases for which URLs the legal doc viewer may load in-app (legalDocUrl on both platforms), run by both apps' unit tests (LegalLinksTest.kt, LegalLinksTests.swift). The viewer has no allow-list of its own, and a scanned QR, an incoming link and a link inside a legal page are all arbitrary content: only the launcher's own privacy and imprint pages pass, and an accepted URL is opened exactly as given.",
+  "responses": [
+    { "mainFrame": true, "status": 200, "retry": false },
+    { "mainFrame": true, "status": 302, "retry": false },
+    { "mainFrame": true, "status": 400, "retry": true },
+    { "mainFrame": true, "status": 404, "retry": true },
+    { "mainFrame": true, "status": 503, "retry": true },
+    { "mainFrame": false, "status": 404, "retry": false },
+    { "mainFrame": false, "status": 500, "retry": false }
+  ],
   "cases": [
     { "input": "https://paperballoon.games/privacy", "legal": true },
     { "input": "https://paperballoon.games/imprint", "legal": true },

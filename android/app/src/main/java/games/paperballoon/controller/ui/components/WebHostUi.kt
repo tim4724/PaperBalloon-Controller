@@ -38,6 +38,9 @@ fun WebView.denyLocalFileAccess() {
   settings.allowUniversalAccessFromFileURLs = false
 }
 
+/** HTTP errors complete a navigation, but the main document still needs Retry. */
+internal fun shouldRetryDocument(mainFrame: Boolean, status: Int) = mainFrame && status >= 400
+
 /**
  * Opaque "couldn't reach the server / try again" cover shown over a dead WebView
  * (host unreachable) — same copy and shape in the game host and the legal doc viewer.
