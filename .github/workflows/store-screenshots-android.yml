@@ -17,12 +17,14 @@ on:
     branches: [main]
     paths:
       - "android/**"
+      - "tests/ui/**"
       - "third_party/**"
       - ".gitmodules"
       - ".github/workflows/store-screenshots-android.yml"
   pull_request:
     paths:
       - "android/**"
+      - "tests/ui/**"
       - "third_party/**"
       - ".gitmodules"
       - ".github/workflows/store-screenshots-android.yml"

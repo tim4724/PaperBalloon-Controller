@@ -157,9 +157,8 @@ struct GameWebView: UIViewRepresentable {
         }
 
         /// Synthesize `pagehide` into the page when the app is backgrounded, so the
-        /// game closes its relay socket (CONTRACT.md §7; see GameHostJS.dispatchPageHide
-        /// for the full why). No foreground counterpart: the engine fires the real
-        /// `visibilitychange` → visible, which is the game's reconnect trigger.
+        /// game closes its relay socket (CONTRACT.md §7). On return, cover a missed
+        /// visibility change only for the same document, still on screen.
         /// didEnterBackground, not willResignActive: Control Center / notification
         /// pulls and app-switcher peeks shouldn't churn the connection. The eval runs
         /// inside the background grace window, before the content process suspends.
@@ -169,10 +168,19 @@ struct GameWebView: UIViewRepresentable {
                 self, selector: #selector(appDidEnterBackground),
                 name: UIApplication.didEnterBackgroundNotification, object: nil
             )
+            NotificationCenter.default.addObserver(
+                self, selector: #selector(appDidBecomeActive),
+                name: UIApplication.didBecomeActiveNotification, object: nil
+            )
         }
 
         @objc private func appDidEnterBackground() {
             hostedWebView?.evaluateJavaScript(GameHostJS.dispatchPageHide, completionHandler: nil)
+        }
+
+        @objc private func appDidBecomeActive() {
+            guard let webView = hostedWebView, webView.window != nil else { return }
+            webView.evaluateJavaScript(GameHostJS.resumeIfStillVisible, completionHandler: nil)
         }
 
         /// Puts the page to sleep while an incoming link replaces it (SceneDelegate). Out of a

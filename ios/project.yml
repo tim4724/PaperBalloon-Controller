@@ -251,6 +251,8 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: PaperBalloonUITests
+      - path: ../tests/ui/reconnect.html
+        buildPhase: resources
     dependencies:
       - target: PaperBalloon
     settings:

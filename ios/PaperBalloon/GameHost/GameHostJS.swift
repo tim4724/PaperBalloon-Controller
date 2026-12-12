@@ -126,11 +126,25 @@ enum GameHostJS {
     /// relay times the player out. No engine fires `pagehide` on backgrounding, but
     /// games already close their socket in a `pagehide` handler (the bfcache path
     /// this event exists for), so a synthetic persisted pagehide is the
-    /// standards-shaped way to say "stop now". The reconnect half needs no launcher
-    /// help: the engine delivers the real `visibilitychange` → visible on
-    /// foreground, and games reconnect off that.
-    static let dispatchPageHide =
-        "window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));"
+    /// standards-shaped way to say "stop now".
+    ///
+    /// A fast trip home and back can leave WebKit visible the whole time.
+    /// Any real visibility transition takes over the reconnect from the fallback.
+    static let dispatchPageHide = """
+        if (document.visibilityState === 'visible') {
+          window.__pbResumePending = true;
+          document.addEventListener('visibilitychange', function () {
+            delete window.__pbResumePending;
+          }, { capture: true, once: true });
+        }
+        window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+        """
+
+    static let resumeIfStillVisible = """
+        if (window.__pbResumePending && document.visibilityState === 'visible') {
+          document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+        }
+        """
 
     /// Settles the page's pending `editName()` Promise (CONTRACT.md §2): the saved name, or
     /// null when the sheet was dismissed.

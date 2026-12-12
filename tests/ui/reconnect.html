@@ -1,0 +1,40 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<p id="status">Connecting</p>
+<p id="events"></p>
+<script>
+// CONTRACT §7. A new document would get a new identity and lose the reconnect flag.
+const room = location.hash.slice(1);
+const clientId = "controller-test-" + crypto.randomUUID();
+const statusLine = document.getElementById("status");
+const trace = message => document.getElementById("events").textContent += message + " ";
+let socket;
+let suspended = false;
+let returns = 0;
+function join(label) {
+  trace("dial");
+  socket = new WebSocket("wss://ws.paperballoon.games/" + room);
+  socket.onclose = e => trace("closed-" + e.code);
+  socket.onerror = () => trace("error");
+  socket.onopen = () => socket.send(JSON.stringify({ type: "join", room, clientId }));
+  socket.onmessage = event => {
+    const reply = JSON.parse(event.data);
+    if (reply.type === "joined") statusLine.textContent = document.title = label;
+    if (reply.type === "error") statusLine.textContent = reply.message;
+  };
+}
+window.addEventListener("pagehide", event => {
+  trace("pagehide-" + event.persisted);
+  if (!event.persisted) return;
+  suspended = true;
+  socket.close();
+});
+document.addEventListener("visibilitychange", () => {
+  trace(document.visibilityState);
+  if (suspended && document.visibilityState === "visible") {
+    suspended = false;
+    join("Reconnected " + ++returns);
+  }
+});
+join("Connected");
+</script>

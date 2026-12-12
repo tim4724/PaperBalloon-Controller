@@ -1,5 +1,6 @@
 package games.paperballoon.controller
 
+import android.content.Intent
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -8,10 +9,13 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.core.net.toUri
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import games.paperballoon.controller.testing.RelayRoom
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -62,5 +66,26 @@ class RoomJourneyTest {
 
   private fun awaitText(text: String) = compose.waitUntil(15_000) {
     compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+  }
+
+  @Test fun backgroundDisconnectsAndReturnReclaimsThePlayerSlot() {
+    val html = instrumentation.context.assets.open("reconnect.html").bufferedReader().use { it.readText() }
+    RelayRoom(CONTRACT_PAGE).use { room ->
+      LoopbackPage("/controller", html).use { page ->
+        val url = "${page.url}#${room.code}"
+        val intent = Intent(Intent.ACTION_VIEW, url.toUri(), context, MainActivity::class.java)
+        ActivityScenario.launch<MainActivity>(intent).use { scenario ->
+          compose.waitUntil(30_000) { scenario.evalJs("document.title") == "Connected" }
+          val slot = room.await("peer_joined").getInt("index")
+          // A stopped activity dispatches pagehide. Wait for the display to see the
+          // disconnect before bringing the controller back into the foreground.
+          scenario.moveToState(Lifecycle.State.CREATED)
+          assertEquals(slot, room.await("peer_left", 10).getInt("index"))
+          scenario.moveToState(Lifecycle.State.RESUMED)
+          compose.waitUntil(10_000) { scenario.evalJs("document.title") == "Reconnected 1" }
+          assertEquals(slot, room.await("peer_joined").getInt("index"))
+        }
+      }
+    }
   }
 }

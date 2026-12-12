@@ -152,8 +152,10 @@ registered template, a code can't be joined that way.
 When the app goes to the background, the launcher dispatches
 `new PageTransitionEvent('pagehide', { persisted: true })` on `window`. Close the relay
 socket there, or the display keeps a zombie player (iOS never drops the socket on its own).
-Reconnect on the standard `visibilitychange` → `visible`. Both are ordinary web events,
-so the same code is right in a browser.
+Reconnect on the standard `visibilitychange` → `visible`. On a quick return, WebKit
+can stay visible throughout the trip. In that case the iOS launcher dispatches
+`visibilitychange` when the app becomes active again. Both events use the same
+handlers as in a browser.
 
 ## 8. Native display → LAN: room advertisement
 

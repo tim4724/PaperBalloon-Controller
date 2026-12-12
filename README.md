@@ -101,8 +101,10 @@ live Bonjour discovery.
 Both platforms' UI suites need internet. The room tests create temporary
 rooms on the live relay and close them automatically. They enter an expired
 code, recover with a valid code, leave and rejoin the deployed contract
-controller. No TV, fixed code or setup script is needed. The store
-screenshot workflows run these tests in CI.
+controller. A separate test loads `tests/ui/reconnect.html` from loopback
+and verifies that the relay sees the player disconnect in the background
+and reclaim the same slot on return. No TV, fixed code or setup script is
+needed. The store screenshot workflows run these tests in CI.
 
 ## Localization
 

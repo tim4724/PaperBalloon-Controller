@@ -122,6 +122,7 @@ android {
     // The cross-platform test cases in tests/, shared with the iOS unit tests.
     sourceSets["test"].resources.srcDir("../../tests")
     sourceSets["androidTest"].kotlin.directories.add("../test-support")
+    sourceSets["androidTest"].assets.directories.add("../../tests/ui")
     externalNativeBuild {
         cmake {
             path = file("$zxingCppWrapperSrc/cpp/CMakeLists.txt")
