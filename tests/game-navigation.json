@@ -1,0 +1,17 @@
+{
+  "about": "GameNavigationTest.kt and GameNavigationTests.swift check the same navigation decisions. A tap means a player-initiated top-level link. The debug-only exception for LAN development hosts is outside these cases.",
+  "allowedDomains": ["hexstacker.com", "paperballoon.games"],
+  "cases": [
+    { "url": "https://hexstacker.com/A3KX9p", "tap": false, "action": "load" },
+    { "url": "https://MAIN.hexstacker.com:8443/play", "tap": true, "action": "load" },
+    { "url": "https://test.paperballoon.games/PBTEST", "tap": false, "action": "load" },
+    { "url": "https://example.com/help", "tap": true, "action": "external" },
+    { "url": "https://example.com/help", "tap": false, "action": "block" },
+    { "url": "http://hexstacker.com/help", "tap": true, "action": "external" },
+    { "url": "http://hexstacker.com/help", "tap": false, "action": "block" },
+    { "url": "https://otherhexstacker.com/help", "tap": false, "action": "block" },
+    { "url": "https://hexstacker.com.example.com/help", "tap": false, "action": "block" },
+    { "url": "mailto:hello@example.com", "tap": true, "action": "block" },
+    { "url": "file:///index.html", "tap": true, "action": "block" }
+  ]
+}

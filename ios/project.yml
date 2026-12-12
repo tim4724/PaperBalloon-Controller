@@ -222,6 +222,8 @@ targets:
     deploymentTarget: "17.0"
     sources:
       - path: PaperBalloonTests
+      - path: ../tests/game-navigation.json
+        buildPhase: resources
       - path: ../tests/join-resolver.json
         buildPhase: resources
       - path: ../tests/haptic-composition.json

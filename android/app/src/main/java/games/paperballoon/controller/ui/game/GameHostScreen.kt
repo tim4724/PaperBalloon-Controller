@@ -1,29 +1,11 @@
 package games.paperballoon.controller.ui.game
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
-import android.graphics.Bitmap
-import android.graphics.Rect
-import android.net.Uri
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
-import android.view.View
-import android.view.ViewGroup
-import android.webkit.JavascriptInterface
-import android.webkit.JsPromptResult
-import android.webkit.JsResult
-import android.webkit.RenderProcessGoneDetail
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebResourceResponse
 import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -35,8 +17,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.only
@@ -53,24 +35,20 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.graphics.Insets
 import androidx.core.util.Consumer
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -79,32 +57,27 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withStarted
 import androidx.webkit.WebViewCompat
-import androidx.webkit.WebViewFeature
-import kotlinx.coroutines.delay
-import org.json.JSONObject
 import games.paperballoon.controller.R
-import games.paperballoon.controller.BuildConfig
 import games.paperballoon.controller.data.LAUNCHER_HOST
-import games.paperballoon.controller.data.ProfileStore
 import games.paperballoon.controller.data.NearbyAdvertiser
+import games.paperballoon.controller.data.ProfileStore
 import games.paperballoon.controller.data.RecentRoomStore
 import games.paperballoon.controller.data.clearLocalNetworkAsked
 import games.paperballoon.controller.data.localNetworkPermanentlyDenied
 import games.paperballoon.controller.data.localNetworkPermissionGranted
 import games.paperballoon.controller.data.markLocalNetworkAsked
-import games.paperballoon.controller.data.hostInDomain
-import games.paperballoon.controller.data.isPrivateHost
 import games.paperballoon.controller.theme.PaperBalloonTheme
 import games.paperballoon.controller.theme.contentColorOn
+import games.paperballoon.controller.ui.components.BarIcons
 import games.paperballoon.controller.ui.components.JoiningCover
-import games.paperballoon.controller.ui.main.ProfileSheet
 import games.paperballoon.controller.ui.components.ServerUnreachableRetry
-import games.paperballoon.controller.ui.components.denyLocalFileAccess
 import games.paperballoon.controller.ui.components.findActivity
 import games.paperballoon.controller.ui.components.gestureNavEnabled
 import games.paperballoon.controller.ui.components.hideNavigationBar
-import games.paperballoon.controller.ui.components.BarIcons
+import games.paperballoon.controller.ui.main.ProfileSheet
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
+import org.json.JSONObject
 
 /**
  * Hosts a game's remote controller in a native WebView spanning the whole screen,
@@ -132,11 +105,6 @@ fun GameHostScreen(
   }
 }
 
-// JavascriptInterface: PaperBalloonHostBridge's exposed methods ARE @JavascriptInterface-
-// annotated (see the class below), but lint resolves hostBridge through remember()'s
-// generic return and can't see the annotations, so it false-positives on the
-// addJavascriptInterface call.
-@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @Composable
 private fun GameHostContent(
   joinUrl: String,
@@ -203,7 +171,6 @@ private fun GameHostContent(
     val turned = !landscape || isLandscapeUi || !turns
     if (loading && painted && turned) loading = false
   }
-  val surfaceArgb = MaterialTheme.colorScheme.surface.toArgb()
   // The bridge/WebView client outlive recompositions but must call the CURRENT
   // callbacks — hence rememberUpdatedState.
   val currentOnLeave by rememberUpdatedState(onLeave)
@@ -262,7 +229,8 @@ private fun GameHostContent(
   // come back with an answer, leaving the fastlane held for good.
   val lifecycle = LocalLifecycleOwner.current.lifecycle
   LaunchedEffect(lanAsked) {
-    if (!lanAsked || lanGateOpen) return@LaunchedEffect
+    // Keep the API check local so lint can verify ACCESS_LOCAL_NETWORK below.
+    if (Build.VERSION.SDK_INT < 37 || !lanAsked || lanGateOpen) return@LaunchedEffect
     lifecycle.withStarted {
       markLocalNetworkAsked(context)
       localNetworkPermission.launch(Manifest.permission.ACCESS_LOCAL_NETWORK)
@@ -273,8 +241,14 @@ private fun GameHostContent(
   DisposableEffect(Unit) {
     onDispose { haptics.stop() }
   }
-  val hostBridge = remember {
-    PaperBalloonHostBridge(
+  val bridge = remember {
+    GameBridge(
+      lan = lanBridge,
+      currentName = { ProfileStore.load(context).name },
+      onEditName = {
+        webView?.evaluateJavascript(READ_SHEET_COLORS_JS) { nameRequests.add(NameRequest(parseSheetColors(it))) }
+      },
+      onSchemeChanged = { pageDark = it },
       onGameEnded = { exitOnce { currentOnGameEnd(it) } },
       onLeave = leave,
       onBackMode = { backMode = it },
@@ -285,15 +259,6 @@ private fun GameHostContent(
       haptics = haptics,
     )
   }
-  val nameBridge = remember {
-    NameBridge(
-      currentName = { ProfileStore.load(context).name },
-      onEditName = {
-        webView?.evaluateJavascript(READ_SHEET_COLORS_JS) { nameRequests.add(NameRequest(parseSheetColors(it))) }
-      },
-    )
-  }
-  val schemeBridge = remember { SchemeBridge { pageDark = it } }
 
   // The page's requested orientation (CONTRACT.md §10), applied by MainNavigation while
   // this host is the top entry.
@@ -319,7 +284,7 @@ private fun GameHostContent(
 
   // The nav bar: hidden in a game regardless of orientation. Hidden-nav +
   // transient-by-swipe is exactly the state that LIFTS the system's 200dp-per-edge
-  // cap on gesture exclusion, so the WebView's exclusion rects (set below) can
+  // cap on gesture exclusion, so the WebView's exclusion rects can
   // cover the whole play area.
   //
   // Back (CONTRACT.md §9) brings the bar back for as long as the page keeps it on —
@@ -369,32 +334,11 @@ private fun GameHostContent(
     }
   }
 
-  fun watchPageScheme() {
-    webView?.evaluateJavascript(WATCH_PAGE_SCHEME_JS, null)
-  }
-
   // Settle the page's pending editName() Promise (CONTRACT.md §2): the saved name, or
   // null when the sheet was dismissed.
   fun settleName(name: String?) {
     val arg = name?.let(JSONObject::quote) ?: "null"
     webView?.evaluateJavascript("window.__pbNameResult && window.__pbNameResult($arg);", null)
-  }
-
-  // In OFF (CONTRACT.md §9), opt the controller surface out of the system back
-  // gesture so edge swipes reach the game. In any other mode — the default LEAVE
-  // included — the edges go to the system so the gesture can start at all (and
-  // draws the system's own back affordance). Full-height exclusion only works
-  // because the nav bar is hidden. Applied on layout and whenever back turns on or off.
-  // Reads the state, not `backOn`: the layout listener is made once, in the factory,
-  // and would keep the first composition's value.
-  fun applyGestureExclusion(target: View) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
-    target.systemGestureExclusionRects =
-      if (backMode != BackMode.OFF) emptyList() else listOf(Rect(0, 0, target.width, target.height))
-  }
-
-  LaunchedEffect(backOn, webView) {
-    webView?.let(::applyGestureExclusion)
   }
 
   // Always handled, never passed to the activity: back must never finish the task
@@ -459,88 +403,28 @@ private fun GameHostContent(
     // UI inside env(safe-area-inset-*).
     Box(Modifier.fillMaxSize()) {
       key(webViewKey) {
-      AndroidView(
-        modifier = Modifier
-          .fillMaxSize()
-          .then(if (legacyInsets) Modifier.windowInsetsPadding(barsInsets(hostShowsNavBar)) else Modifier),
-        // Defined teardown ordering (the view is detached first), unlike a
-        // DisposableEffect racing AndroidView's own disposal. Also runs for a
-        // renderer-death swap, so the dead instance is destroyed too.
-        onRelease = { it.destroy() },
-        factory = { ctx ->
-        // Never expose a player's live game socket to chrome://inspect in production.
-        val debuggable = (ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-        WebView.setWebContentsDebuggingEnabled(debuggable)
-        WebView(ctx).apply {
-          layoutParams = ViewGroup.LayoutParams(
-            ViewGroup.LayoutParams.MATCH_PARENT,
-            ViewGroup.LayoutParams.MATCH_PARENT,
-          )
-          settings.javaScriptEnabled = true
-          settings.domStorageEnabled = true                  // the controller persists via localStorage
-          settings.mediaPlaybackRequiresUserGesture = false
-          // Harden: the remote controller has no business touching local files.
-          denyLocalFileAccess()
-          // Match the join cover while the page is blank — kills the flash.
-          setBackgroundColor(surfaceArgb)
-          // The REAL insets reach the page as env(safe-area-inset-*), with two edits,
-          // zeroed rather than consumed (consumed insets never reach WebView at all):
-          // - The nav bar only counts while the host itself shows it (back on, above). The
-          //   system also brings a hidden bar back for as long as a keyboard is up, and
-          //   the game must not squash and spring back with it.
-          // - The keyboard only counts while it is the page's own: the name sheet is a
-          //   separate window, so this one is unfocused while ITS keyboard is up, and
-          //   the game under the sheet must not shrink with it.
-          ViewCompat.setOnApplyWindowInsetsListener(this) { v, insets ->
-            val nav = WindowInsetsCompat.Type.navigationBars()
-            val ime = WindowInsetsCompat.Type.ime()
-            val pageInsets = WindowInsetsCompat.Builder(insets).apply {
-              val landscape = v.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
-              // backMode read live: backOn is a snapshot from composition.
-              if (!hostShowsNavBar(backMode != BackMode.OFF, landscape, gestureNavEnabled(ctx))) {
-                setInsets(nav, Insets.NONE)
-              }
-              if (!(v.hasWindowFocus() && v.onCheckIsTextEditor())) {
-                setInsets(ime, Insets.NONE)
-                setVisible(ime, false)
-              }
-            }.build()
-            ViewCompat.onApplyWindowInsets(v, pageInsets)
-          }
-          webViewClient = AllowListWebViewClient(
-            allowed,
-            // Neither the §9 back mode nor the §10 orientation may outlive the page that
-            // asked for it — but they expire differently, because one is input safety
-            // and the other is cosmetic. Back resets to LEAVE here: the new page must not
-            // inherit the old one's mode. Orientation is only re-armed for the verdict
-            // in onLoaded — the device HOLDS what it has until the incoming document has
-            // had its say. Reverting here instead rotates the phone to portrait for the
-            // length of a page load and straight back again the moment the new page's
-            // §10 call lands — which is every self-reload a landscape game does.
+        val navigation = remember {
+          AllowListWebViewClient(
+            allowedDomains = allowed,
+            // A new document must be safe to leave immediately (§9). Hold orientation
+            // until it loads so a landscape game never turns twice during a reload.
             onNavigationStart = {
               backMode = BackMode.LEAVE
               orientationAsked = false
               pageDark = null
-              // The incoming page may already have asked: see RESEND_PAGE_MODES_JS.
+              // Replay requests the document-start shim made before this callback.
               webView?.evaluateJavascript(RESEND_PAGE_MODES_JS, null)
             },
             onLoaded = {
               painted = true
-              // The §10 verdict for this document: a page that has said nothing by the
-              // time it is loaded gets the launcher's portrait. A LATER call still
-              // rotates — §10 supports deciding once the socket connects — this only
-              // closes the window where a silent page could inherit its predecessor's
-              // landscape.
+              // A silent page starts in portrait and can still turn later (§10).
               if (!orientationAsked) landscape = false
-              // Chromium delivers orientation events only to a focused page, and
-              // nothing focuses the WebView until the player's first touch.
+              // Chromium only sends orientation events to a focused page.
               requestFocus()
-              watchPageScheme()
+              evaluateJavascript(WATCH_PAGE_SCHEME_JS, null)
             },
-            // The controller page itself couldn't load (no connection / host
-            // unreachable) — show the retry overlay in place, not a dead spinner.
-            // (Ignored once the player has left: the WebView is being torn down.)
             onConnectionError = {
+              // Teardown errors must not bring up retry over the next screen.
               if (!exited.get()) {
                 loading = false
                 // Nothing is going to ask now — the held orientation would otherwise
@@ -558,60 +442,17 @@ private fun GameHostContent(
               }
             },
           )
-          webChromeClient = object : WebChromeClient() {
-            // The page's own name (ground truth over the manifest) feeds the home
-            // rejoin card. Fires on every document.title change, so late SPA renames
-            // are picked up too.
-            override fun onReceivedTitle(view: WebView?, title: String?) {
-              // While the load has failed the title is WebView's own error page
-              // ("Webpage not available") — it would pollute the room card, so ignore
-              // it until a real page loads.
-              if (failed || title == null) return
-              RecentRoomStore.putTitle(title)
-            }
-
-            // JS dialogs are answered silently, matching iOS (which has no dialog
-            // chrome at all without a WKUIDelegate): the launcher never shows UI the
-            // page conjured, and a looping alert() must not wedge the shell.
-            override fun onJsAlert(view: WebView?, url: String?, message: String?, result: JsResult) =
-              true.also { result.confirm() }
-
-            override fun onJsConfirm(view: WebView?, url: String?, message: String?, result: JsResult) =
-              true.also { result.cancel() }
-
-            override fun onJsPrompt(view: WebView?, url: String?, message: String?, defaultValue: String?, result: JsPromptResult) =
-              true.also { result.cancel() }
-
-            override fun onJsBeforeUnload(view: WebView?, url: String?, message: String?, result: JsResult) =
-              true.also { result.confirm() }
-          }
-          keepScreenOn = true
-          addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> applyGestureExclusion(v) }
-          // Must be attached before loadUrl or the page won't see it.
-          // `name` and a Promise-returning editName() need a JS wrapper, installed before
-          // any page script. A WebView too old for document-start scripts gets the raw
-          // interface as PaperBalloonHost, without those two — so a game feature-detecting
-          // them falls back to its own name UI rather than a sheet it can't hear back from.
-          if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            addJavascriptInterface(hostBridge, "__pbHost")
-            addJavascriptInterface(nameBridge, "__pbName")
-            WebViewCompat.addDocumentStartJavaScript(this, HOST_SHIM_JS, setOf("*"))
-          } else {
-            addJavascriptInterface(hostBridge, "PaperBalloonHost")
-          }
-          addJavascriptInterface(schemeBridge, "__pbScheme")
-          // Only while there is something to ask: a WebView made with the gate open never
-          // holds. The feature check only keeps the call legal: every WebView on an SDK
-          // that enforces the permission has document-start scripts.
-          if (!lanGateOpen && WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
-            addJavascriptInterface(lanBridge, "__pbLan")
-            WebViewCompat.addDocumentStartJavaScript(this, LAN_GATE_JS, setOf("*"))
-          }
-          loadUrl(joinUrl)
-          webView = this
         }
-        },
-      )
+        GameWebView(
+          joinUrl = joinUrl,
+          bridge = bridge,
+          navigation = navigation,
+          backMode = { backMode },
+          onCreated = { webView = it },
+          onTitle = { if (!failed && !exited.get()) RecentRoomStore.putTitle(it) },
+          modifier = Modifier.fillMaxSize()
+            .then(if (legacyInsets) Modifier.windowInsetsPadding(barsInsets(hostShowsNavBar)) else Modifier),
+        )
       }
       // "Joining…" cover that fades away once the controller has painted.
       // (Qualified: the ColumnScope overload would otherwise shadow this one.)
@@ -702,7 +543,7 @@ private class NameRequest(val colors: SheetColors)
  * off the axis a landscape controller has least of, and the hidden bar's edge swipe still
  * works.
  */
-private fun hostShowsNavBar(backOn: Boolean, landscape: Boolean, gestureNav: Boolean): Boolean =
+internal fun hostShowsNavBar(backOn: Boolean, landscape: Boolean, gestureNav: Boolean): Boolean =
   backOn && (!gestureNav || !landscape)
 
 /** What covers the screen's edges: the status bar, the cutout, and the nav bar while the
@@ -717,231 +558,3 @@ private fun barsInsets(hostShowsNavBar: Boolean): WindowInsets =
 private fun webViewMajorVersion(context: Context): Int =
   WebViewCompat.getCurrentWebViewPackage(context)?.versionName
     ?.substringBefore('.')?.toIntOrNull() ?: 0
-
-/**
- * Confines the WebView to the game's own domains (subdomains included). Only https
- * navigations to an allow-listed domain stay in-app; off-list http(s) links open in
- * the system browser, and any other scheme (javascript:, file:, intent:, …) is
- * refused outright. Governs top-level navigations only — subresources and the game's
- * relay WebSocket are unaffected, and so is what a page frames: WebView doesn't route
- * an http(s) subframe navigation through here, and the bridge objects exist in every
- * frame. A controller must not frame an origin it doesn't trust.
- */
-private class AllowListWebViewClient(
-  private val allowedDomains: List<String>,
-  private val onNavigationStart: () -> Unit,
-  private val onLoaded: () -> Unit,
-  private val onConnectionError: () -> Unit,
-  private val onOffList: () -> Unit,
-  private val onRenderGone: () -> Unit,
-) : WebViewClient() {
-  private fun allowed(url: Uri): Boolean {
-    val scheme = url.scheme?.lowercase()
-    val host = url.host
-    if (scheme == "https" && allowedDomains.any { hostInDomain(host, it) }) return true
-    // Debug only: keep http(s) navigations to a LAN dev host in-app (see [isPrivateHost]).
-    return BuildConfig.DEBUG && isPrivateHost(host) && (scheme == "http" || scheme == "https")
-  }
-
-  // Main-frame only, and deliberately not fired for same-document navigations —
-  // a page that pushes history mid-session keeps its back mode.
-  override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
-    // shouldOverrideUrlLoading never sees a POST, so a cross-origin form submit is
-    // caught here, where the top frame's document changes: out of the host for good.
-    if (url != "about:blank" && !allowed(Uri.parse(url))) {
-      view.stopLoading()
-      onOffList()
-      return
-    }
-    onNavigationStart()
-  }
-
-  override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-    val url = request.url
-    val scheme = url.scheme?.lowercase()
-    if (allowed(url)) return false // load in-place
-    // Off-list http(s) → browser, but only a main-frame navigation the player gestured
-    // for: a page can mint scripted navigations at will, and each would otherwise yank
-    // the player out of the match into the browser.
-    if ((scheme == "http" || scheme == "https") && request.isForMainFrame && request.hasGesture()) {
-      openExternally(view.context, url)
-    }
-    return true // everything not explicitly allowed is blocked from the WebView
-  }
-
-  // A network-level failure of the MAIN document (no connection, DNS/connect/timeout).
-  // Subresource failures are the page's own problem and ignored.
-  override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-    if (request.isForMainFrame) onConnectionError()
-  }
-
-  // The MAIN document came back as an HTTP error (404, 500, 502…). The server's error
-  // page has no close, and with no launcher chrome over the game it would strand the
-  // player — so it gets the same retry cover, with its close, as a lost connection. A
-  // failing favicon, script or image is the page's own business, same as above.
-  override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, errorResponse: WebResourceResponse) {
-    if (request.isForMainFrame && errorResponse.statusCode >= 400) onConnectionError()
-  }
-
-  // The renderer died (OOM kill while backgrounded, or a crash) — returning false
-  // here would take the whole app down with it. The WebView instance can't be reused
-  // after this; the host swaps in a fresh one and re-issues the join.
-  override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
-    onRenderGone()
-    return true
-  }
-
-  // Fade the cover on the first DRAW of the loaded page, not on load: the page's JS
-  // can paint noticeably after onPageFinished (seconds, on a cold start), which used
-  // to reveal a blank WebView. postVisualStateCallback fires once this DOM state has
-  // actually been rendered. Deliberately no time-based fallback — fading the cover
-  // before content exists is the bug, not a safety net (a stalled page keeps the
-  // honest spinner and Leave stays available; load failures surface the retry cover
-  // via onReceivedError).
-  override fun onPageFinished(view: WebView, url: String) {
-    view.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
-      override fun onComplete(requestId: Long) = onLoaded()
-    })
-  }
-
-  private fun openExternally(context: Context, uri: Uri) {
-    runCatching {
-      context.startActivity(
-        Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-      )
-    }
-  }
-}
-
-/**
- * Launcher-internal, exposed as `window.__pbScheme`: fed only by the launcher's own
- * color-scheme observer (WATCH_PAGE_SCHEME_JS), kept off `PaperBalloonHost` so games never
- * see it. Not fire-once: a page may switch scheme. Typed Boolean, so anything else reads
- * false.
- */
-private class SchemeBridge(private val onChanged: (Boolean) -> Unit) {
-  private val mainHandler = Handler(Looper.getMainLooper())
-
-  @JavascriptInterface
-  fun changed(dark: Boolean) {
-    mainHandler.post { onChanged(dark) }
-  }
-}
-
-/**
- * Backs `PaperBalloonHost.name` and `editName()` (CONTRACT.md §1–2), exposed as `__pbName` for
- * HOST_SHIM_JS only — never on its own, since neither member works without the wrapper.
- */
-private class NameBridge(
-  private val currentName: () -> String,
-  private val onEditName: () -> Unit,
-) {
-  private val mainHandler = Handler(Looper.getMainLooper())
-
-  // Always the stored name, read when the page asks.
-  @JavascriptInterface
-  fun getName(): String = currentName()
-
-  // Opens the launcher's name sheet; the shim's Promise is settled by settleName. Not
-  // fire-once: the player may rename any number of times.
-  @JavascriptInterface
-  fun editName() {
-    mainHandler.post { onEditName() }
-  }
-}
-
-/**
- * Backs LAN_GATE_JS, exposed as `__pbLan` — launcher-internal, never on PaperBalloonHost.
- * isOpen is read synchronously by the page's wrapped setLocalDescription on the JS bridge
- * thread, hence the atomic; ask hops to main like the other bridges.
- */
-private class LanGateBridge(initiallyOpen: Boolean, private val onAsk: () -> Unit) {
-  private val state = AtomicBoolean(initiallyOpen)
-  private val mainHandler = Handler(Looper.getMainLooper())
-
-  fun open() = state.set(true)
-
-  @JavascriptInterface
-  fun isOpen(): Boolean = state.get()
-
-  @JavascriptInterface
-  fun ask() {
-    mainHandler.post { onAsk() }
-  }
-}
-
-/** Where a system back goes (CONTRACT.md §9). */
-private enum class BackMode { OFF, PAGE, LEAVE }
-
-/**
- * The game→launcher half of the contract (v1), exposed as `__pbHost` and wrapped into
- * `window.PaperBalloonHost` by HOST_SHIM_JS.
- * Runs on WebView's JS bridge thread, so hop to main before touching Compose state.
- * gameEnded is fire-once — a queued second call (or a game spamming it) must not
- * pop extra nav entries. All arguments are untrusted page input.
- */
-private class PaperBalloonHostBridge(
-  private val onGameEnded: (String?) -> Unit,
-  private val onLeave: () -> Unit,
-  private val onBackMode: (BackMode) -> Unit,
-  private val onLandscape: (Boolean) -> Unit,
-  private val haptics: GameHaptics,
-) {
-  private val fired = AtomicBoolean(false)
-  private val mainHandler = Handler(Looper.getMainLooper())
-
-  @JavascriptInterface
-  fun gameEnded(reason: String?) {
-    if (!fired.compareAndSet(false, true)) return
-    mainHandler.post { onGameEnded(reason) }
-  }
-
-  // The page's own close (CONTRACT.md §3). The host's exit guard makes it fire-once
-  // together with gameEnded.
-  @JavascriptInterface
-  fun leave() {
-    mainHandler.post { onLeave() }
-  }
-
-  // Where a system back goes right now (CONTRACT.md §9). Not fire-once: games switch
-  // repeatedly (a dialog opening and closing). Anything but the two literal modes —
-  // including a non-string, which the JS bridge hands over as null — is off.
-  @JavascriptInterface
-  fun setBackMode(mode: String?) {
-    val backMode = when (mode) {
-      "page" -> BackMode.PAGE
-      "leave" -> BackMode.LEAVE
-      else -> BackMode.OFF
-    }
-    mainHandler.post { onBackMode(backMode) }
-  }
-
-  // The orientation the controller wants right now (CONTRACT.md §10). Not fire-once:
-  // a game may run its lobby portrait and its match landscape. Only the literal
-  // "landscape" rotates; every other value — including a non-string, which the JS
-  // bridge hands over as null — means portrait.
-  @JavascriptInterface
-  fun setOrientation(mode: String?) {
-    val wantsLandscape = mode == "landscape"
-    mainHandler.post { onLandscape(wantsLandscape) }
-  }
-
-  // A named haptic primitive at a strength (CONTRACT.md §12). Not fire-once, and the
-  // highest-rate call on the bridge — a controller buzzes on nearly every tap — so it
-  // plays right here on the bridge thread instead of queueing behind the UI.
-  @JavascriptInterface
-  fun haptic(primitive: String?, scale: Double) {
-    haptics.play(primitive, scale)
-  }
-
-  // A timed sequence of primitives (CONTRACT.md §12), flattened by the shim to
-  // `primitive,scale,delay;…`. Empty is the contract's stop; a sequence with no valid
-  // step plays nothing and, like an unknown name to haptic(), leaves the current haptic
-  // alone. A held control re-issues one every second or so, so it plays on the bridge
-  // thread like haptic. Not named hapticComposition: a WebView without the shim gets
-  // this object as PaperBalloonHost, and must not offer a §12 call it can't honour.
-  @JavascriptInterface
-  fun hapticSteps(encoded: String?) {
-    if (encoded.isNullOrEmpty()) haptics.stop() else haptics.play(GameHaptics.parseComposition(encoded))
-  }
-}

@@ -18,7 +18,7 @@ import kotlinx.coroutines.asExecutor
  * beside the launch frames, and a WebView that supports async start-up runs its
  * main-thread part as short tasks. A throwaway `WebView` alone would do all of it as one
  * main-thread block in the middle of home's first frames. Mirrors iOS's WebViewWarmer
- * (GameWebView.swift).
+ * (WebViewWarmer.swift).
  */
 object WebViewWarmer {
   // Once per process; only touched from onCreate, on the main thread.
