@@ -137,6 +137,11 @@ use, so every install would download art it already has. Trailers (`video`)
 are never bundled, so a changed trailer only needs a `?v=` bump once the new
 file is live.
 
+For remote media, both apps share concurrent requests for the same file.
+Each image is limited to 8 MiB and each trailer to 64 MiB. A failed download
+leaves the fallback art in place. The next cache initialization removes
+partial files left behind by a terminated app.
+
 Encode covers with
 
 ```sh

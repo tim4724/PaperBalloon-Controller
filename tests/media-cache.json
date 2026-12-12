@@ -1,0 +1,14 @@
+{
+  "about": "MediaCacheTest.kt and MediaCacheTests.swift use a tiny byte limit to check complete, empty, truncated, and unbounded responses. A length of -1 means no Content-Length.",
+  "limit": 8,
+  "cases": [
+    { "length": 8, "bytes": 8, "accept": true },
+    { "length": -1, "bytes": 8, "accept": true },
+    { "length": 9, "bytes": 1, "accept": false },
+    { "length": -1, "bytes": 9, "accept": false },
+    { "length": 2, "bytes": 3, "accept": false },
+    { "length": 6, "bytes": 4, "accept": false },
+    { "length": 0, "bytes": 0, "accept": false },
+    { "length": -1, "bytes": 0, "accept": false }
+  ]
+}

@@ -155,7 +155,7 @@ private object ArtCache {
    * the bundled and served manifests root the same art differently), else the
    * ArtworkCache copy downloaded from the manifest URL. Both lookups key on the
    * URL/name, never on content, so a changed image must ship under a new file
-   * name — see ArtworkCache.
+   * name. See “Where things live” in the README.
    */
   private fun decode(context: Context, art: String): Art? {
     val assetPath = "artwork/" + art.substringAfterLast('/')

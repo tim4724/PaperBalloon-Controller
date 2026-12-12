@@ -377,6 +377,7 @@ struct GameplayLoopView: View {
             try? await Task.sleep(for: .seconds(0.6))
             // A failed download: back to the bare cover, not a bar stuck part-way.
             guard let local = await fetched else { progress = nil; return }
+            guard !Task.isCancelled else { return }
             hasAudio = (try? await AVURLAsset(url: local).loadTracks(withMediaType: .audio))?.isEmpty == false
             localURL = local
         }

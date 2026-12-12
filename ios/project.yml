@@ -230,6 +230,8 @@ targets:
         buildPhase: resources
       - path: ../tests/legal-links.json
         buildPhase: resources
+      - path: ../tests/media-cache.json
+        buildPhase: resources
       - path: ../tests/nearby-label.json
         buildPhase: resources
       - path: ../tests/sheet-colors.json

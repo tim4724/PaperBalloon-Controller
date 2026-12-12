@@ -145,7 +145,7 @@ enum ProfileStore {
         // Every launch, not only on a change: a download the old list started can
         // land after the prune that orphaned it.
         let current = games
-        Task.detached(priority: .utility) { pruneDownloadCaches(keeping: current) }
+        Task.detached(priority: .utility) { await pruneDownloadCaches(keeping: current) }
     }
 }
 
