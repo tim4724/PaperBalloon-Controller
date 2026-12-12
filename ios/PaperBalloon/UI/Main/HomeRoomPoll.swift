@@ -16,8 +16,7 @@ import Observation
     }
 
     var rejoin: RecentRoom? {
-        guard let recent, case .found = answers[recent.roomCode],
-              answers[recent.roomCode]?.isFull == false else { return nil }
+        guard let recent, answers[recent.roomCode]?.hasSpace == true else { return nil }
         return recent
     }
 
@@ -28,7 +27,7 @@ import Observation
     }
 
     func update(_ adverts: [NearbyAdvert]) {
-        held = linger.hold(distinctAdverts(adverts)).filter { validRoomCode($0.code) }
+        held = linger.hold(adverts)
         recent = RecentRoomStore.current().flatMap { $0.roomCode.isEmpty ? nil : $0 }
         var codes = Set(held.map(\.code))
         if let recent { codes.insert(recent.roomCode) }
@@ -42,14 +41,8 @@ import Observation
                     let answer = await lookup(code)
                     guard !Task.isCancelled else { return }
                     answers[code] = answer
-                    if RecentRoomStore.current()?.roomCode == code {
-                        switch answer {
-                        case .notFound: RecentRoomStore.clear()
-                        case .found(let url, _, _) where !answer.isFull:
-                            RecentRoomStore.putPlatform(fromTemplate: url)
-                        default: break
-                        }
-                        recent = RecentRoomStore.current()
+                    if recent?.roomCode == code {
+                        recent = RecentRoomStore.applyLookup(code: code, answer: answer)
                     }
                     do { try await Task.sleep(for: roomPollInterval) } catch { return }
                 }

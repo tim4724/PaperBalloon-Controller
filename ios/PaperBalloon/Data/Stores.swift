@@ -124,113 +124,67 @@ enum ProfileStore {
 
 // MARK: - RecentRoom
 
-/// The room this phone is in or just left, with everything the home rejoin card needs.
-/// `title` is captured from the controller page mid-session, so it's nil until then; the
-/// card's glyph comes from the manifest `icon`, not the page. `platform` is which box the room
-/// is on, off the first URL that declared it — the join URL at `RecentRoomStore.remember`,
-/// else the relay's template at `RecentRoomStore.putPlatform`.
-struct RecentRoom {
+/// The rejoin card learns the title from the page and the platform from the first
+/// URL that declares it (the join link or the relay's controller template).
+struct RecentRoom: Equatable {
     let game: Game
     let joinUrl: String
     let roomCode: String
-    let title: String?
-    let platform: String?
+    var title: String?
+    var platform: String?
 }
 
-/// Single-slot, in-memory memory of the current room. Deliberately not persisted:
-/// rejoin is a same-session convenience, so the slot dies with the process and ages
-/// out `ttl` after the player LEFT the room — a fresh launch simply shows no card.
-/// `remember` sets the base at join, platform included when the join URL declares one;
-/// the title arrives later, captured in-game, and so does the platform when that URL
-/// named no box.
-enum RecentRoomStore {
-
+/// One room per process. Keep it throughout play and for 20 minutes after leaving.
+@MainActor enum RecentRoomStore {
     private static let ttl: TimeInterval = 20 * 60
     private static let maxTitleLength = 64
 
-    private static let lock = NSLock()
-    private static var game: Game?
-    private static var joinUrl = ""
-    private static var roomCode = ""
-    private static var title: String?
-    private static var platform: String?
+    private static var room: RecentRoom?
     private static var savedAt = Date.distantPast
-    /// True while the game host is up. The slot must not age out under a player who is
-    /// still IN the room — a session outlasting `ttl` would otherwise clear itself from
-    /// under the home poll and take the rejoin card (and the room's §8 advertisement,
-    /// which reads the slot) with it. `leave` restarts the clock, so the TTL measures
-    /// time since the player left.
     private static var inRoom = false
 
     static func remember(game: Game, joinUrl: String, roomCode: String) {
-        lock.lock(); defer { lock.unlock() }
-        self.game = game
-        self.joinUrl = joinUrl
-        self.roomCode = roomCode
-        title = nil
-        platform = devicePlatform(fromUrl: joinUrl)
+        room = RecentRoom(game: game, joinUrl: joinUrl, roomCode: roomCode,
+                          title: nil, platform: devicePlatform(fromUrl: joinUrl))
         savedAt = Date()
     }
 
-    /// Learns the room's `pbp` off `templateUrl` — the relay's §6 template, the one URL
-    /// guaranteed to declare it (the join URL the player arrived on is not: a display may
-    /// keep its QR clean). Sticky, because every other carrier is transient — a display's
-    /// advertisement dies with the display, and a browser room is advertised only by the
-    /// phones in it, so it stops naming its box moments after this one leaves.
-    static func putPlatform(fromTemplate templateUrl: String?) {
-        lock.lock(); defer { lock.unlock() }
-        guard game != nil, platform == nil else { return }
-        platform = templateUrl.flatMap { devicePlatform(fromUrl: $0) }
-    }
-
-    /// Sanitizes `raw` (trim, collapse whitespace, cap length) and stores it as the
-    /// active room's title — unless there's no active room or nothing survives cleaning.
     static func putTitle(_ raw: String) {
         let clean = raw
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .prefix(maxTitleLength)
-        lock.lock(); defer { lock.unlock() }
-        guard game != nil, !clean.isEmpty else { return }
-        title = String(clean)
+        if !clean.isEmpty { room?.title = String(clean) }
     }
 
-    /// Called by the game host for as long as it is on screen (see `inRoom`).
+    /// A late answer may only update the room it probed. Keep full or unreachable
+    /// rooms so their card can return when a subsequent probe finds space.
+    static func applyLookup(code: String, answer: RoomLookup) -> RecentRoom? {
+        guard current()?.roomCode == code else { return nil }
+        switch answer {
+        case .notFound: room = nil
+        case .found(let url?, _, _) where answer.hasSpace && room?.platform == nil:
+            room?.platform = devicePlatform(fromUrl: url)
+        default: break
+        }
+        return room
+    }
+
     static func enter() {
-        lock.lock(); defer { lock.unlock() }
         inRoom = true
     }
 
-    /// The player is out of the room: age it from here.
     static func leave() {
-        lock.lock(); defer { lock.unlock() }
         inRoom = false
         savedAt = Date()
     }
 
-    /// The current room while still fresh, else nil (clearing an aged-out slot).
     static func current() -> RecentRoom? {
-        lock.lock(); defer { lock.unlock() }
-        guard let game else { return nil }
-        if !inRoom, Date().timeIntervalSince(savedAt) > ttl {
-            clearLocked()
-            return nil
-        }
-        return RecentRoom(game: game, joinUrl: joinUrl, roomCode: roomCode, title: title, platform: platform)
+        if !inRoom, Date().timeIntervalSince(savedAt) > ttl { room = nil }
+        return room
     }
 
     static func clear() {
-        lock.lock(); defer { lock.unlock() }
-        clearLocked()
-    }
-
-    // Caller holds the lock.
-    private static func clearLocked() {
-        game = nil
-        joinUrl = ""
-        roomCode = ""
-        title = nil
-        platform = nil
-        savedAt = .distantPast
+        room = nil
     }
 }

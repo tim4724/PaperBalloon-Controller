@@ -55,14 +55,8 @@ const val PLATFORM_ANDROID_TV = "androidtv"
 /** A browser-based display: no mDNS advertisement possible, only a §6 template. */
 const val PLATFORM_WEB = "web"
 
-/**
- * Which box a room is on, as [url] declares it (`pbp`, §6). A URL is the only carrier,
- * and it always comes from the relay — a §8 advertisement carries just a room code — so
- * this reads the same way whatever route the room arrived by. Null unless a value we know
- * was declared: the vocabulary is fixed, so a display can never put its own text on a
- * card. Reading it off a URL is a point-in-time answer; holding on to it once a room has
- * answered is [RecentRoomStore]'s job.
- */
+/** Read the optional `pbp` from a join link or relay template. [RecentRoomStore]
+ * keeps the first recognized platform so only the launcher's own labels appear. */
 fun devicePlatform(url: String): String? {
   val uri = runCatching { url.toUri() }.getOrNull() ?: return null
   val raw = runCatching { uri.getQueryParameter("pbp") }.getOrNull()
@@ -84,18 +78,6 @@ data class NearbyAdvert(
   /** TXT `pbr`: relayed by a controller in the room, so [label] is meaningless. */
   val relayed: Boolean,
 )
-
-/**
- * One advertisement per room code, preferring a display's own record over a relayed one —
- * the display's instance name is the room's label, a relaying phone has none to give.
- *
- * Collapsing BEFORE resolution is what keeps relaying cheap: the payload is a room code,
- * so two records carrying the same code are the same room by definition and one probe
- * answers for both. Without this, every phone in a room would cost its own relay probe on
- * every poll tick.
- */
-fun distinctAdverts(adverts: List<NearbyAdvert>): List<NearbyAdvert> =
-  adverts.sortedBy { it.relayed }.distinctBy { it.code }
 
 /** How long a room keeps its place on the list after the last record carrying it went away. */
 private const val ADVERT_LINGER_MS = 90_000L
@@ -120,7 +102,14 @@ class AdvertLinger {
   /** [adverts] as the LAN currently has them, plus every room still inside the window. */
   fun hold(adverts: List<NearbyAdvert>): List<NearbyAdvert> {
     val now = SystemClock.elapsedRealtime()
-    for (advert in adverts) held[advert.code] = advert to now
+    // Prefer a display's label over a phone's relay for the same code in this scan.
+    val current = mutableMapOf<String, NearbyAdvert>()
+    for (advert in adverts) {
+      if (!validRoomCode(advert.code)) continue
+      val prior = current[advert.code]
+      if (prior == null || (prior.relayed && !advert.relayed)) current[advert.code] = advert
+    }
+    for ((code, advert) in current) held[code] = advert to now
     held.values.removeAll { now - it.second > ADVERT_LINGER_MS }
     return held.values.map { it.first }
   }
@@ -141,12 +130,7 @@ data class NearbyRoom(
 
 /** The home screen's room cards. */
 data class HomeRooms(
-  /**
-   * The rejoin room as the LAN currently advertises it, or null when nothing on the
-   * network is offering that room. It is the better source for BOTH halves of the
-   * card's locator: its own name, and a join URL that came straight from the relay's
-   * §6 template — the one place `pbp` is guaranteed to be declared.
-   */
+  /** A matching advert supplies the display name and may also identify its platform. */
   val rejoinAdvert: NearbyRoom?,
   /** Every other advertised room, in a stable order. */
   val nearby: List<NearbyRoom>,
@@ -179,7 +163,7 @@ fun homeRooms(rooms: List<NearbyRoom>, rejoin: RecentRoom? = null): HomeRooms {
  * to bounce back on `game_full`.
  */
 fun nearbyRoom(advert: NearbyAdvert, lookup: RoomLookup, games: List<Game>): NearbyRoom? {
-  if (lookup !is RoomLookup.Found || lookup.isFull) return null
+  if (!lookup.hasSpace) return null
   val hit = resolveLookup(lookup, games) as? JoinOutcome.Success ?: return null
   return NearbyRoom(
     // A relayed record's instance name is the relaying phone's own, not the TV's.
@@ -526,7 +510,7 @@ fun nearbyAdverts(context: Context): Flow<List<NearbyAdvert>> = callbackFlow {
 private fun NsdServiceInfo.toAdvert(): NearbyAdvert? {
   val attrs = attributes ?: return null
   val code = attrs[CODE_KEY].decodeUtf8()?.trim()
-  // A sanity cap on hostile input, not the format check — the room poll applies the real
+  // A sanity cap on hostile input, not the format check — AdvertLinger applies the real
   // BASE58/length rule. Any advert field gets the same bound; none is ever this long.
   if (code.isNullOrBlank() || code.length > MAX_ADVERT_LABEL_LENGTH) return null
   val relayed = attrs[RELAYED_KEY].decodeUtf8() == "1"

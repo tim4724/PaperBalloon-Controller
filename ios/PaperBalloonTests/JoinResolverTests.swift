@@ -19,6 +19,7 @@ final class JoinResolverTests: XCTestCase {
         struct LookupCase: Decodable {
             struct Lookup: Decodable { let kind: String; let url: String?; let clients: Int?; let maxClients: Int? }
             let lookup: Lookup
+            let hasSpace: Bool?
             let game: String?
             let url: String?
             let fail: String?
@@ -75,6 +76,7 @@ final class JoinResolverTests: XCTestCase {
             case "error": lookup = .error
             default: throw NSError(domain: "unknown lookup kind \(l.kind)", code: 0)
             }
+            if let expected = c.hasSpace { XCTAssertEqual(lookup.hasSpace, expected, "case \(i)") }
             let outcome = resolveLookup(lookup, games: games)
             if let fail = c.fail {
                 XCTAssertEqual(outcome, .failure(message: try XCTUnwrap(failures[fail], "unknown failure \(fail)")), "case \(i)")

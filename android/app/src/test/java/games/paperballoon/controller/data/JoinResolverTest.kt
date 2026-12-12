@@ -62,6 +62,7 @@ class JoinResolverTest {
         "error" -> RoomLookup.Error
         else -> throw AssertionError("unknown lookup kind $kind")
       }
+      if (case.has("hasSpace")) assertEquals("$case", case.getBoolean("hasSpace"), lookup.hasSpace)
       val outcome = resolveLookup(lookup, games)
       if (case.has("fail")) {
         val message = when (val fail = case.getString("fail")) {

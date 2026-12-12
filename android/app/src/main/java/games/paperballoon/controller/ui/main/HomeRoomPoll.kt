@@ -13,9 +13,7 @@ import games.paperballoon.controller.data.RecentRoom
 import games.paperballoon.controller.data.RecentRoomStore
 import games.paperballoon.controller.data.RoomDirectory
 import games.paperballoon.controller.data.RoomLookup
-import games.paperballoon.controller.data.distinctAdverts
 import games.paperballoon.controller.data.nearbyRoom
-import games.paperballoon.controller.data.validRoomCode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -30,14 +28,14 @@ internal class HomeRoomPoll(private val lookup: suspend (String) -> RoomLookup =
   private var held by mutableStateOf(emptyList<NearbyAdvert>())
   private var recent by mutableStateOf<RecentRoom?>(null)
 
-  val rejoin: RecentRoom? get() = recent?.takeIf { (answers[it.roomCode] as? RoomLookup.Found)?.isFull == false }
+  val rejoin: RecentRoom? get() = recent?.takeIf { answers[it.roomCode]?.hasSpace == true }
 
   fun rooms(games: List<Game>): List<NearbyRoom> = held.mapNotNull { advert ->
     answers[advert.code]?.let { nearbyRoom(advert, it, games) }
   }
 
   fun update(adverts: List<NearbyAdvert>, scope: CoroutineScope) {
-    held = linger.hold(distinctAdverts(adverts)).filter { validRoomCode(it.code) }
+    held = linger.hold(adverts)
     recent = RecentRoomStore.current()?.takeIf { it.roomCode.isNotEmpty() }
     val codes = held.mapTo(mutableSetOf()) { it.code }
     recent?.let { codes.add(it.roomCode) }
@@ -51,14 +49,7 @@ internal class HomeRoomPoll(private val lookup: suspend (String) -> RoomLookup =
           val answer = lookup(code)
           ensureActive()
           answers[code] = answer
-          if (RecentRoomStore.current()?.roomCode == code) {
-            when (answer) {
-              RoomLookup.NotFound -> RecentRoomStore.clear()
-              is RoomLookup.Found -> if (!answer.isFull) RecentRoomStore.putPlatform(answer.url)
-              RoomLookup.Error -> Unit
-            }
-            recent = RecentRoomStore.current()
-          }
+          if (recent?.roomCode == code) recent = RecentRoomStore.applyLookup(code, answer)
           delay(ROOM_POLL_MS)
         }
       }

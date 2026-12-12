@@ -26,20 +26,18 @@ sealed interface RoomLookup {
    * manifest allow-list before loading. Null when the display registered none, which
    * leaves nothing to resolve the code with.
    *
-   * [clients]/[maxClients] are the room's live occupancy, as declared at create. Both
-   * are 0 when the relay omitted them; [isFull] is false in that case rather than
-   * guessing, so a relay that doesn't report occupancy never hides a joinable room.
+   * The display counts as one client. Missing occupancy counts default to zero.
    */
   data class Found(
     val url: String?,
     val clients: Int = 0,
     val maxClients: Int = 0,
-  ) : RoomLookup {
-    /** The display occupies a slot too, so this is exact, not off by one. */
-    val isFull: Boolean get() = maxClients > 0 && clients >= maxClients
-  }
+  ) : RoomLookup
   data object NotFound : RoomLookup
   data object Error : RoomLookup
+
+  /** Home offers only live rooms. An unknown capacity does not hide a room. */
+  val hasSpace: Boolean get() = this is Found && (maxClients <= 0 || clients < maxClients)
 }
 
 object RoomDirectory {

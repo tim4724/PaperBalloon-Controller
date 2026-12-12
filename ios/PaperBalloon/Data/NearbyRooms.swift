@@ -37,12 +37,8 @@ let platformAndroidTV = "androidtv"
 /// A browser-based display: no mDNS advertisement possible, only a §6 template.
 let platformWeb = "web"
 
-/// Which box a room is on, as `url` declares it (`pbp`, §6). A URL is the only carrier,
-/// and always comes from the relay — a §8 advertisement carries just a code — so this
-/// reads the same way whatever route the room arrived by. Nil unless the URL declared a
-/// value we know: the wire sends a code and nothing else, so a display can never put its
-/// own text on a card. Reading it off a URL is a point-in-time answer; holding on to it
-/// once a room has answered is `RecentRoomStore`'s job.
+/// Read the optional `pbp` from a join link or relay template. `RecentRoomStore`
+/// keeps the first recognized platform so only the launcher's own labels appear.
 func devicePlatform(fromUrl url: String) -> String? {
     let raw = URLComponents(string: url)?.queryItems?.first { $0.name == "pbp" }?.value
     let p = raw?.trimmingCharacters(in: .whitespaces).lowercased()
@@ -89,19 +85,6 @@ struct NearbyAdvert: Equatable, Hashable {
     let relayed: Bool
 }
 
-/// One advertisement per room code, preferring a display's own record over a relayed one —
-/// the display's instance name is the room's label, a relaying phone has none to give.
-///
-/// Collapsing BEFORE resolution is what keeps relaying cheap: the payload is a room code,
-/// so two records carrying the same code are the same room by definition and one probe
-/// answers for both. Without this, every phone in a room would cost its own relay probe on
-/// every poll tick.
-func distinctAdverts(_ adverts: [NearbyAdvert]) -> [NearbyAdvert] {
-    var seen: Set<String> = []
-    return adverts.sorted { !$0.relayed && $1.relayed }
-        .filter { seen.insert($0.code).inserted }
-}
-
 /// How long a room keeps its place on the list after the last record carrying it went away.
 private let advertLingerSeconds: TimeInterval = 90
 
@@ -123,7 +106,13 @@ private let advertLingerSeconds: TimeInterval = 90
     /// `adverts` as the LAN currently has them, plus every room still inside the window.
     func hold(_ adverts: [NearbyAdvert]) -> [NearbyAdvert] {
         let now = Date()
-        for advert in adverts { held[advert.code] = (advert, now) }
+        // Prefer a display's label over a phone's relay for the same code in this scan.
+        var current: [String: NearbyAdvert] = [:]
+        for advert in adverts where validRoomCode(advert.code) {
+            if let prior = current[advert.code], !prior.relayed || advert.relayed { continue }
+            current[advert.code] = advert
+        }
+        for (code, advert) in current { held[code] = (advert, now) }
         held = held.filter { now.timeIntervalSince($0.value.seen) <= advertLingerSeconds }
         return held.values.map(\.advert)
     }
@@ -146,10 +135,7 @@ struct NearbyRoom: Identifiable, Equatable {
 
 /// The home screen's room cards.
 struct HomeRooms {
-    /// The rejoin room as the LAN currently advertises it, or nil when nothing on the
-    /// network is offering that room. It is the better source for BOTH halves of the
-    /// card's locator: its own name, and a join URL that came straight from the relay's
-    /// §6 template — the one place `pbp` is guaranteed to be declared.
+    /// A matching advert supplies the display name and may also identify its platform.
     let rejoinAdvert: NearbyRoom?
     /// Every other advertised room, in a stable order.
     let nearby: [NearbyRoom]
@@ -179,7 +165,7 @@ func homeRooms(_ rooms: [NearbyRoom], rejoin: RecentRoom? = nil) -> HomeRooms {
 /// can't be joined is worse than no card, since tapping it costs a whole page load only
 /// to bounce back on `game_full`.
 func nearbyRoom(_ advert: NearbyAdvert, lookup: RoomLookup, games: [Game]) -> NearbyRoom? {
-    guard !lookup.isFull,
+    guard lookup.hasSpace,
           case .success(let game, let roomCode, let joinUrl) = resolveLookup(lookup, games: games)
     else { return nil }
     // A relayed record's instance name is the relaying phone's own, not the TV's.
@@ -373,7 +359,7 @@ enum LocalNetworkAsked {
             // The code is the whole gate: the record has no version field, and a code no
             // relay knows is dropped at resolution.
             let code = txt[codeKey]?.trimmingCharacters(in: .whitespaces)
-            // A sanity cap on hostile input, not the format check — the room poll applies
+            // A sanity cap on hostile input, not the format check — AdvertLinger applies
             // the real base58/length rule. Any advert field gets the same bound.
             guard let code, !code.isEmpty, code.count <= maxAdvertLabelLength else { continue }
             adverts.append(NearbyAdvert(label: sanitizeAdvertLabel(name), code: code,

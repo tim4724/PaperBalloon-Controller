@@ -39,7 +39,7 @@
     { "input": "https://hexstacker.com@evil.com/A3KX9p", "reject": true }
   ],
   "resolveLookup": [
-    { "lookup": { "kind": "found", "url": "https://hexstacker.com/controller" }, "game": "hexstacker", "url": "https://hexstacker.com/controller", "note": "the relay accepts static controller URLs without placeholders" },
+    { "lookup": { "kind": "found", "url": "https://hexstacker.com/controller" }, "hasSpace": true, "game": "hexstacker", "url": "https://hexstacker.com/controller", "note": "the relay accepts static controller URLs without placeholders" },
     { "lookup": { "kind": "found", "url": "https://hexstacker.com/play?room=A3KX9p#fra-1" }, "game": "hexstacker", "url": "https://hexstacker.com/play?room=A3KX9p#fra-1", "note": "the game chooses where the room code goes" },
     { "lookup": { "kind": "found", "url": "https://user@hexstacker.com/A3KX9p" }, "fail": "notARoom" },
     { "lookup": { "kind": "found", "url": "https://hexstacker.com/A3KX9p#fra-1" }, "game": "hexstacker", "url": "https://hexstacker.com/A3KX9p#fra-1" },
@@ -48,9 +48,9 @@
     { "lookup": { "kind": "found", "url": "http://hexstacker.com/A3KX9p" }, "fail": "notARoom" },
     { "lookup": { "kind": "found", "url": "https://paperballoon.games/A3KX9p" }, "fail": "notARoom", "note": "the launcher's own domain hosts no controller" },
     { "lookup": { "kind": "found" }, "fail": "unmatched", "note": "the room is there but nothing says where it lives" },
-    { "lookup": { "kind": "found", "url": "https://hexstacker.com/A3KX9p#fra-1", "clients": 8, "maxClients": 8 }, "game": "hexstacker", "url": "https://hexstacker.com/A3KX9p#fra-1", "note": "a full room still takes its own players back" },
-    { "lookup": { "kind": "notFound" }, "fail": "notFound" },
-    { "lookup": { "kind": "error" }, "fail": "unreachable" }
+    { "lookup": { "kind": "found", "url": "https://hexstacker.com/A3KX9p#fra-1", "clients": 8, "maxClients": 8 }, "hasSpace": false, "game": "hexstacker", "url": "https://hexstacker.com/A3KX9p#fra-1", "note": "a full room still takes its own players back" },
+    { "lookup": { "kind": "notFound" }, "hasSpace": false, "fail": "notFound" },
+    { "lookup": { "kind": "error" }, "hasSpace": false, "fail": "unreachable" }
   ],
   "codeEdits": [
     { "old": "A3", "new": "A3K", "shown": "A3K" },

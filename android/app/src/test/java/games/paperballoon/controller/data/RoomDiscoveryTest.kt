@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -20,6 +21,37 @@ import org.robolectric.annotation.Implements
 
 @RunWith(RobolectricTestRunner::class)
 class RoomDiscoveryTest {
+  @Test
+  fun relayUpdatesOnlyTheRememberedRoom() {
+    val code = "ABCDEF"
+    val url = "https://demo.paperballoon.games/$code"
+    val game = (JoinResolver.resolve(url, emptyList()) as JoinOutcome.Success).game
+    val open = RoomLookup.Found("$url?pbp=web")
+    val full = open.copy(clients = 4, maxClients = 4)
+    RecentRoomStore.remember(game, url, code)
+    try {
+      RecentRoomStore.putTitle("  Party   time ")
+      val initial = RecentRoomStore.current()!!
+      assertEquals("Party time", initial.title)
+      assertEquals(initial, RecentRoomStore.applyLookup(code, full))
+      assertEquals(initial, RecentRoomStore.applyLookup(code, RoomLookup.Error))
+      val updated = RecentRoomStore.applyLookup(code, open)
+      assertEquals(initial.copy(platform = PLATFORM_WEB), updated)
+      assertEquals(updated, RecentRoomStore.applyLookup(code, RoomLookup.Found("$url?pbp=tvos")))
+
+      RecentRoomStore.remember(game, "https://demo.paperballoon.games/UVWXYZ", "UVWXYZ")
+      RecentRoomStore.applyLookup(code, RoomLookup.NotFound)
+      val next = RecentRoomStore.current()!!
+      assertEquals("UVWXYZ", next.roomCode)
+      assertNull(next.title)
+      assertNull(next.platform)
+      RecentRoomStore.applyLookup(next.roomCode, RoomLookup.NotFound)
+      assertNull(RecentRoomStore.current())
+    } finally {
+      RecentRoomStore.clear()
+    }
+  }
+
   @Test
   fun duplicateAdvertsSharePendingAndFreshLookups() = runBlocking {
     val calls = mutableListOf<String>()
@@ -35,7 +67,7 @@ class RoomDiscoveryTest {
     try {
       poll.update(listOf(phone), this)
       yield()
-      poll.update(listOf(phone, tv, other), this)
+      poll.update(listOf(phone, tv, other, phone, tv.copy(code = "BAD")), this)
       yield()
       assertEquals(listOf("Other"), poll.rooms(emptyList()).map { it.label })
       release.complete(Unit)

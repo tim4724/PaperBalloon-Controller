@@ -12,12 +12,16 @@ enum RoomLookup: Equatable {
     /// and the only thing that says where the room lives — UNTRUSTED, so resolve it
     /// through the allow-list. Nil leaves nothing to resolve the code with.
     ///
-    /// clients/maxClients are the room's live occupancy. Both 0 when the relay omitted
-    /// them, and `isFull` is false in that case rather than guessing, so a relay that
-    /// doesn't report occupancy never hides a joinable room.
+    /// The display counts as one client. Missing occupancy counts default to zero.
     case found(url: String?, clients: Int, maxClients: Int)
     case notFound
     case error
+
+    /// Home offers only live rooms. An unknown capacity does not hide a room.
+    var hasSpace: Bool {
+        guard case .found(_, let clients, let maxClients) = self else { return false }
+        return maxClients <= 0 || clients < maxClients
+    }
 }
 
 // MARK: - Directory probe
@@ -88,13 +92,5 @@ func resolveLookup(_ lookup: RoomLookup, games: [Game]) -> JoinOutcome {
         return .failure(message: String(localized: "Room not found."))
     case .error:
         return .failure(message: String(localized: "Couldn’t reach the server. Try again."))
-    }
-}
-
-extension RoomLookup {
-    /// The display occupies a slot too, so this is exact, not off by one.
-    var isFull: Bool {
-        guard case .found(_, let clients, let maxClients) = self else { return false }
-        return maxClients > 0 && clients >= maxClients
     }
 }
