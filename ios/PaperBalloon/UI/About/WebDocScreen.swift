@@ -53,6 +53,23 @@ private struct WebDocView: UIViewRepresentable {
     let reloadToken: Int
     let onOpenDoc: (String) -> Void
 
+    #if DEBUG
+    // The UI test controls only the port of a loopback HTTP fixture.
+    private static let testPrivacyURL: URL? = {
+        guard UITestSession.current != nil,
+              let port = UInt16(exactly: UserDefaults.standard.integer(forKey: "uitest.privacyPort")),
+              port > 0 else { return nil }
+        return URL(string: "http://127.0.0.1:\(port)/privacy")
+    }()
+    #endif
+
+    private var requestURL: URL? {
+        #if DEBUG
+        if url == PB.privacyURL, let fixture = Self.testPrivacyURL { return fixture }
+        #endif
+        return URL(string: url)
+    }
+
     // The page renders its own <h1> title (e.g. "DATENSCHUTZERKLÄRUNG"); in-app the
     // native nav bar already shows it, so hide the page copy to avoid the duplicate.
     // Injected at document-start so the heading never flashes before it's hidden.
@@ -106,7 +123,7 @@ private struct WebDocView: UIViewRepresentable {
         webView.isOpaque = false
         webView.backgroundColor = surface
         webView.scrollView.backgroundColor = surface
-        if let requestURL = URL(string: url) {
+        if let requestURL {
             webView.load(URLRequest(url: requestURL))
         }
         return webView
@@ -117,7 +134,7 @@ private struct WebDocView: UIViewRepresentable {
         // no-op when the prior navigation never committed, e.g. offline at first load).
         if reloadToken != context.coordinator.lastReloadToken {
             context.coordinator.lastReloadToken = reloadToken
-            if let requestURL = URL(string: url) {
+            if let requestURL {
                 uiView.load(URLRequest(url: requestURL))
             }
         }
@@ -149,6 +166,12 @@ private struct WebDocView: UIViewRepresentable {
                 decisionHandler(.allow)
                 return
             }
+            #if DEBUG
+            if navigationAction.navigationType == .other, target == WebDocView.testPrivacyURL {
+                decisionHandler(.allow)
+                return
+            }
+            #endif
             // Host-checked: the path alone would also match another site's /privacy.
             if PB.legalDocUrl(target.absoluteString) != nil {
                 // A tap on the cross-link to the other legal doc opens it as its own

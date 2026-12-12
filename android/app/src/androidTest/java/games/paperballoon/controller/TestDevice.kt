@@ -207,7 +207,7 @@ internal fun ActivityScenario<MainActivity>.evalJs(script: String): Any? {
   return result?.let { JSONTokener(it).nextValue() }?.takeUnless { it == JSONObject.NULL }
 }
 
-/** The game host's WebView in this view tree, or null while no game is open. */
+/** The first WebView in this view tree, if present. */
 internal fun View.findWebView(): WebView? = when (this) {
   is WebView -> this
   is ViewGroup -> (0 until childCount).firstNotNullOfOrNull { getChildAt(it).findWebView() }

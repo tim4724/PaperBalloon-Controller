@@ -143,7 +143,6 @@ fun WebDocScreen(
               }
               override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                 loading = true
-                failed = false  // a fresh load (incl. Retry) clears any prior error
               }
               override fun onPageFinished(view: WebView?, url: String?) {
                 loading = false
@@ -173,8 +172,13 @@ fun WebDocScreen(
         LinearProgressIndicator(Modifier.fillMaxWidth().align(Alignment.TopCenter))
       }
       if (failed) {
-        // Opaque, so it hides the stock WebView error page underneath.
-        ServerUnreachableRetry(onRetry = { webViewRef?.loadUrl(url) })
+        // WebView can report a main-frame HTTP error before onPageStarted.
+        // Only a deliberate retry clears it.
+        ServerUnreachableRetry(onRetry = {
+          failed = false
+          loading = true
+          webViewRef?.loadUrl(url)
+        })
       }
     }
   }
