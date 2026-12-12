@@ -293,25 +293,6 @@ func isPrivateHost(_ host: String?) -> Bool {
         || (a == 169 && b == 254)
 }
 
-/// Android Uri.encode semantics: percent-encode (UTF-8) everything EXCEPT A–Z a–z 0–9 _ - ! . ~ ' ( ) *
-func androidUriEncode(_ s: String) -> String {
-    var out = ""
-    for byte in Array(s.utf8) {
-        switch byte {
-        case UInt8(ascii: "A")...UInt8(ascii: "Z"),
-             UInt8(ascii: "a")...UInt8(ascii: "z"),
-             UInt8(ascii: "0")...UInt8(ascii: "9"),
-             UInt8(ascii: "_"), UInt8(ascii: "-"), UInt8(ascii: "!"),
-             UInt8(ascii: "."), UInt8(ascii: "~"), UInt8(ascii: "'"),
-             UInt8(ascii: "("), UInt8(ascii: ")"), UInt8(ascii: "*"):
-            out.append(Character(UnicodeScalar(byte)))
-        default:
-            out += String(format: "%%%02X", byte)
-        }
-    }
-    return out
-}
-
 // MARK: - Profile
 
 struct Profile: Equatable {

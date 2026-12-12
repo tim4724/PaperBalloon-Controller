@@ -57,26 +57,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import games.paperballoon.controller.R
-import games.paperballoon.controller.data.BASE58
 import games.paperballoon.controller.data.ROOM_CODE_LENGTH
-import games.paperballoon.controller.data.originlessCode
-import games.paperballoon.controller.data.validRoomCode
+import games.paperballoon.controller.data.roomCodeEdit
 import games.paperballoon.controller.ui.components.KeyboardSheet
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * Typing a room code: one box per character of the suite's code (six, case-sensitive
- * Base58), drawn over one invisible field, so the keyboard, paste and delete stay the
- * system's own. A character pops into its box; one a code can't hold (0, O, I, l or
- * anything else outside Base58) nudges the row instead. The sixth submits by itself,
- * and a code the relay can't place ([error]) shakes the row and empties it, with the
- * reason under it.
- * A pasted link is resolved as a scanned one would be; any other paste with a character
- * outside Base58 is refused whole, with a nudge. While [loading] the field keeps its focus,
- * and the keyboard, but takes no edits. iOS: CodeSheet.swift.
- *
- * [KeyboardSheet], like the name sheet: see there for why.
+ * Six boxes share one text field. The sixth character submits the code. A full
+ * pasted code replaces partial input after trimming, and a pasted link works like
+ * a scan. Invalid or overlong edits nudge the row and preserve the previous input.
+ * While [loading], the field keeps focus and ignores edits. A relay [error] shakes
+ * and clears the row for another attempt.
  */
 @Composable
 fun CodeSheet(
@@ -106,32 +98,16 @@ fun CodeSheet(
     nudge(12.dp)
   }
 
-  // Keeps the field to what a code can be: characters outside Base58 and past the sixth
-  // are dropped, with a nudge. An insertion that is a whole code (a paste) replaces the
-  // field instead, without one; a pasted link is resolved as a scanned one would be. Any
-  // other paste with a character outside Base58 (a sentence) is refused whole, with a
-  // nudge: filtered down, it would name a made-up room.
   fun accept(new: String) {
-    if (loading) return
-    val old = code
-    val inserted = if (new.startsWith(old)) new.drop(old.length) else new
-    val link = inserted.trim()
-    val originless = if (inserted.length > 1) originlessCode(inserted) else null
-    if (inserted.length > 1 && link.isNotEmpty() && originless == null) {
-      onSubmit(link)
-      return
-    }
-    val pasted = originless?.takeIf(::validRoomCode)
-    if (pasted == null && inserted.length > 1 && link.any { it !in BASE58 }) {
+    if (loading || new == code) return
+    val edit = roomCodeEdit(code, new)
+    if (edit == null) {
       nudge(5.dp)
       return
     }
-    val next = pasted ?: new.filter { it in BASE58 }.take(ROOM_CODE_LENGTH)
-    if (pasted == null && next.length < new.length) nudge(5.dp)
-    if (next == old) return
-    code = next
+    code = edit.shown
     if (error != null) onEdit()
-    if (next.length == ROOM_CODE_LENGTH && old.length < ROOM_CODE_LENGTH) onSubmit(next)
+    edit.submit?.let(onSubmit)
   }
 
   KeyboardSheet(fullHeight = false, color = null, onClosed = onDismiss, onClosing = onClosing) {

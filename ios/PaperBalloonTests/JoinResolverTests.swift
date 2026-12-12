@@ -9,6 +9,13 @@ final class JoinResolverTests: XCTestCase {
         struct GameCase: Decodable { let id: String; let hosts: [String] }
         struct Resolve: Decodable { let input: String; let reject: Bool?; let game: String?; let room: String? }
         struct Originless: Decodable { let input: String; let code: String? }
+        struct Edit: Decodable {
+            let old: String
+            let new: String
+            let shown: String?
+            let submit: String?
+            let reject: Bool?
+        }
         struct LookupCase: Decodable {
             struct Lookup: Decodable { let kind: String; let url: String?; let clients: Int?; let maxClients: Int? }
             let lookup: Lookup
@@ -16,6 +23,7 @@ final class JoinResolverTests: XCTestCase {
             let url: String?
             let fail: String?
         }
+        let codeEdits: [Edit]
         let games: [GameCase]
         let resolve: [Resolve]
         let resolveLookup: [LookupCase]
@@ -78,6 +86,13 @@ final class JoinResolverTests: XCTestCase {
                 XCTAssertEqual(game.id, c.game, "case \(i)")
                 XCTAssertEqual(joinUrl, c.url, "case \(i)")
             }
+        }
+    }
+
+    func testCodeEdits() throws {
+        for c in try loadCases().codeEdits {
+            let expected = c.reject == true ? nil : CodeEdit(shown: try XCTUnwrap(c.shown), submit: c.submit)
+            XCTAssertEqual(roomCodeEdit(old: c.old, new: c.new), expected, c.new)
         }
     }
 

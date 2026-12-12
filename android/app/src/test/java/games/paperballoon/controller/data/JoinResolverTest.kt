@@ -81,6 +81,17 @@ class JoinResolverTest {
   }
 
   @Test
+  fun codeEdits() {
+    for (case in cases.getJSONArray("codeEdits").objects()) {
+      val expected = if (case.optBoolean("reject")) null else CodeEdit(
+        case.getString("shown"),
+        if (case.has("submit")) case.getString("submit") else null,
+      )
+      assertEquals("$case", expected, roomCodeEdit(case.getString("old"), case.getString("new")))
+    }
+  }
+
+  @Test
   fun originlessCode() {
     for (case in cases.getJSONArray("originlessCode").objects()) {
       val input = case.getString("input")

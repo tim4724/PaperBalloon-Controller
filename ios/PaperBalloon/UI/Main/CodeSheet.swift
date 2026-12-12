@@ -10,13 +10,11 @@ import SwiftUI
     var error: String?
 }
 
-/// Typing a room code: one box per character of the suite's code (six, case-sensitive
-/// Base58), drawn over one invisible field, so the keyboard, paste and delete stay the
-/// system's own. A character pops into its box; one a code can't hold (0, O, I, l or
-/// anything else outside Base58) nudges the row instead. The sixth submits by itself,
-/// and a code the relay can't place shakes the row and empties it, with the reason
-/// under it. A pasted link is resolved as a scanned one would be; any other paste with
-/// a character outside Base58 is refused whole, with a nudge. Android: CodeSheet.kt.
+/// Six boxes share one text field. The sixth character submits the code. A full
+/// pasted code replaces partial input after trimming, and a pasted link works like
+/// a scan. Invalid or overlong edits nudge the row and preserve the previous input.
+/// While loading, the field keeps focus and ignores edits. A relay error shakes
+/// and clears the row for another attempt.
 struct CodeSheet: View {
     let entry: CodeEntry
     let onSubmit: (String) -> Void
@@ -106,43 +104,19 @@ struct CodeSheet: View {
         .accessibilityValue(shown)
     }
 
-    /// Keeps the field to what a code can be: characters outside Base58 and past the
-    /// sixth are dropped, with a nudge. An insertion that is a whole code (a paste)
-    /// replaces the field instead, without one; a pasted link is resolved as a scanned
-    /// one would be. Any other paste with a character outside Base58 (a sentence) is
-    /// refused whole, with a nudge: filtered down, it would name a made-up room.
     private func accept(_ new: String) {
-        let old = shown
-        // Not disabled while the code resolves: that would take the focus, and the
-        // keyboard with it, just before an error asks for a correction.
-        if entry.loading {
-            if new != old { code = old }
-            return
-        }
-        let inserted = new.hasPrefix(old) ? String(new.dropFirst(old.count)) : new
-        let link = inserted.trimmingCharacters(in: .whitespacesAndNewlines)
-        let originless = inserted.count > 1 ? originlessCode(inserted) : nil
-        if inserted.count > 1, !link.isEmpty, originless == nil {
-            code = old
-            onSubmit(link)
-            return
-        }
-        let pasted = originless.flatMap { validRoomCode($0) ? $0 : nil }
-        if pasted == nil, inserted.count > 1, link.contains(where: { !PB.base58.contains($0) }) {
-            code = old
+        guard new != shown else { return }
+        // Keep focus and the keyboard while the directory answers.
+        guard !entry.loading else { code = shown; return }
+        guard let edit = roomCodeEdit(old: shown, new: new) else {
+            code = shown
             shake(5)
             return
         }
-        let next = pasted ?? String(new.filter { PB.base58.contains($0) }.prefix(PB.roomCodeLength))
-        if next != new {
-            code = next
-            if pasted == nil { shake(5) }
-        }
-        guard next != old else { return }
-        shown = next
-        // A changed code is a new attempt: the last one's error no longer applies.
+        shown = edit.shown
+        if new != shown { code = shown }
         entry.error = nil
-        if next.count == PB.roomCodeLength, old.count < PB.roomCodeLength { onSubmit(next) }
+        if let input = edit.submit { onSubmit(input) }
     }
 
     private func shake(_ width: CGFloat) {

@@ -7,21 +7,10 @@ enum JoinOutcome: Equatable {
     case failure(message: String)
 }
 
-/// The room code an input names when it carries no controller origin of its own: a bare
-/// typed code. Nil when the input is a link, in which case that URL is the controller and
-/// loads verbatim.
-///
-/// A bare code names a room but not a game — exactly what the relay directory answers —
-/// so this is the one test `resolveJoin` needs.
+/// Only a complete, bare room code belongs in a directory request.
 func originlessCode(_ raw: String?) -> String? {
-    let trimmed = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-    if trimmed.isEmpty { return nil }
-    guard let components = URLComponents(string: trimmed),
-          components.scheme != nil,
-          let host = components.host, !host.isEmpty else {
-        return trimmed
-    }
-    return nil
+    guard let code = raw?.trimmingCharacters(in: .whitespacesAndNewlines), validRoomCode(code) else { return nil }
+    return code
 }
 
 /// The join link an incoming link carries: the `url` inside Apple's default App Clip link
@@ -43,12 +32,17 @@ enum JoinResolver {
             return .failure(message: String(localized: "Empty code."))
         }
 
-        // No controller origin: a parse failure or a bare code, which only the relay
-        // directory can place. A nil originlessCode already implies a parseable URL with
-        // a host; the rest of the guard only binds what that leaves.
-        guard originlessCode(trimmed) == nil,
-              let components = URLComponents(string: trimmed),
-              let host = components.host else {
+        guard let components = URLComponents(string: trimmed),
+              let scheme = components.scheme?.lowercased(),
+              let host = components.host, !host.isEmpty else {
+            return .failure(message: String(localized: "That code isn’t a Paper Balloon room."))
+        }
+
+        var schemeOk = scheme == "https"
+        #if DEBUG
+        schemeOk = schemeOk || (scheme == "http" && isPrivateHost(host))
+        #endif
+        guard schemeOk, components.user == nil, components.password == nil else {
             return .failure(message: String(localized: "That code isn’t a Paper Balloon room."))
         }
 
@@ -65,50 +59,54 @@ enum JoinResolver {
             game = games.first(where: { lowerHost.hasPrefix($0.id) }) ?? Game.syntheticLauncher
         } else {
             #if DEBUG
-            // Debug only: a LAN dev server isn't any known game's host — load it as its
-            // own trusted controller so a locally served page can be tested end-to-end.
-            if isPrivateHost(host) {
-                return joinVerbatim(url: trimmed, components: components, game: .syntheticLauncher)
+            guard isPrivateHost(host) else {
+                return .failure(message: String(localized: "That code isn’t a Paper Balloon room."))
             }
+            game = .syntheticLauncher
+            #else
+            return .failure(message: String(localized: "That code isn’t a Paper Balloon room."))
             #endif
-            return .failure(message: String(localized: "That code isn’t a Paper Balloon room."))
         }
-        return joinVerbatim(url: trimmed, components: components, game: game)
-    }
 
-    // MARK: Internals
-
-    /// A trusted host's scanned URL IS its controller — load it exactly as scanned rather
-    /// than presuming its path/query layout. We vouch only for the host (already matched)
-    /// and an https scheme with no embedded credentials; the room code is best-effort. The
-    /// scanned URL carries its own claim/instance, so there's nothing to re-attach here.
-    private static func joinVerbatim(url: String, components: URLComponents, game: Game) -> JoinOutcome {
-        let scheme = components.scheme?.lowercased()
-        var schemeOk = scheme == "https"
-        #if DEBUG
-        // Plain http only for a LAN host in debug (see isPrivateHost).
-        schemeOk = schemeOk || (scheme == "http" && isPrivateHost(components.host))
-        #endif
-        guard schemeOk, components.user == nil, components.password == nil else {
-            return .failure(message: String(localized: "That code isn’t a Paper Balloon room."))
-        }
-        return .success(game: game, roomCode: extractRoomCode(components), joinUrl: url)
+        let segments = components.controllerPathSegments
+        let code = segments.first(where: validRoomCode)
+            ?? components.queryItems?.compactMap(\.value).first(where: validRoomCode) ?? ""
+        return .success(game: game, roomCode: code, joinUrl: trimmed)
     }
+}
 
-    /// Best-effort room code: the first room-code-shaped token (Base58, exact length) in a
-    /// path segment, else a query value. "" when the URL surfaces none — the join still
-    /// loads; the rejoin card just can't show or liveness-poll the room.
-    private static func extractRoomCode(_ components: URLComponents) -> String {
-        let segments = components.path.split(separator: "/").map(String.init)
-        if let code = segments.first(where: validRoomCode) { return code }
-        for item in components.queryItems ?? [] {
-            if let value = item.value, validRoomCode(value) { return value }
-        }
-        return ""
+extension URLComponents {
+    // Split before decoding so an encoded slash stays inside its segment.
+    var controllerPathSegments: [String] {
+        percentEncodedPath.split(separator: "/", omittingEmptySubsequences: false)
+            .dropFirst().map { $0.removingPercentEncoding ?? "" }
     }
+}
+
+// Compare bytes because Swift considers some non-ASCII characters equivalent to Base58 letters.
+private func isBase58(_ code: String) -> Bool {
+    code.utf8.allSatisfy { PB.base58.utf8.contains($0) }
 }
 
 /// The suite's room-code shape: exact length, Base58, case-SENSITIVE.
 func validRoomCode(_ code: String) -> Bool {
-    code.count == PB.roomCodeLength && code.allSatisfy { PB.base58.contains($0) }
+    code.utf8.count == PB.roomCodeLength && isBase58(code)
+}
+
+struct CodeEdit: Equatable {
+    let shown: String
+    let submit: String?
+}
+
+/// A complete paste replaces a partial code. Reject other invalid edits whole.
+/// Filtering or truncating could silently submit a different room.
+func roomCodeEdit(old: String, new: String) -> CodeEdit? {
+    let inserted = (new.hasPrefix(old) ? String(new.dropFirst(old.count)) : new)
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+    if validRoomCode(inserted) { return CodeEdit(shown: inserted, submit: inserted) }
+    if new.utf8.count <= PB.roomCodeLength, isBase58(new) {
+        return CodeEdit(shown: new, submit: new.utf8.count == PB.roomCodeLength ? new : nil)
+    }
+    guard let url = URLComponents(string: inserted), url.scheme != nil, url.host?.isEmpty == false else { return nil }
+    return CodeEdit(shown: old, submit: inserted)
 }

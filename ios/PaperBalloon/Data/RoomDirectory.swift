@@ -31,15 +31,12 @@ enum RoomDirectory {
         return URLSession(configuration: config)
     }()
 
-    /// GET {PB.relayBase}/room/{androidUriEncode(code)}. Never throws.
+    /// GET {PB.relayBase}/room/{code}. Never throws.
     /// 200 + JSON object → .found; 404 → .notFound; anything else → .error.
-    /// Empty trimmed code → .notFound (no network).
+    /// Invalid code → .notFound (no network).
     static func lookup(code: String) async -> RoomLookup {
-        let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmed.isEmpty {
-            return .notFound
-        }
-        guard let url = URL(string: PB.relayBase + "/room/" + androidUriEncode(trimmed)) else {
+        guard let room = originlessCode(code) else { return .notFound }
+        guard let url = URL(string: PB.relayBase + "/room/" + room) else {
             return .error
         }
         do {
@@ -68,49 +65,24 @@ enum RoomDirectory {
 
 // MARK: - Join resolution
 
-/// The one entry point for every join input: typed code, scanned QR, Universal Link,
-/// rejoin and nearby URLs. An input that carries its own origin IS the controller and
-/// resolves offline; an origin-less one (`originlessCode`) names a room but not a game,
-/// and only the relay directory knows which game owns that code — there is nothing to
-/// guess with, so a code the directory can't place does not join.
-///
-/// The relay names the owner through the §6 controller-URL template the display
-/// registered at room create; that template is host-declared and UNTRUSTED, so it is
-/// re-validated against the manifest allow-list before it loads.
+/// Only bare codes need a directory request. Nearby cards reuse the poll's answer via `resolveLookup`.
 func resolveJoin(_ raw: String, games: [Game]) async -> JoinOutcome {
     let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     if trimmed.isEmpty {
         return .failure(message: String(localized: "Enter a room code."))
     }
-    // Has an origin of its own: nothing to look up — the offline resolver already knows
-    // what to load, or why it can't.
-    guard let code = originlessCode(trimmed) else {
-        return JoinResolver.resolve(trimmed, games: games)
-    }
-    return resolveLookup(await RoomDirectory.lookup(code: code), games: games)
+    guard validRoomCode(trimmed) else { return JoinResolver.resolve(trimmed, games: games) }
+    return resolveLookup(await RoomDirectory.lookup(code: trimmed), games: games)
 }
 
-/// The decision on the relay's answer — separate from `resolveJoin` so the home poll,
-/// which probes for its own reasons, makes a nearby card (`nearbyRoom`) from the same
-/// answer instead of probing a second time.
+/// Validate the display's URL with the same rules as a direct link.
 func resolveLookup(_ lookup: RoomLookup, games: [Game]) -> JoinOutcome {
-    // Deliberately NOT refused when full, though the lookup reports it: a full room still
-    // takes its own players back (the relay swaps a stored clientId into the slot it is
-    // holding for them), and from a code alone we cannot tell that player from a stranger.
-    // Refusing here locks someone out of the room they are already in. Let the load happen
-    // and let the relay decide — a stranger bounces back on `game_full`, which the shell
-    // already turns into a banner. Only the home cards act on `isFull`: a card is an
-    // offer, and a full room has no seat to offer one tap into.
-
+    // A full room can still take back a returning player. Only the home cards
+    // check capacity before offering a seat. The relay decides on an explicit join.
     switch lookup {
-    case .found(let url, _, _):
-        // The relay knows the room and handed back the controller URL → load exactly
-        // that (untrusted; re-validated). §6: registering a template is what makes a
-        // code joinable, so none at all is a display bug, and the honest answer is to
-        // say the code can't be placed rather than guess a game for it.
-        if let url {
-            return JoinResolver.resolve(url, games: games)
-        }
+    case .found(let url?, _, _):
+        return JoinResolver.resolve(url, games: games)
+    case .found:
         return .failure(message: String(localized: "This code can’t be matched to a game right now."))
     case .notFound:
         return .failure(message: String(localized: "Room not found."))

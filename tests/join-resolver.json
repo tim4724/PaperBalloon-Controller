@@ -18,6 +18,9 @@
     { "input": "https://tinytrack-feat-drift.paperballoon.games/A3KX9p", "game": "tinytrack", "room": "A3KX9p", "note": "launcher subdomain: its prefix names the game" },
     { "input": "https://preview-x.paperballoon.games/A3KX9p", "game": "paperballoon", "room": "A3KX9p", "note": "launcher subdomain naming no game: the stand-in game" },
     { "input": "https://hexstacker.com/?room=A3KX9p&color=0", "game": "hexstacker", "room": "A3KX9p" },
+    { "input": "https://hexstacker.com/?a=x&room=A3KX9p&a=UVWXYZ", "game": "hexstacker", "room": "A3KX9p", "note": "query values in wire order, even with repeated keys" },
+    { "input": "https://hexstacker.com/?%72oom=%413KX9p", "game": "hexstacker", "room": "A3KX9p" },
+    { "input": "https://hexstacker.com/play%2FA3KX9p?room=UVWXYZ", "game": "hexstacker", "room": "UVWXYZ", "note": "an encoded slash is part of a segment" },
     { "input": "https://hexstacker.com/play", "game": "hexstacker", "room": "", "note": "no code to show; still joins" },
     { "input": "https://hexstacker.com/A3KXIl", "game": "hexstacker", "room": "", "note": "I and l aren't Base58" },
     { "input": "https://hexstacker.com/A3KX9pq", "game": "hexstacker", "room": "" },
@@ -36,6 +39,9 @@
     { "input": "https://hexstacker.com@evil.com/A3KX9p", "reject": true }
   ],
   "resolveLookup": [
+    { "lookup": { "kind": "found", "url": "https://hexstacker.com/controller" }, "game": "hexstacker", "url": "https://hexstacker.com/controller", "note": "the relay accepts static controller URLs without placeholders" },
+    { "lookup": { "kind": "found", "url": "https://hexstacker.com/play?room=A3KX9p#fra-1" }, "game": "hexstacker", "url": "https://hexstacker.com/play?room=A3KX9p#fra-1", "note": "the game chooses where the room code goes" },
+    { "lookup": { "kind": "found", "url": "https://user@hexstacker.com/A3KX9p" }, "fail": "notARoom" },
     { "lookup": { "kind": "found", "url": "https://hexstacker.com/A3KX9p#fra-1" }, "game": "hexstacker", "url": "https://hexstacker.com/A3KX9p#fra-1" },
     { "lookup": { "kind": "found", "url": "https://tinytrack.paperballoon.games/A3KX9p" }, "game": "tinytrack", "url": "https://tinytrack.paperballoon.games/A3KX9p" },
     { "lookup": { "kind": "found", "url": "https://evil.example/A3KX9p" }, "fail": "notARoom", "note": "the relay's url is untrusted: off the list, it loads nothing" },
@@ -46,11 +52,29 @@
     { "lookup": { "kind": "notFound" }, "fail": "notFound" },
     { "lookup": { "kind": "error" }, "fail": "unreachable" }
   ],
+  "codeEdits": [
+    { "old": "A3", "new": "A3K", "shown": "A3K" },
+    { "old": "A3", "new": "A", "shown": "A" },
+    { "old": "A3", "new": "", "shown": "" },
+    { "old": "A3KX9", "new": "A3KX9p", "shown": "A3KX9p", "submit": "A3KX9p" },
+    { "old": "AB", "new": "ABA3KX9p", "shown": "A3KX9p", "submit": "A3KX9p" },
+    { "old": "AB", "new": "AB  A3KX9p\n", "shown": "A3KX9p", "submit": "A3KX9p" },
+    { "old": "AB", "new": "AB https://hexstacker.com/A3KX9p#fra-1 ", "shown": "AB", "submit": "https://hexstacker.com/A3KX9p#fra-1" },
+    { "old": "A3", "new": "A30", "reject": true },
+    { "old": "", "new": "A3KX9pq", "reject": true },
+    { "old": "A3", "new": "A3KX9pq", "reject": true },
+    { "old": "", "new": "A3K X9p", "reject": true },
+    { "old": "", "new": "A3KX9p", "reject": true }
+  ],
   "originlessCode": [
+    { "input": "A3KX9pq", "code": null },
+    { "input": "A3KX0p", "code": null },
+    { "input": "A3KX9p", "code": null },
+    { "input": "not a link", "code": null },
     { "input": "", "code": null },
     { "input": "A3KX9p", "code": "A3KX9p" },
     { "input": " A3KX9p ", "code": "A3KX9p" },
-    { "input": "paperballoon.games/A3KX9p", "code": "paperballoon.games/A3KX9p", "note": "no scheme reads as a typed code" },
+    { "input": "paperballoon.games/A3KX9p", "code": null, "note": "only a bare six-character Base58 code goes to the directory" },
     { "input": "https://paperballoon.games/A3KX9p", "code": null, "note": "a link is never a bare code, the launcher's own included" },
     { "input": "https://tinytrack.paperballoon.games/A3KX9p", "code": null },
     { "input": "https://hexstacker.com/A3KX9p", "code": null }

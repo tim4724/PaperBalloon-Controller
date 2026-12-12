@@ -195,19 +195,9 @@ struct QRScannerScreen: View {
             finish(.code(value))
             return
         }
-        // An origin-less payload (a bare code) names a room but no controller, so only
-        // the relay directory can place it:
-        // vet it on shape here and let the join path do the lookup.
-        let failure: String?
-        if let originless = originlessCode(value) {
-            failure = validRoomCode(originless)
-                ? nil : String(localized: "That code isn’t a Paper Balloon room.")
-        } else if case .failure(let message) = JoinResolver.resolve(value, games: games) {
-            failure = message
-        } else {
-            failure = nil
-        }
-        if let failure {
+        // Bare codes need a directory lookup. Links can be checked offline.
+        if originlessCode(value) == nil,
+           case .failure(let failure) = JoinResolver.resolve(value, games: games) {
             // Once per distinct payload — the same code decodes on every frame, and
             // two bad codes in one frame must not take turns buzzing.
             guard rejected.insert(value).inserted else { return }

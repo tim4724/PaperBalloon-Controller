@@ -124,8 +124,9 @@ when it creates the room:
 Client → relay:  create { clientId, maxClients, url? }
 ```
 
-- `url` is an https template of the join-URL shape — room code as the first path
-  segment, instance in the fragment: `https://play.example.com/{room}#{instance}`.
+- For the standard join link, put the room code in the first path segment and the
+  instance in the fragment, as in `https://play.example.com/{room}#{instance}`.
+  The relay fills in `{room}` and `{instance}` wherever the template uses them.
 - It must name the controller's own origin. `paperballoon.games` itself is the website
   and hosts no controller; its subdomains may.
 - An invalid template rejects the whole create, so plain-http dev setups pass none — their
@@ -140,8 +141,10 @@ The launcher resolves every origin-less input — typed code, §8 nearby tap —
 200 → { url?, origin?, clients, maxClients }   404 → not found
 ```
 
-`url` arrives with placeholders filled in. It is untrusted: its host must be in the
-manifest allow-list. Without a registered template, a code can't be joined that way.
+`url` arrives with placeholders filled in. The launcher checks for HTTPS, an
+allow-listed host and no embedded credentials. It loads the returned URL as-is
+without requiring a particular path or query layout. Without a registered template,
+a code can't be joined that way.
 
 ## 7. Launcher → game: synthetic `pagehide` on background
 

@@ -175,7 +175,7 @@ struct MainScreen: View {
             profileRequest = nil
             pendingSheetAction = nil
             codeEntry = nil
-            let firstSegment = URLComponents(string: link)?.path.split(separator: "/").first.map(String.init)
+            let firstSegment = originlessCode(link) ?? URLComponents(string: link)?.controllerPathSegments.first
             if let legal = PB.legalDocUrl(link) {
                 // Legal pages arrive only as App Clip invocations (the AASA claims room
                 // paths only). Host-checked like a scanned one: the link inside Apple's

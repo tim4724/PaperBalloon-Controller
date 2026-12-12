@@ -45,20 +45,8 @@ fun isPrivateHost(host: String?): Boolean {
     (a == 169 && b == 254)
 }
 
-/**
- * The room code an input names when it carries no controller origin of its own: a bare
- * typed code. Null when the input is a link, in which case that URL is the controller and
- * loads verbatim.
- *
- * A bare code names a room but not a game — exactly what the relay directory answers —
- * so this is the one test [resolveJoin] needs.
- */
-fun originlessCode(raw: String?): String? {
-  val s = raw?.trim().orEmpty()
-  if (s.isEmpty()) return null
-  val uri = runCatching { s.toUri() }.getOrNull()
-  return if (uri?.scheme == null || uri.host == null) s else null
-}
+/** Only a complete, bare room code belongs in a directory request. */
+fun originlessCode(raw: String?): String? = raw?.trim()?.takeIf(::validRoomCode)
 
 sealed interface JoinOutcome {
   data class Success(
@@ -90,10 +78,8 @@ object JoinResolver {
 
     val uri = runCatching { s.toUri() }.getOrNull()
     val host = uri?.host
-    // No controller origin: a bare code, which only the relay directory can place. A
-    // null originlessCode already implies a parsed scheme and host; those two clauses
-    // are what smart-casts them non-null below.
-    if (originlessCode(s) != null || uri?.scheme == null || host == null) {
+    val scheme = uri?.scheme?.lowercase()
+    if (scheme == null || host.isNullOrEmpty()) {
       return JoinOutcome.Failure(R.string.error_not_paperballoon_room)
     }
 
@@ -105,28 +91,19 @@ object JoinResolver {
       ?: when {
         hostInDomain(host, LAUNCHER_HOST) &&
           !host.equals(LAUNCHER_HOST, true) && !host.equals("www.$LAUNCHER_HOST", true) ->
-          games.firstOrNull { host.lowercase().startsWith(it.id) } ?: launcherGame()
+          games.firstOrNull { host.lowercase().startsWith(it.id) } ?: launcherGame
         // Debug only: a LAN dev server isn't any known game's host — load it as its
         // own trusted controller so a locally served page can be tested end-to-end.
-        BuildConfig.DEBUG && isPrivateHost(host) -> launcherGame()
+        BuildConfig.DEBUG && isPrivateHost(host) -> launcherGame
         else -> return JoinOutcome.Failure(R.string.error_not_paperballoon_room)
       }
-    return joinVerbatim(s, uri, game)
-  }
-
-  // A trusted host's scanned URL IS its controller — load it exactly as scanned rather
-  // than presuming its path/query layout. We vouch only for the host (already matched)
-  // and an https scheme with no embedded credentials; the room code is best-effort. The
-  // scanned URL carries its own claim/instance, so there's nothing to re-attach here.
-  private fun joinVerbatim(url: String, uri: Uri, game: Game): JoinOutcome {
-    val scheme = uri.scheme?.lowercase()
     // https always; plain http only for a LAN host in debug (see [isPrivateHost]).
     val schemeOk = scheme == "https" ||
-      (BuildConfig.DEBUG && scheme == "http" && isPrivateHost(uri.host))
+      (BuildConfig.DEBUG && scheme == "http" && isPrivateHost(host))
     if (!schemeOk || uri.userInfo != null) {
       return JoinOutcome.Failure(R.string.error_not_paperballoon_room)
     }
-    return JoinOutcome.Success(game, extractRoomCode(uri), url)
+    return JoinOutcome.Success(game, extractRoomCode(uri), s)
   }
 
   // Best-effort room code: the first room-code-shaped token (Base58, exact length) in a
@@ -134,16 +111,14 @@ object JoinResolver {
   // loads; the rejoin card just can't show or liveness-poll the room.
   private fun extractRoomCode(uri: Uri): String {
     uri.pathSegments.firstOrNull(::validRoomCode)?.let { return it }
-    for (name in uri.queryParameterNames) {
-      uri.getQueryParameters(name).firstOrNull(::validRoomCode)?.let { return it }
-    }
-    return ""
+    // Grouping by name reorders repeated keys and misses percent-encoded names.
+    return uri.encodedQuery?.splitToSequence('&')
+      ?.map { Uri.decode(it.substringAfter('=', "")) }
+      ?.firstOrNull(::validRoomCode).orEmpty()
   }
 
-  // Stand-in metadata for a launcher subdomain that doesn't map to any known
-  // game — the deployment is still trusted and loads; only the title and
-  // room-code format fall back to suite defaults.
-  private fun launcherGame() = Game(
+  // Fallback metadata for trusted deployments without a manifest entry.
+  private val launcherGame = Game(
     id = SYNTHETIC_GAME_ID,
     name = "Paper Balloon",
     status = "live",
@@ -157,3 +132,18 @@ object JoinResolver {
 /** The suite's room-code shape: exact length, Base58, case-SENSITIVE. */
 fun validRoomCode(code: String): Boolean =
   code.length == ROOM_CODE_LENGTH && code.all { it in BASE58 }
+
+internal data class CodeEdit(val shown: String, val submit: String? = null)
+
+/** A complete paste replaces a partial code. Reject other invalid edits whole:
+ * filtering or truncating could silently submit a different room. */
+internal fun roomCodeEdit(old: String, new: String): CodeEdit? {
+  val inserted = new.removePrefix(old).trim()
+  if (validRoomCode(inserted)) return CodeEdit(inserted, inserted)
+  if (new.length <= ROOM_CODE_LENGTH && new.all { it in BASE58 }) {
+    return CodeEdit(new, new.takeIf { it.length == ROOM_CODE_LENGTH })
+  }
+  val uri = inserted.toUri()
+  if (uri.scheme != null && !uri.host.isNullOrEmpty()) return CodeEdit(old, inserted)
+  return null
+}

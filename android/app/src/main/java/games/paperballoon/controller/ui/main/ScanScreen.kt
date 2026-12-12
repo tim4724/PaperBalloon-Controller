@@ -100,7 +100,6 @@ import games.paperballoon.controller.data.Game
 import games.paperballoon.controller.data.JoinOutcome
 import games.paperballoon.controller.data.JoinResolver
 import games.paperballoon.controller.data.originlessCode
-import games.paperballoon.controller.data.validRoomCode
 import games.paperballoon.controller.ui.components.findActivity
 import games.paperballoon.controller.ui.components.stableScreenInsets
 import games.paperballoon.controller.ui.legal.LegalLinks
@@ -182,15 +181,9 @@ fun ScanScreen(
         onOpenLegalDoc(it)
         return
       }
-      // An origin-less payload (a bare code) names a room but no controller, so only
-      // the relay directory can place it:
-      // vet it on shape here and let the join path do the lookup.
-      val originless = originlessCode(raw)
-      val failureRes = if (originless != null) {
-        if (validRoomCode(originless)) null else R.string.error_not_paperballoon_room
-      } else {
+      // Bare codes need a directory lookup. Links can be checked offline.
+      val failureRes = if (originlessCode(raw) != null) null else
         (JoinResolver.resolve(raw, games) as? JoinOutcome.Failure)?.messageRes
-      }
       if (failureRes == null) {
         joined = true
         onCode(raw)
