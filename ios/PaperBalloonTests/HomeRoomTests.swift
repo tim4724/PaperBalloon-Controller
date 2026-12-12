@@ -2,6 +2,55 @@ import XCTest
 @testable import PaperBalloon
 
 @MainActor final class HomeRoomTests: XCTestCase {
+    func testSharedControllerUrlKeepsDistinctRooms() throws {
+        let url = "https://demo.paperballoon.games/controller"
+        let rooms = try ["UVWXYZ", "ABCDEF"].map { code in
+            try XCTUnwrap(nearbyRoom(NearbyAdvert(label: "", code: code, relayed: true),
+                                     lookup: .found(url: url, clients: 1, maxClients: 4), games: []))
+        }
+        let recent = RecentRoom(game: .syntheticLauncher, joinUrl: url, roomCode: "ABCDEF")
+        let home = homeRooms(rooms, rejoin: recent)
+        XCTAssertEqual(home.rejoinAdvert?.roomCode, "ABCDEF")
+        XCTAssertEqual(home.nearby.map(\.id), ["UVWXYZ"])
+        XCTAssertEqual(home.nearby.first?.joinUrl, url)
+    }
+
+    func testDismissedAndSupersededJoinsIgnoreLateAnswers() async {
+        let started = (0..<3).map { expectation(description: "lookup \($0)") }
+        var pending: [CheckedContinuation<RoomLookup, Never>] = []
+        let joins = JoinCoordinator { _ in
+            await withCheckedContinuation { reply in
+                started[pending.count].fulfill()
+                pending.append(reply)
+            }
+        }
+        let entry = CodeEntry()
+        joins.codeEntry = entry
+        joins.resolve("ABCDEF", games: [], in: entry) { _ in XCTFail("dismissed join completed") }
+        await fulfillment(of: [started[0]], timeout: 2)
+        XCTAssertTrue(entry.loading)
+        joins.codeEntry = nil
+        XCTAssertFalse(entry.loading)
+        pending[0].resume(returning: .notFound)
+
+        joins.resolve("ABCDEF", games: []) { _ in XCTFail("superseded join completed") }
+        await fulfillment(of: [started[1]], timeout: 2)
+        let done = expectation(description: "newest join completed")
+        joins.resolve("UVWXYZ", games: []) { result in
+            if case .success(_, let code, _) = result { XCTAssertEqual(code, "UVWXYZ") }
+            else { XCTFail("expected successful join") }
+            done.fulfill()
+        }
+        await fulfillment(of: [started[2]], timeout: 2)
+        let answer = RoomLookup.found(url: "https://demo.paperballoon.games/controller", clients: 1, maxClients: 4)
+        pending[1].resume(returning: answer)
+        XCTAssertTrue(joins.joining)
+        pending[2].resume(returning: answer)
+        await fulfillment(of: [done], timeout: 2)
+        XCTAssertFalse(joins.joining)
+        XCTAssertNil(entry.error)
+    }
+
     func testRelayUpdatesOnlyTheRememberedRoom() throws {
         let game = Game.syntheticLauncher
         let code = "ABCDEF"

@@ -26,7 +26,7 @@ func incomingJoinLink(_ url: URL) -> String? {
 enum JoinResolver {
 
     /// Turns a scanned QR value or typed string into a join target. Never throws.
-    static func resolve(_ raw: String?, games: [Game]) -> JoinOutcome {
+    static func resolve(_ raw: String?, games: [Game], knownRoomCode: String? = nil) -> JoinOutcome {
         let trimmed = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             return .failure(message: String(localized: "Empty code."))
@@ -68,8 +68,8 @@ enum JoinResolver {
             #endif
         }
 
-        let segments = components.controllerPathSegments
-        let code = segments.first(where: validRoomCode)
+        // A directory lookup already identified the room, even for a static controller URL.
+        let code = knownRoomCode ?? components.controllerPathSegments.first(where: validRoomCode)
             ?? components.queryItems?.compactMap(\.value).first(where: validRoomCode) ?? ""
         return .success(game: game, roomCode: code, joinUrl: trimmed)
     }

@@ -18,6 +18,7 @@ final class JoinResolverTests: XCTestCase {
         }
         struct LookupCase: Decodable {
             struct Lookup: Decodable { let kind: String; let url: String?; let clients: Int?; let maxClients: Int? }
+            let code: String
             let lookup: Lookup
             let hasSpace: Bool?
             let game: String?
@@ -77,15 +78,16 @@ final class JoinResolverTests: XCTestCase {
             default: throw NSError(domain: "unknown lookup kind \(l.kind)", code: 0)
             }
             if let expected = c.hasSpace { XCTAssertEqual(lookup.hasSpace, expected, "case \(i)") }
-            let outcome = resolveLookup(lookup, games: games)
+            let outcome = resolveLookup(lookup, code: c.code, games: games)
             if let fail = c.fail {
                 XCTAssertEqual(outcome, .failure(message: try XCTUnwrap(failures[fail], "unknown failure \(fail)")), "case \(i)")
             } else {
-                guard case let .success(game, _, joinUrl) = outcome else {
+                guard case let .success(game, code, joinUrl) = outcome else {
                     XCTFail("case \(i): expected a join, got \(outcome)")
                     continue
                 }
                 XCTAssertEqual(game.id, c.game, "case \(i)")
+                XCTAssertEqual(code, c.code, "case \(i)")
                 XCTAssertEqual(joinUrl, c.url, "case \(i)")
             }
         }

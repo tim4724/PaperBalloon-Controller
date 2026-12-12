@@ -148,7 +148,7 @@ data class HomeRooms(
  */
 fun homeRooms(rooms: List<NearbyRoom>, rejoin: RecentRoom? = null): HomeRooms {
   val (mine, others) = rooms.partition { it.isSameRoomAs(rejoin) }
-  return HomeRooms(mine.firstOrNull(), others.sortedWith(compareBy({ it.label }, { it.joinUrl })))
+  return HomeRooms(mine.firstOrNull(), others.sortedWith(compareBy({ it.label }, { it.joinUrl }, { it.roomCode })))
 }
 
 /**
@@ -164,7 +164,7 @@ fun homeRooms(rooms: List<NearbyRoom>, rejoin: RecentRoom? = null): HomeRooms {
  */
 fun nearbyRoom(advert: NearbyAdvert, lookup: RoomLookup, games: List<Game>): NearbyRoom? {
   if (!lookup.hasSpace) return null
-  val hit = resolveLookup(lookup, games) as? JoinOutcome.Success ?: return null
+  val hit = resolveLookup(lookup, advert.code, games) as? JoinOutcome.Success ?: return null
   return NearbyRoom(
     // A relayed record's instance name is the relaying phone's own, not the TV's.
     label = if (advert.relayed) "" else advert.label,
@@ -174,11 +174,11 @@ fun nearbyRoom(advert: NearbyAdvert, lookup: RoomLookup, games: List<Game>): Nea
   )
 }
 
-// Room code is the reliable identity, and a global one (the resolved URL can differ in
-// query/fragment); the URL match is the fallback for a code-less join URL.
+// Rooms can share a controller URL. Fall back to it only for a code-less rejoin.
 private fun NearbyRoom.isSameRoomAs(recent: RecentRoom?): Boolean {
   if (recent == null) return false
-  return (roomCode.isNotBlank() && roomCode == recent.roomCode) || joinUrl == recent.joinUrl
+  if (recent.roomCode.isEmpty()) return joinUrl == recent.joinUrl
+  return roomCode == recent.roomCode
 }
 
 /**

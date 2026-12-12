@@ -63,7 +63,7 @@ class JoinResolverTest {
         else -> throw AssertionError("unknown lookup kind $kind")
       }
       if (case.has("hasSpace")) assertEquals("$case", case.getBoolean("hasSpace"), lookup.hasSpace)
-      val outcome = resolveLookup(lookup, games)
+      val outcome = resolveLookup(lookup, case.getString("code"), games)
       if (case.has("fail")) {
         val message = when (val fail = case.getString("fail")) {
           "notARoom" -> R.string.error_not_paperballoon_room
@@ -76,6 +76,7 @@ class JoinResolverTest {
       } else {
         val success = outcome as? JoinOutcome.Success ?: throw AssertionError("$case: expected a join, got $outcome")
         assertEquals("$case", case.getString("game"), success.game.id)
+        assertEquals("$case", case.getString("code"), success.roomCode)
         assertEquals("$case", case.getString("url"), success.joinUrl)
       }
     }

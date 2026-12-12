@@ -74,19 +74,23 @@ object RoomDirectory {
 }
 
 /** Only bare codes need a directory request. Nearby cards reuse the poll's answer via [resolveLookup]. */
-suspend fun resolveJoin(raw: String, games: List<Game>): JoinOutcome {
+suspend fun resolveJoin(
+  raw: String,
+  games: List<Game>,
+  lookup: suspend (String) -> RoomLookup = RoomDirectory::lookup,
+): JoinOutcome {
   val trimmed = raw.trim()
   if (trimmed.isEmpty()) return JoinOutcome.Failure(R.string.error_enter_room_code)
   if (!validRoomCode(trimmed)) return JoinResolver.resolve(trimmed, games)
-  return resolveLookup(RoomDirectory.lookup(trimmed), games)
+  return resolveLookup(lookup(trimmed), trimmed, games)
 }
 
 /** Validate the display's URL with the same rules as a direct link. */
-fun resolveLookup(lookup: RoomLookup, games: List<Game>): JoinOutcome {
+fun resolveLookup(lookup: RoomLookup, code: String, games: List<Game>): JoinOutcome {
   // A full room can still take back a returning player. Only the home cards
   // check capacity before offering a seat. The relay decides on an explicit join.
   return when (lookup) {
-    is RoomLookup.Found -> lookup.url?.let { JoinResolver.resolve(it, games) }
+    is RoomLookup.Found -> lookup.url?.let { JoinResolver.resolve(it, games, knownRoomCode = code) }
       ?: JoinOutcome.Failure(R.string.error_code_unmatched)
     RoomLookup.NotFound -> JoinOutcome.Failure(R.string.error_room_not_found)
     RoomLookup.Error -> JoinOutcome.Failure(R.string.error_server_unreachable)

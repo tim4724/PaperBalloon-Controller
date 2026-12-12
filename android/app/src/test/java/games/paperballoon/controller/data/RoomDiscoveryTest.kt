@@ -22,6 +22,19 @@ import org.robolectric.annotation.Implements
 @RunWith(RobolectricTestRunner::class)
 class RoomDiscoveryTest {
   @Test
+  fun sharedControllerUrlKeepsDistinctRooms() {
+    val url = "https://demo.paperballoon.games/controller"
+    val rooms = listOf("UVWXYZ", "ABCDEF").map { code ->
+      nearbyRoom(NearbyAdvert("", code, true), RoomLookup.Found(url), emptyList())!!
+    }
+    val recent = RecentRoom(rooms.first().game, url, "ABCDEF", null, null)
+    val home = homeRooms(rooms, recent)
+    assertEquals("ABCDEF", home.rejoinAdvert?.roomCode)
+    assertEquals("UVWXYZ", home.nearby.single().target.roomCode)
+    assertEquals(url, home.nearby.single().joinUrl)
+  }
+
+  @Test
   fun relayUpdatesOnlyTheRememberedRoom() {
     val code = "ABCDEF"
     val url = "https://demo.paperballoon.games/$code"

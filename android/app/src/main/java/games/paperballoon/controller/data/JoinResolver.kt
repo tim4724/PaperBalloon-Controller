@@ -72,7 +72,7 @@ sealed interface JoinOutcome {
  */
 object JoinResolver {
 
-  fun resolve(raw: String?, games: List<Game>): JoinOutcome {
+  fun resolve(raw: String?, games: List<Game>, knownRoomCode: String? = null): JoinOutcome {
     val s = raw?.trim().orEmpty()
     if (s.isEmpty()) return JoinOutcome.Failure(R.string.error_empty_code)
 
@@ -103,7 +103,8 @@ object JoinResolver {
     if (!schemeOk || uri.userInfo != null) {
       return JoinOutcome.Failure(R.string.error_not_paperballoon_room)
     }
-    return JoinOutcome.Success(game, extractRoomCode(uri), s)
+    // A directory lookup already identified the room, even for a static controller URL.
+    return JoinOutcome.Success(game, knownRoomCode ?: extractRoomCode(uri), s)
   }
 
   // Best-effort room code: the first room-code-shaped token (Base58, exact length) in a

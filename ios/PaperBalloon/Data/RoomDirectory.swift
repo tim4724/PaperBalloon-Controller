@@ -70,22 +70,23 @@ enum RoomDirectory {
 // MARK: - Join resolution
 
 /// Only bare codes need a directory request. Nearby cards reuse the poll's answer via `resolveLookup`.
-func resolveJoin(_ raw: String, games: [Game]) async -> JoinOutcome {
+func resolveJoin(_ raw: String, games: [Game],
+                 lookup: (String) async -> RoomLookup = RoomDirectory.lookup) async -> JoinOutcome {
     let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     if trimmed.isEmpty {
         return .failure(message: String(localized: "Enter a room code."))
     }
     guard validRoomCode(trimmed) else { return JoinResolver.resolve(trimmed, games: games) }
-    return resolveLookup(await RoomDirectory.lookup(code: trimmed), games: games)
+    return resolveLookup(await lookup(trimmed), code: trimmed, games: games)
 }
 
 /// Validate the display's URL with the same rules as a direct link.
-func resolveLookup(_ lookup: RoomLookup, games: [Game]) -> JoinOutcome {
+func resolveLookup(_ lookup: RoomLookup, code: String, games: [Game]) -> JoinOutcome {
     // A full room can still take back a returning player. Only the home cards
     // check capacity before offering a seat. The relay decides on an explicit join.
     switch lookup {
     case .found(let url?, _, _):
-        return JoinResolver.resolve(url, games: games)
+        return JoinResolver.resolve(url, games: games, knownRoomCode: code)
     case .found:
         return .failure(message: String(localized: "This code can’t be matched to a game right now."))
     case .notFound:

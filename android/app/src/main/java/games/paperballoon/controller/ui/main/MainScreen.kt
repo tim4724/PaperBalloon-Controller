@@ -91,6 +91,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import games.paperballoon.controller.R
 import games.paperballoon.controller.data.Game
 import games.paperballoon.controller.data.JoinOutcome
+import games.paperballoon.controller.data.JoinResolver
 import games.paperballoon.controller.data.ManifestStore
 import games.paperballoon.controller.data.NearbyAdvert
 import games.paperballoon.controller.data.Profile
@@ -114,10 +115,7 @@ import games.paperballoon.controller.ui.components.findActivity
 import games.paperballoon.controller.ui.components.stableScreenInsets
 import kotlin.math.ceil
 import kotlin.math.roundToInt
-import games.paperballoon.controller.data.resolveJoin
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 
@@ -154,14 +152,7 @@ fun MainScreen(
   var profile by remember { mutableStateOf(ProfileStore.load(context)) }
   var showProfile by remember { mutableStateOf(false) }
   var showScanner by remember { mutableStateOf(false) }
-  var showCodeEntry by remember { mutableStateOf(false) }
-  var codeLoading by remember { mutableStateOf(false) }
-  var codeError by remember { mutableStateOf<String?>(null) }
-  // Every input supersedes the previous join, including a code submitted from the sheet.
-  var joinJob by remember { mutableStateOf<Job?>(null) }
-  // A join being resolved outside the code sheet (which shows its own progress): the
-  // directory probe a scan or App Link takes can cost a round trip.
-  var joining by remember { mutableStateOf(false) }
+  val joins = remember(scope) { JoinCoordinator(scope) }
   // Newest last: a closing sheet lets taps through (AppSheet), so a card tapped while
   // one slides away opens the next sheet over it.
   var infoSheets by remember { mutableStateOf(listOf<InfoSheet>()) }
@@ -231,55 +222,25 @@ fun MainScreen(
     }
   }
 
-  // Navigation remembers the room when it accepts the join. Closing the scanner
-  // here brings the player back to home when they leave the game.
-  fun launchJoin(target: JoinOutcome.Success) {
-    joinJob?.cancel()
-    joining = false
-    if (onJoin(target)) {
-      haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-      showScanner = false
-    }
-  }
-
-  // Every failure surface — a bad link, a dead room — pairs the toast with a
-  // rejection buzz, mirroring iOS's error haptic.
-  fun fail(messageRes: Int) {
-    haptics.performHapticFeedback(HapticFeedbackType.Reject)
-    Toast.makeText(context, resources.getString(messageRes), Toast.LENGTH_SHORT).show()
-  }
-
-  fun openCodeEntry() {
-    codeError = null
-    showCodeEntry = true
-  }
-
-  // Typed codes, scans, App Links and rejoin taps carry raw input. Nearby cards
-  // already have the relay's answer and pass their target straight to launchJoin.
-  fun resolveAndJoin(raw: String, fromCodeSheet: Boolean = false) {
-    joinJob?.cancel()
-    joining = !fromCodeSheet
-    codeLoading = fromCodeSheet
-    codeError = null
-    if (!fromCodeSheet) showCodeEntry = false
-    joinJob = scope.launch {
-      val outcome = resolveJoin(raw, games)
-      ensureActive()
-      joining = false
-      codeLoading = false
-      when (outcome) {
-        is JoinOutcome.Success -> {
-          showCodeEntry = false
-          launchJoin(outcome)
-        }
-        is JoinOutcome.Failure -> if (fromCodeSheet) {
-          haptics.performHapticFeedback(HapticFeedbackType.Reject)
-          codeError = resources.getString(outcome.messageRes)
-        } else {
-          fail(outcome.messageRes)
+  // A direct card tap supersedes any pending directory request.
+  fun completeJoin(outcome: JoinOutcome) {
+    joins.cancel()
+    when (outcome) {
+      is JoinOutcome.Success -> if (onJoin(outcome)) {
+        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+        showScanner = false
+      }
+      is JoinOutcome.Failure -> {
+        haptics.performHapticFeedback(HapticFeedbackType.Reject)
+        if (joins.codeError == null) {
+          Toast.makeText(context, resources.getString(outcome.messageRes), Toast.LENGTH_SHORT).show()
         }
       }
     }
+  }
+
+  fun resolveAndJoin(raw: String, fromCodeSheet: Boolean = false) {
+    joins.resolve(raw, games, fromCodeSheet, ::completeJoin)
   }
 
   // Browse for nearby rooms only while home is STARTED and the permission is held —
@@ -316,7 +277,7 @@ fun MainScreen(
   }
   // The joining cover is the theme's surface, whatever poster sits under the status bar.
   val bars = BarIcons(
-    lightStatus = (if (joining) themeLight else lightStatus) && !showScanner,
+    lightStatus = (if (joins.joining) themeLight else lightStatus) && !showScanner,
     lightNav = themeLight && !showScanner,
   )
   SideEffect { onBarIcons(bars) }
@@ -355,7 +316,7 @@ fun MainScreen(
         taps = skyTaps,
         // Still while anything covers it: the camera above all, which a weak phone needs
         // every cycle for, and a sheet's trailer.
-        moving = !showScanner && !joining && infoSheets.isEmpty() && !showProfile && !showCodeEntry,
+        moving = !showScanner && !joins.joining && infoSheets.isEmpty() && !showProfile && !joins.showCodeEntry,
       )
       // The list is drawn through a layer so the dock's panel can draw it again, blurred.
       val listLayer = if (Build.VERSION.SDK_INT >= 31) rememberGraphicsLayer() else null
@@ -412,8 +373,10 @@ fun MainScreen(
             home, rejoin, nearbyState, wide, onAsk, onOpenSettings,
             gameEndBanner = gameEndBanner,
             onDismissGameEndBanner = onDismissGameEndBanner,
-            onRejoin = { resolveAndJoin(it.joinUrl) },
-            onJoin = ::launchJoin,
+            onRejoin = { room ->
+              completeJoin(JoinResolver.resolve(room.joinUrl, games, knownRoomCode = room.roomCode))
+            },
+            onJoin = ::completeJoin,
           )
           GameCatalog(
             games, underBar, slowList, grid = wide,
@@ -433,7 +396,7 @@ fun MainScreen(
       )
       JoinButtons(
         onScan = { showScanner = true },
-        onEnterCode = { openCodeEntry() },
+        onEnterCode = { joins.openCodeEntry() },
         modifier = Modifier
           .align(Alignment.BottomCenter)
           // About a phone's width on a wide screen, as on iOS.
@@ -462,14 +425,14 @@ fun MainScreen(
         },
         // Close the camera too: left running behind the dialog it would keep
         // decoding and could join mid-keystroke off a QR still in frame.
-        onEnterCode = { showScanner = false; openCodeEntry() },
+        onEnterCode = { showScanner = false; joins.openCodeEntry() },
         onClose = { showScanner = false },
       )
     }
     // The same cover the game host shows while the controller paints, so a join is ONE
     // loading screen from tap to page: this one names no game because resolving is what
     // discovers which one, and the host's picks up the name.
-    AnimatedVisibility(visible = joining, enter = fadeIn(), exit = fadeOut(tween(300))) {
+    AnimatedVisibility(visible = joins.joining, enter = fadeIn(), exit = fadeOut(tween(300))) {
       JoiningCover(stringResource(R.string.joining))
     }
   }
@@ -486,21 +449,13 @@ fun MainScreen(
     )
   }
 
-  if (showCodeEntry) {
+  if (joins.showCodeEntry) {
     CodeSheet(
-      loading = codeLoading,
-      error = codeError,
-      onEdit = { codeError = null },
-      // A sheet closed while its code resolves was a change of mind: the code doesn't join,
-      // even if the answer lands during the slide-out.
-      onClosing = {
-        if (codeLoading) joinJob?.cancel()
-        codeLoading = false
-      },
-      onDismiss = {
-        showCodeEntry = false
-        codeError = null
-      },
+      loading = joins.codeLoading,
+      error = joins.codeError?.let { stringResource(it) },
+      onEdit = joins::clearError,
+      onClosing = joins::closeCodeEntry,
+      onDismiss = joins::dismissCodeEntry,
       onSubmit = { code -> resolveAndJoin(code, fromCodeSheet = true) },
     )
   }
@@ -511,7 +466,7 @@ fun MainScreen(
       wide = wide,
       onDismiss = { infoSheets -= sheet },
       onScan = { infoSheets = emptyList(); showScanner = true },
-      onEnterCode = { infoSheets = emptyList(); openCodeEntry() },
+      onEnterCode = { infoSheets = emptyList(); joins.openCodeEntry() },
     )
   }
 }

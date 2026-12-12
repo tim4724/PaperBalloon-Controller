@@ -143,8 +143,9 @@ The launcher resolves every origin-less input — typed code, §8 nearby tap —
 
 `url` arrives with placeholders filled in. The launcher checks for HTTPS, an
 allow-listed host and no embedded credentials. It loads the returned URL as-is
-without requiring a particular path or query layout. Without a registered template,
-a code can't be joined that way.
+without requiring a particular path or query layout. For rejoin and nearby discovery,
+the launcher keeps the code it looked up, even if the URL omits it. Without a
+registered template, a code can't be joined that way.
 
 ## 7. Launcher → game: synthetic `pagehide` on background
 

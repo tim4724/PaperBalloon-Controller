@@ -56,12 +56,7 @@ struct MainScreen: View {
     // dependency-tracked and can be stale (verified on-device), so the sheets
     // must receive their inputs through the item.
     @State private var profileRequest: ProfileSheetRequest? = nil
-    @State private var codeEntry: CodeEntry? = nil
-    // A join being resolved outside the code sheet (which shows its own progress): the
-    // directory probe a scan or link takes can cost a round trip, and the cover below is
-    // the only sign the tap landed.
-    @State private var joinTask: Task<Void, Never>?
-    @State private var joining = false
+    @State private var joins = JoinCoordinator()
     @State private var scanRequest: ScanRequest? = nil
     @State private var infoGame: Game? = nil
     // A scan/enter action tapped inside the info sheet, run once it dismisses.
@@ -101,8 +96,10 @@ struct MainScreen: View {
                                 lanAsked = true
                                 nearby.start()
                             },
-                            onRejoin: { resolveAndJoin($0.joinUrl) },
-                            onJoin: launchJoin
+                            onRejoin: { room in
+                                completeJoin(JoinResolver.resolve(room.joinUrl, games: games, knownRoomCode: room.roomCode))
+                            },
+                            onJoin: completeJoin
                         )
                     }
                     .frame(maxWidth: isWide ? wideColumn : nil)
@@ -118,11 +115,11 @@ struct MainScreen: View {
                 // Still while anything covers it: the camera above all, and a sheet's trailer.
                 .background(alignment: .top) {
                     SkyBackdrop(moving: isTopVisible && scanRequest == nil && infoGame == nil
-                                && profileRequest == nil && codeEntry == nil && !joining)
+                                && profileRequest == nil && joins.codeEntry == nil && !joins.joining)
                 }
                 .animation(.spring(duration: 0.45), value: messages.gameEndBanner)
                 .animation(.spring(duration: 0.45), value: home.nearby.count)
-                .animation(.spring(duration: 0.45), value: poll.rejoin?.joinUrl)
+                .animation(.spring(duration: 0.45), value: poll.rejoin?.roomCode)
             }
             // The dock sits in a bar at the bottom edge: the list scrolls under it, and
             // the content is inset so the last card stays reachable.
@@ -141,7 +138,7 @@ struct MainScreen: View {
             // The same cover the game host shows while the controller paints, so a join
             // is ONE loading screen from tap to page: this one names no game because
             // resolving is what discovers which one, and the host's picks up the name.
-            if joining {
+            if joins.joining {
                 JoiningCover(message: String(localized: "Joining…"),
                              background: palette.surface,
                              foreground: palette.onSurfaceVariant)
@@ -151,7 +148,7 @@ struct MainScreen: View {
         .navigationTitle("Paper Balloon")
         // The join cover is full-screen; the toolbar pills would otherwise float over it
         // (Android's top bar scrolls inside the content, so it's covered for free).
-        .toolbar(joining ? .hidden : .visible, for: .navigationBar)
+        .toolbar(joins.joining ? .hidden : .visible, for: .navigationBar)
         // "Controller" subtitle under the app name, matching Android's HomeTopBar.
         // Native subtitle slot is iOS 26+; on earlier releases the bar shows the
         // title alone (no subtitle affordance existed pre-26).
@@ -180,14 +177,14 @@ struct MainScreen: View {
         .ignoresSafeArea(.keyboard)
         .onChange(of: deepLink, initial: true) { _, newValue in
             guard let link = newValue else { return }
-            cancelJoin()
+            joins.cancel()
             // The router already popped to Main — clear anything presented over it,
             // or the cover/sheet would sit on top of the game host this link pushes.
             scanRequest = nil
             infoGame = nil
             profileRequest = nil
             pendingSheetAction = nil
-            codeEntry = nil
+            joins.codeEntry = nil
             let firstSegment = originlessCode(link) ?? URLComponents(string: link)?.controllerPathSegments.first
             if let legal = PB.legalDocUrl(link) {
                 // Legal pages arrive only as App Clip invocations (the AASA claims room
@@ -199,7 +196,10 @@ struct MainScreen: View {
                 // A clip opens for every URL under an experience's prefix, including
                 // Apple's own room-less App Clip link — those just show home.
             } else if deepLinkIsRepeat, let code = firstSegment {
-                joinIfLive(link, code: code)
+                joins.resumeIfLive(link, code: code, games: games,
+                                   homeUntouched: { scanRequest == nil && infoGame == nil && profileRequest == nil },
+                                   onJoin: completeJoin,
+                                   onRemembered: { poll.update(nearby.adverts) })
             } else {
                 resolveAndJoin(link)
             }
@@ -210,7 +210,7 @@ struct MainScreen: View {
         // game host and off a first launch nobody asked anything of yet.
         .onChange(of: isTopVisible, initial: true) { _, visible in
             if !visible {
-                cancelJoin()
+                joins.cancel()
                 poll.stop()
             }
             if visible {
@@ -256,7 +256,7 @@ struct MainScreen: View {
             try? await Task.sleep(for: .seconds(8))
             nearbySearchSettled = true
         }
-        .appSheet(item: $codeEntry) { entry in
+        .appSheet(item: $joins.codeEntry) { entry in
             CodeSheet(entry: entry) { resolveAndJoin($0, in: entry) }
         }
         .fullScreenCover(item: $scanRequest, onDismiss: {
@@ -380,11 +380,16 @@ struct MainScreen: View {
 
     // MARK: Join funnel
 
-    @MainActor
-    private func launchJoin(_ target: JoinOutcome) {
-        guard case .success(let game, let roomCode, let joinUrl) = target else { return }
-        cancelJoin()
-        if onJoin(game, roomCode, joinUrl) { successTick += 1 }
+    // A direct card tap supersedes any pending directory request.
+    private func completeJoin(_ target: JoinOutcome) {
+        joins.cancel()
+        switch target {
+        case .success(let game, let code, let url):
+            if onJoin(game, code, url) { successTick += 1 }
+        case .failure(let message):
+            errorTick += 1
+            if joins.codeEntry?.error == nil { messages.showToast(message) }
+        }
     }
 
     @MainActor
@@ -393,69 +398,14 @@ struct MainScreen: View {
         case .scan:
             scanRequest = ScanRequest(games: games)
         case .enterCode:
-            guard codeEntry == nil else { return }  // same double-tap guard as the chip
-            codeEntry = CodeEntry()
+            guard joins.codeEntry == nil else { return }  // same double-tap guard as the chip
+            joins.codeEntry = CodeEntry()
         }
     }
 
-    /// Typed codes, scans, Universal Links and rejoin taps carry raw input. Nearby
-    /// cards already have the relay's answer and pass their target straight to launchJoin.
-    @MainActor
     private func resolveAndJoin(_ raw: String, in entry: CodeEntry? = nil) {
-        cancelJoin()
-        joining = entry == nil
-        entry?.error = nil
-        entry?.loading = true
-        joinTask = Task { @MainActor in
-            let outcome = await resolveJoin(raw, games: games)
-            guard !Task.isCancelled, entry == nil || codeEntry === entry else { return }
-            entry?.loading = false
-            joining = false
-            switch outcome {
-            case .success:
-                codeEntry = nil
-                launchJoin(outcome)
-            case .failure(let message):
-                errorTick += 1
-                if let entry { entry.error = message } else { messages.showToast(message) }
-            }
-        }
+        joins.resolve(raw, games: games, in: entry, complete: completeJoin)
     }
-
-    /// A link the clip may have been reopened with rather than one the player just scanned
-    /// (`AppRouter.deepLinkIsRepeat`): joins only a room that is still there, and otherwise
-    /// stays home without a word, like Android's relaunch from recents. Nobody asked to
-    /// join, so "Room not found" would be noise — and for the same reason no joining cover
-    /// while it asks. A live room that answers late, or after the player opened something
-    /// over home, becomes the rejoin card instead: a game jumping in then would surprise.
-    private func joinIfLive(_ link: String, code: String) {
-        cancelJoin()
-        joinTask = Task { @MainActor in
-            let asked = ContinuousClock.now
-            let lookup = await RoomDirectory.lookup(code: code)
-            guard !Task.isCancelled, case .found = lookup else { return }
-            // A bare code resolves through this same answer (resolveJoin); asking the
-            // relay again would only repeat it.
-            let target = originlessCode(link) == nil ? JoinResolver.resolve(link, games: games)
-                                                     : resolveLookup(lookup, games: games)
-            let homeUntouched = scanRequest == nil && infoGame == nil && profileRequest == nil
-                && codeEntry == nil
-            if ContinuousClock.now - asked < .seconds(1) && homeUntouched {
-                launchJoin(target)
-            } else if case .success(let game, let roomCode, let joinUrl) = target {
-                RecentRoomStore.remember(game: game, joinUrl: joinUrl, roomCode: roomCode)
-                poll.update(nearby.adverts)
-            }
-        }
-    }
-
-    private func cancelJoin() {
-        joinTask?.cancel()
-        joinTask = nil
-        joining = false
-        codeEntry?.loading = false
-    }
-
 }
 
 // MARK: - Private types

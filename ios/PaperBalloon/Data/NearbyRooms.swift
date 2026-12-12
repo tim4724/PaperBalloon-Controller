@@ -125,7 +125,7 @@ struct NearbyRoom: Identifiable, Equatable {
     let roomCode: String
     let joinUrl: String
 
-    var id: String { joinUrl }
+    var id: String { roomCode }
 
     var target: JoinOutcome { .success(game: game, roomCode: roomCode, joinUrl: joinUrl) }
 
@@ -152,7 +152,7 @@ struct HomeRooms {
 func homeRooms(_ rooms: [NearbyRoom], rejoin: RecentRoom? = nil) -> HomeRooms {
     HomeRooms(rejoinAdvert: rooms.first { $0.isSameRoom(as: rejoin) },
               nearby: rooms.filter { !$0.isSameRoom(as: rejoin) }
-                  .sorted { ($0.label, $0.joinUrl) < ($1.label, $1.joinUrl) })
+                  .sorted { ($0.label, $0.joinUrl, $0.roomCode) < ($1.label, $1.joinUrl, $1.roomCode) })
 }
 
 /// The card an advertised room makes, from the relay's answer for its code — the answer
@@ -166,7 +166,7 @@ func homeRooms(_ rooms: [NearbyRoom], rejoin: RecentRoom? = nil) -> HomeRooms {
 /// to bounce back on `game_full`.
 func nearbyRoom(_ advert: NearbyAdvert, lookup: RoomLookup, games: [Game]) -> NearbyRoom? {
     guard lookup.hasSpace,
-          case .success(let game, let roomCode, let joinUrl) = resolveLookup(lookup, games: games)
+          case .success(let game, let roomCode, let joinUrl) = resolveLookup(lookup, code: advert.code, games: games)
     else { return nil }
     // A relayed record's instance name is the relaying phone's own, not the TV's.
     return NearbyRoom(label: advert.relayed ? "" : advert.label, game: game, roomCode: roomCode,
@@ -174,12 +174,11 @@ func nearbyRoom(_ advert: NearbyAdvert, lookup: RoomLookup, games: [Game]) -> Ne
 }
 
 extension NearbyRoom {
-    // Room code is the reliable identity, and a global one (the advertised URL and the one
-    // we joined with can differ in query/fragment); the URL match is the fallback for a
-    // code-less URL.
+    // Rooms can share a controller URL. Fall back to it only for a code-less rejoin.
     func isSameRoom(as recent: RecentRoom?) -> Bool {
         guard let recent else { return false }
-        return (!roomCode.isEmpty && roomCode == recent.roomCode) || joinUrl == recent.joinUrl
+        if recent.roomCode.isEmpty { return joinUrl == recent.joinUrl }
+        return roomCode == recent.roomCode
     }
 }
 
