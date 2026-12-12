@@ -68,12 +68,14 @@ struct MainScreen: View {
     @State private var window: CGSize = .zero
 
     @Environment(MessageCenter.self) private var messages
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.pbPalette) private var palette
 
     // MARK: Body
 
     var body: some View {
         let home = homeRooms(poll.rooms(games: games), rejoin: poll.rejoin)
+        let homeAnimation: Animation? = reduceMotion ? nil : .spring(duration: 0.45)
         ZStack(alignment: .bottom) {
             palette.background.ignoresSafeArea()
                 .onGeometryChange(for: CGSize.self) { proxy in
@@ -117,9 +119,9 @@ struct MainScreen: View {
                     SkyBackdrop(moving: isTopVisible && scanRequest == nil && infoGame == nil
                                 && profileRequest == nil && joins.codeEntry == nil && !joins.joining)
                 }
-                .animation(.spring(duration: 0.45), value: messages.gameEndBanner)
-                .animation(.spring(duration: 0.45), value: home.nearby.count)
-                .animation(.spring(duration: 0.45), value: poll.rejoin?.roomCode)
+                .animation(homeAnimation, value: messages.gameEndBanner)
+                .animation(homeAnimation, value: home.nearby.count)
+                .animation(homeAnimation, value: poll.rejoin?.roomCode)
             }
             // The dock sits in a bar at the bottom edge: the list scrolls under it, and
             // the content is inset so the last card stays reachable.

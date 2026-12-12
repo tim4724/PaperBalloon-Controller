@@ -24,6 +24,7 @@ struct SkyBackdrop: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.pbPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.displayScale) private var displayScale
 
     // Sky time runs only while the sky ticks and carries on from where it stopped, so the
@@ -117,11 +118,12 @@ struct SkyBackdrop: View {
     // Where it starts: x as a fraction of the width, y below the top of the screen.
     @State private var shootingFrom = CGPoint(x: .random(in: 0.05...0.45), y: .random(in: 20...120))
 
-    /// Read whenever `moving` or what's on screen changes (Android also holds still on a
-    /// low-RAM phone). Only while something that moves is on screen: the fleet, and at
-    /// night the stars.
+    // The enlarged navigation title occupies the fleet's usual space.
+    private var showFleet: Bool { !typeSize.isAccessibilitySize }
+
+    /// Only run while moving elements are visible.
     private var ticking: Bool {
-        moving && (fleetInView || scheme == .dark && starsInView)
+        moving && ((showFleet && fleetInView) || (scheme == .dark && starsInView))
             && !reduceMotion && !lowPower
     }
 
@@ -164,7 +166,7 @@ struct SkyBackdrop: View {
                                     y: Self.above + cloud.y)
                     }
                 }
-                ForEach(Self.fleet.indices, id: \.self) { i in
+                ForEach(showFleet ? Self.fleet.indices : 0..<0, id: \.self) { i in
                     let balloon = Self.fleet[i]
                     let balloonHeight = balloon.width / Self.balloonAspect
                     BalloonBob(art: balloonArt(i, colors: fleetColors[i], dark: dark), index: i,
@@ -234,7 +236,11 @@ struct SkyBackdrop: View {
                 .allowsHitTesting(false)
             }
             // In the content's own space: y 0 is the top of the content.
-            .background { WindowTaps { tapped(at: $0, width: width) } }
+            .background {
+                if showFleet && !reduceMotion {
+                    WindowTaps { tapped(at: $0, width: width) }
+                }
+            }
         }
         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY + Self.fleetReach > 0 } action: { fleetInView = $0 }
         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY + Self.starsReach > 0 } action: { starsInView = $0 }

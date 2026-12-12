@@ -11,6 +11,7 @@ struct GameInfoSheet: View {
     let landscape: Bool
     let onScan: () -> Void
     let onEnterCode: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @Environment(\.pbPalette) private var palette
 
@@ -85,7 +86,7 @@ struct GameInfoSheet: View {
 
     @ViewBuilder private var chips: some View {
         if !game.tvApps.isEmpty || game.displayHost != nil {
-            PlatformChips(game: game, stacked: landscape)
+            PlatformChips(game: game, stacked: landscape || typeSize.isAccessibilitySize)
         }
     }
 
@@ -112,6 +113,7 @@ struct GameInfoSheet: View {
     private func playersChip(_ range: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "person.2.fill")
+                .accessibilityLabel("Players")
                 .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(palette.onSurfaceVariant)
             Text(range)
@@ -205,6 +207,7 @@ private struct PlatformChips: View {
     private func chip(icon: String, label: String, dimmed: Bool = false) -> some View {
         let content = dimmed ? palette.onSurface.opacity(0.45) : palette.onSurface
         let glyph = Image(systemName: icon)
+            .accessibilityHidden(true)
             .font(.system(size: 17, weight: .medium))
             .foregroundStyle(content)
         let name = Text(label)
@@ -215,7 +218,7 @@ private struct PlatformChips: View {
                 // The end of the row is kept for the mark.
                 HStack(spacing: 10) {
                     glyph
-                    name.lineLimit(1)
+                    name.fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                 }
                 .padding(.vertical, 12)

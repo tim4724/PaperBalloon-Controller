@@ -6,6 +6,7 @@ struct HomeSectionTitle: View {
 
     var body: some View {
         Text(title)
+            .accessibilityAddTraits(.isHeader)
             .font(.title3.weight(.bold))
             .foregroundStyle(palette.onSurface)
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -10,9 +10,16 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 
 internal val CARD_PRESS_SPRING = spring<Float>(stiffness = Spring.StiffnessMediumLow)
+
+@Composable
+internal fun usesLargeText(): Boolean = LocalDensity.current.fontScale > 1.3f
 
 @Composable
 internal fun rememberPressScale(interaction: MutableInteractionSource, pressedScale: Float): State<Float> {
@@ -27,5 +34,5 @@ internal fun rememberPressScale(interaction: MutableInteractionSource, pressedSc
 // The heading each home section opens under.
 @Composable
 internal fun HomeSectionTitle(text: String) {
-  Text(text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+  Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
 }

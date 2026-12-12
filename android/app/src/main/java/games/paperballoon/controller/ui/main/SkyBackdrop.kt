@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -121,9 +122,10 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
   val fleetReach = statusTop + SKY_FLEET_REACH
   val reach = with(density) { (if (dark) maxOf(fleetReach, SKY_STARS_REACH) else fleetReach).toPx() }
   val inView by remember(reach) { derivedStateOf { scrolled() < reach } }
-  val alive = moving && inView
+  val reduceMotion = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f
+  val alive = moving && inView && !reduceMotion
   LaunchedEffect(alive) {
-    if (!alive || coroutineContext[MotionDurationScale]?.scaleFactor == 0f || skyHeldStill(context)) {
+    if (!alive || skyHeldStill(context)) {
       return@LaunchedEffect
     }
     val origin = withInfiniteAnimationFrameNanos { it } - (time * 1e9f).toLong()
@@ -154,6 +156,7 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
     var runTaps = 0
     var lastTap = 0L
     taps.collect { at ->
+      if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@collect
       // A balloon's target is its whole outline, widened to a fingertip for the small ones;
       // where two overlap, the nearer middle wins.
       val (i, center) = with(density) {

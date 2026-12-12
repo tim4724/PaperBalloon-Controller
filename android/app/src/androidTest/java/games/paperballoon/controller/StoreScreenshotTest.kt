@@ -119,6 +119,7 @@ class StoreScreenshotTest {
     // ---- Profile sheet: blank-name gating + persistence round-trip ----
     compose.onNodeWithText(PLAYER_NAME).performClick()
     waitForText(str(R.string.name))
+    compose.onNodeWithContentDescription(str(R.string.random_name)).assertIsDisplayed()
     val nameField = compose.onNode(hasSetTextAction())
     nameField.performTextClearance()
     compose.onNodeWithText(str(R.string.save)).assertIsNotEnabled()

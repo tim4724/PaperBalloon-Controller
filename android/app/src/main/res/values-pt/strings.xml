@@ -36,6 +36,8 @@
     <string name="join">Jogar</string>
     <string name="cancel">Cancelar</string>
 
+    <string name="random_name">Gerar um nome aleatório</string>
+    <string name="players">Jogadores</string>
     <string name="name">Nome</string>
     <string name="save">Salvar</string>
 

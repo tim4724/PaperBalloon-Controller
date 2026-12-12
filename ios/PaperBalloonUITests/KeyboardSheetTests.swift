@@ -12,6 +12,7 @@ final class KeyboardSheetTests: XCTestCase {
 
     func testOneDragDismissesCodeSheetAndKeyboard() {
         let title = app.enterPartialRoomCode("A3KX9")
+        XCTAssertEqual(app.textFields["Room code"].value as? String, "A3KX9")
         app.dismissWithOneDrag(from: title)
         XCTAssertTrue(app.buttons["Enter code manually"].firstMatch.isHittable)
     }
@@ -21,6 +22,7 @@ final class KeyboardSheetTests: XCTestCase {
         XCTAssertTrue(chip.waitForExistence(timeout: 10))
         chip.tap()
         let title = app.editNameWithoutSaving()
+        XCTAssertTrue(app.buttons["Generate a random name"].isHittable)
         app.dismissWithOneDrag(from: title)
         XCTAssertTrue(chip.isHittable)
     }

@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
@@ -31,6 +31,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
@@ -162,7 +163,10 @@ private fun NameField(
       IconButton(onClick = {
         val random = FunnyName.random()
         onName(TextFieldValue(random, TextRange(random.length)))
-      }) { Text("🎲") }
+      }) {
+        val action = stringResource(R.string.random_name)
+        Text("🎲", Modifier.clearAndSetSemantics { contentDescription = action })
+      }
     },
     // The compact layout drops the title, so the field names itself.
     modifier = modifier.semantics { contentDescription = label },
@@ -178,7 +182,7 @@ private fun SaveButton(
   Button(
     onClick = onSave,
     enabled = enabled,
-    modifier = modifier.height(52.dp),
+    modifier = modifier.heightIn(min = 52.dp),
   ) {
     Text(stringResource(R.string.save))
   }

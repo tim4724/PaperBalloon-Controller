@@ -133,7 +133,7 @@ fun GameInfoSheet(
     }
   }
   val play = @Composable {
-    if (game.tvApps.isNotEmpty() || game.displayHost != null) PlatformChips(game, stacked = wide)
+    if (game.tvApps.isNotEmpty() || game.displayHost != null) PlatformChips(game, stacked = wide || usesLargeText())
     if (game.isPlayable) {
       PlaySteps(game)
       JoinButtons(onScan = onScan, onEnterCode = onEnterCode)
@@ -289,7 +289,7 @@ private fun PlatformChip(
           label,
           style = MaterialTheme.typography.labelMedium,
           color = content,
-          maxLines = 1,
+          maxLines = if (usesLargeText()) Int.MAX_VALUE else 1,
           overflow = TextOverflow.Ellipsis,
         )
       }
@@ -355,7 +355,7 @@ private fun PlayersChip(range: String) {
   ) {
     Icon(
       painterResource(R.drawable.ic_people),
-      contentDescription = null,
+      contentDescription = stringResource(R.string.players),
       Modifier.size(20.dp),
       tint = MaterialTheme.colorScheme.onSurfaceVariant,
     )

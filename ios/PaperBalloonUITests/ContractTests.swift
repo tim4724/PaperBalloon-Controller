@@ -71,7 +71,7 @@ final class ContractTests: XCTestCase {
         web.buttons["gameEnded + leave"].tap()
         // The message first: it clears itself 5 s after the game ends, which awaitHome's
         // queries can outlast on a slow CI simulator. It only ever shows on home.
-        XCTAssertTrue(app.staticTexts["Room is full"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Room is full"].waitForExistence(timeout: 10))
         awaitHome()
     }
 

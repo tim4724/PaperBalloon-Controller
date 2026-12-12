@@ -53,7 +53,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -232,10 +234,13 @@ private fun RoomCard(
   val onCard = MaterialTheme.colorScheme.onSurface
   // "Wohnzimmer · Apple TV" — which box, on its own line. Either half may be missing.
   val locator = listOfNotNull(label.ifBlank { null }, deviceName(platform)).joinToString(" · ")
+  // The card and its Play button perform the same action. Announce it once.
+  val play = stringResource(R.string.join)
   Card(
     onClick = onClick,
     modifier = Modifier
       .fillMaxWidth()
+      .semantics { onClick(label = play, action = null) }
       .graphicsLayer { scaleX = scale; scaleY = scale }
       .background(MaterialTheme.colorScheme.glass, MaterialTheme.shapes.large),
     interactionSource = interaction,
@@ -256,7 +261,7 @@ private fun RoomCard(
           Text(
             cardTitle(title, roomCode, onCard.copy(alpha = 0.55f)),
             style = MaterialTheme.typography.titleMedium,
-            maxLines = 1,
+            maxLines = if (usesLargeText()) Int.MAX_VALUE else 2,
             overflow = TextOverflow.Ellipsis,
           )
           if (locator.isNotBlank()) {
@@ -264,7 +269,7 @@ private fun RoomCard(
               locator,
               style = MaterialTheme.typography.bodyMedium,
               color = onCard.copy(alpha = 0.72f),
-              maxLines = 1,
+              maxLines = if (usesLargeText()) Int.MAX_VALUE else 2,
               overflow = TextOverflow.Ellipsis,
             )
           }
@@ -279,7 +284,7 @@ private fun RoomCard(
 @Composable
 private fun PlayButton(primary: Boolean, onClick: () -> Unit) {
   val label = @Composable { Text(stringResource(R.string.join), style = MaterialTheme.typography.titleMedium) }
-  val modifier = Modifier.fillMaxWidth().height(48.dp)
+  val modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { }
   if (primary) {
     SunsetButton(onClick, modifier) { label() }
   } else {
@@ -389,7 +394,7 @@ private fun NearbyStatusCard(state: NearbyStatus, onAsk: () -> Unit, onOpenSetti
       Spacer(Modifier.height(8.dp))
       FilledTonalButton(
         onClick = if (denied) onOpenSettings else onAsk,
-        modifier = Modifier.fillMaxWidth().height(56.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
       ) {
         Text(
           stringResource(if (denied) R.string.nearby_denied else R.string.nearby_allow),

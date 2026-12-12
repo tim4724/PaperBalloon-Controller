@@ -112,9 +112,10 @@ struct ProfileSheet: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Generate a random name")
         }
         .padding(.horizontal, 16)
-        .frame(height: 52)
+        .frame(minHeight: 52)
         .frame(maxWidth: .infinity)
         .background(
             Color(uiColor: .tertiarySystemFill),

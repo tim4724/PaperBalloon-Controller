@@ -36,6 +36,8 @@
     <string name="join">Oyna</string>
     <string name="cancel">İptal</string>
 
+    <string name="random_name">Rastgele ad oluştur</string>
+    <string name="players">Oyuncular</string>
     <string name="name">İsim</string>
     <string name="save">Kaydet</string>
 

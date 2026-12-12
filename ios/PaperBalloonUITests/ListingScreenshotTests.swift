@@ -28,7 +28,7 @@ final class ListingScreenshotTests: XCTestCase {
     /// Home with a room on the TV nearby. Needs the script's nearby room up.
     func testHomeNearby() {
         let app = launch(dark: false, holdSearch: false)
-        let room = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", env["LISTING_ROOM"]!)).firstMatch
+        let room = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", env["LISTING_ROOM"]!)).firstMatch
         XCTAssertTrue(room.waitForExistence(timeout: 30))
         Thread.sleep(forTimeInterval: 3)  // the card's arrival, the balloons settling
         snap("home-nearby")

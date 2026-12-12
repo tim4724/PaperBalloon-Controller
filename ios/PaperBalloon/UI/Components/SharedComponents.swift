@@ -256,7 +256,7 @@ struct GameArt: View {
                 }
             }
             .clipped()
-            .accessibilityLabel(game.name)
+            .accessibilityHidden(true)
             // Not only while there is no image: a refreshed manifest can rename the art
             // under a card that keeps its identity.
             .task(id: game.art) {
@@ -313,6 +313,7 @@ struct GameIcon: View {
                     .frame(width: 48, height: 48)
             }
         }
+        .accessibilityHidden(true)
         // Re-read on every icon change: a card slot can switch games under the same view
         // (the rejoin card going from one room to another), and keeping a loaded image
         // would show the previous game's icon.
@@ -417,7 +418,8 @@ struct ScanButton: View {
                 .font(.pbTitleMedium)
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
-                .frame(height: 30)
+                .multilineTextAlignment(.center)
+                .frame(minHeight: 30)
         }
         .modifier(SunsetButton())
     }

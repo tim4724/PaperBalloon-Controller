@@ -87,6 +87,8 @@ private struct GameEndBanner: View {
                     }
             )
             .onTapGesture { onDismiss() }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction(.escape, onDismiss)
     }
 }
 
@@ -113,6 +115,7 @@ private struct RoomCard: View {
     let primary: Bool
     let onTap: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pbPalette) private var palette
 
     /// "Wohnzimmer · Apple TV" — which box, on its own line. Either half may be missing.
@@ -144,6 +147,11 @@ private struct RoomCard: View {
         .padding(14)
         .frame(maxWidth: .infinity)
         .modifier(CardGlass())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel([String(localized: "Play"), title, roomCode.map(String.init).joined(separator: " "), locator]
+            .filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { onTap() }
     }
 
     private var row: some View {
@@ -153,13 +161,13 @@ private struct RoomCard: View {
                 cardTitle(title, roomCode,
                           codeColor: palette.onSurface.opacity(0.55))
                     .font(.pbTitleMedium)
-                    .lineLimit(1)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                     .truncationMode(.tail)
                 if !locator.isEmpty {
                     Text(locator)
                         .font(.pbBodyMedium)
                         .opacity(0.72)
-                        .lineLimit(1)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                         .truncationMode(.tail)
                 }
             }

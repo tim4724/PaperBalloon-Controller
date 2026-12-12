@@ -27,6 +27,7 @@ struct CodeSheet: View {
     @State private var shakeWidth: CGFloat = 0
     @FocusState private var focused: Bool
     @Environment(\.pbPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -76,11 +77,13 @@ struct CodeSheet: View {
                 )
             }
         }
+        .accessibilityHidden(true)
         // The field the boxes stand for: over them, so a tap focuses it and a long press
         // offers Paste, but drawn clear, caret and all.
         .overlay {
             TextField("", text: $code)
                 .focused($focused)
+                .accessibilityLabel(String(localized: "Room code"))
                 // A Base58 code is not a word: ASCII layout, no capitalization,
                 // correction or predictions.
                 .keyboardType(.asciiCapable)
@@ -99,9 +102,6 @@ struct CodeSheet: View {
                 }
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(String(localized: "Room code"))
-        .accessibilityValue(shown)
     }
 
     private func accept(_ new: String) {
@@ -120,6 +120,7 @@ struct CodeSheet: View {
     }
 
     private func shake(_ width: CGFloat) {
+        guard !reduceMotion else { return }
         shakeWidth = width
         shakes += 1
     }
@@ -133,6 +134,7 @@ private struct CodeBox: View {
     let failed: Bool
 
     @Environment(\.pbPalette) private var palette
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -147,7 +149,9 @@ private struct CodeBox: View {
                     Text(String(character))
                         .font(.system(size: 28, weight: .semibold, design: .monospaced))
                         .foregroundStyle(palette.onSurface)
-                        .transition(.scale(scale: 0.4).combined(with: .opacity))
+                        .transition(reduceMotion ? .identity : .scale(scale: 0.4).combined(with: .opacity))
+                } else if active && reduceMotion {
+                    Capsule().fill(palette.primary).frame(width: 2, height: 26)
                 } else if active {
                     PhaseAnimator([true, false]) { on in
                         Capsule()
@@ -157,7 +161,7 @@ private struct CodeBox: View {
                     } animation: { _ in .easeInOut(duration: 0.45) }
                 }
             }
-            .animation(.spring(response: 0.3, dampingFraction: 0.55), value: character)
+            .animation(reduceMotion ? nil : .spring(response: 0.3, dampingFraction: 0.55), value: character)
             .animation(.easeOut(duration: 0.15), value: active)
             .animation(.easeOut(duration: 0.15), value: failed)
     }

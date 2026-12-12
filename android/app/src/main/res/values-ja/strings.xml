@@ -37,6 +37,8 @@
     <string name="join">プレイ</string>
     <string name="cancel">キャンセル</string>
 
+    <string name="random_name">ランダムな名前を生成</string>
+    <string name="players">プレイヤー数</string>
     <string name="name">名前</string>
     <string name="save">保存</string>
 

@@ -32,6 +32,7 @@ struct GameCatalog: View {
 private struct GameCard: View {
     let game: Game
     let onTap: () -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @Environment(\.pbPalette) private var palette
 
@@ -46,6 +47,12 @@ private struct GameCard: View {
         return items
     }
 
+    private func layout(horizontalSpacing: CGFloat, verticalSpacing: CGFloat) -> AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: verticalSpacing))
+            : AnyLayout(HStackLayout(spacing: horizontalSpacing))
+    }
+
     var body: some View {
         Button(action: onTap) {
             VStack(alignment: .leading, spacing: 0) {
@@ -54,12 +61,14 @@ private struct GameCard: View {
                     .frame(maxWidth: .infinity)
 
                 VStack(alignment: .leading, spacing: 6) {
-                    HStack(spacing: 10) {
-                        HStack(spacing: 8) {
+                    let titleLayout = layout(horizontalSpacing: 10, verticalSpacing: 6)
+                    titleLayout {
+                        let nameLayout = layout(horizontalSpacing: 8, verticalSpacing: 6)
+                        nameLayout {
                             Text(game.name)
                                 .font(.title3.weight(.semibold))
                                 .foregroundStyle(palette.onSurface)
-                                .lineLimit(1)
+                                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                             StatusTag(game: game)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -68,6 +77,7 @@ private struct GameCard: View {
                         if let range = game.playersRange {
                             HStack(spacing: 6) {
                                 Image(systemName: "person.2")
+                                    .accessibilityLabel("Players")
                                     .font(.system(size: 14, weight: .medium))
                                 Text(range)
                                     .font(.subheadline.weight(.medium))
@@ -77,14 +87,16 @@ private struct GameCard: View {
                     }
                     let places = meta
                     if !places.isEmpty {
-                        HStack(spacing: 14) {
+                        let placesLayout = layout(horizontalSpacing: 14, verticalSpacing: 4)
+                        placesLayout {
                             ForEach(places.indices, id: \.self) { i in
                                 HStack(spacing: 5) {
                                     Image(systemName: places[i].icon)
+                                        .accessibilityHidden(true)
                                         .font(.system(size: 12, weight: .medium))
                                     Text(places[i].label)
                                         .font(.subheadline)
-                                        .lineLimit(1)
+                                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                                 }
                             }
                         }

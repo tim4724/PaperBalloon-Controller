@@ -388,11 +388,14 @@ fun MainScreen(
       }
       // The list frosts under a panel behind the dock; the list's trailing spacer keeps the
       // last card reachable.
-      val bottomInset = with(LocalDensity.current) { stableScreenInsets.getBottom(this).toDp() }
+      // The scan button can grow when its localized label wraps at large font scales.
+      val dockHeight = with(LocalDensity.current) {
+        if (dockHeightPx > 0) dockHeightPx.toDp() else stableScreenInsets.getBottom(this).toDp() + 68.dp
+      }
       DockPanel(
         list = listLayer,
         scrolled = { scroll.value - band.offset },
-        modifier = Modifier.align(Alignment.BottomCenter).height(bottomInset + 12.dp + 56.dp + DOCK_PANEL_ABOVE),
+        modifier = Modifier.align(Alignment.BottomCenter).height(dockHeight + DOCK_PANEL_ABOVE),
       )
       JoinButtons(
         onScan = { showScanner = true },

@@ -94,9 +94,8 @@ class BaselineProfileGenerator {
       device.executeShellCommand("cmd uimode night no")
       pressHome()
       startActivityAndWait()
-      // The catalog's HexStacker card, by its description: the nearby room (a HexStacker
-      // one) shows the name as text too, and pushes the card's own title under the dock.
-      val hexStacker = By.desc("HexStacker")
+      // The nearby room can show the same name and push this title below the dock.
+      val hexStacker = By.res("catalog-hexstacker")
       device.await(hexStacker, 10_000)
 
       // The nearby room's card, by the code the relay gave it, once discovery and the relay

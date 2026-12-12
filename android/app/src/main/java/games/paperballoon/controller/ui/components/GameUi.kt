@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -81,7 +81,7 @@ fun PlayerChip(name: String, onClick: () -> Unit, modifier: Modifier = Modifier)
     contentColor = MaterialTheme.colorScheme.onSurface,
   ) {
     Row(
-      Modifier.height(44.dp).padding(start = 8.dp, end = 16.dp),
+      Modifier.heightIn(min = 44.dp).padding(start = 8.dp, end = 16.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -256,7 +256,7 @@ fun GameArt(game: Game, modifier: Modifier = Modifier) = GameArt(game, rememberA
 fun GameArt(game: Game, art: Art?, modifier: Modifier = Modifier) {
   Box(modifier.background(MaterialTheme.colorScheme.surfaceVariant)) {
     if (art != null) {
-      Image(art.image, contentDescription = game.name, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+      Image(art.image, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     } else {
       Box(
         Modifier.fillMaxSize().background(
@@ -376,7 +376,7 @@ fun JoinButtons(onScan: () -> Unit, onEnterCode: () -> Unit, modifier: Modifier 
 /** The one primary action: scan. The lead of JoinButtons. */
 @Composable
 fun ScanButton(onScan: () -> Unit, modifier: Modifier = Modifier) {
-  SunsetButton(onScan, modifier.height(56.dp)) {
+  SunsetButton(onScan, modifier.heightIn(min = 56.dp)) {
     Icon(painterResource(R.drawable.ic_qr_scan), contentDescription = null, Modifier.size(22.dp))
     Spacer(Modifier.width(10.dp))
     Text(stringResource(R.string.scan_code), style = MaterialTheme.typography.titleMedium)

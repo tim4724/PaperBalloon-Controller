@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,6 +33,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -42,6 +44,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -86,7 +89,9 @@ fun CodeSheet(
   val shake = remember { Animatable(0f) }
   val scope = rememberCoroutineScope()
   val density = LocalDensity.current
+  val reduceMotion = scope.coroutineContext[MotionDurationScale]?.scaleFactor == 0f
   fun nudge(width: Dp) {
+    if (reduceMotion) return
     scope.launch { shake.shake(with(density) { width.toPx() }) }
   }
   LaunchedEffect(error) {
@@ -142,7 +147,9 @@ fun CodeSheet(
           .semantics { contentDescription = label },
         decorationBox = { field ->
           Box {
-            CodeBoxes(code, active = focused && !loading, failed = error != null)
+            Box(Modifier.clearAndSetSemantics { }) {
+              CodeBoxes(code, active = focused && !loading, failed = error != null)
+            }
             // The real field, drawn clear: it takes the input, the boxes show it.
             Box(Modifier.alpha(0f)) { field() }
           }
@@ -157,7 +164,7 @@ fun CodeSheet(
           stringResource(R.string.code_hint),
           style = style,
           color = color,
-          modifier = Modifier.alpha(if (loading || error != null) 0f else 1f),
+          modifier = if (loading || error != null) Modifier.alpha(0f).clearAndSetSemantics { } else Modifier,
         )
         if (loading) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -202,7 +209,7 @@ private fun CodeBox(character: Char?, active: Boolean, failed: Boolean, modifier
     label = "codeBoxBorder",
   )
   Box(
-    modifier.height(58.dp).background(scheme.surfaceContainerHighest, shape).border(2.dp, border, shape),
+    modifier.heightIn(min = 58.dp).background(scheme.surfaceContainerHighest, shape).border(2.dp, border, shape),
     contentAlignment = Alignment.Center,
   ) {
     if (character != null) {
@@ -232,6 +239,7 @@ private fun Caret() {
   // frame it is up; a toggle redraws it only when it flips.
   var on by remember { mutableStateOf(true) }
   LaunchedEffect(Unit) {
+    if (coroutineContext[MotionDurationScale]?.scaleFactor == 0f) return@LaunchedEffect
     while (true) {
       delay(CARET_BLINK_MS)
       on = !on

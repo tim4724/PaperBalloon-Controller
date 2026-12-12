@@ -8,6 +8,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -39,8 +40,11 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.testTagsAsResourceId
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -151,6 +155,8 @@ private fun GameCard(
     onClick = open,
     modifier = modifier
       .fillMaxWidth()
+      .semantics { testTagsAsResourceId = true }
+      .testTag("catalog-${game.id}")
       .tapThroughSlowList(slowList) { currentOpen() }
       .graphicsLayer {
         val cardScale = minOf(scale, tapScale.value)
@@ -195,7 +201,7 @@ private fun GameCard(
             game.name,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
+            maxLines = if (usesLargeText()) Int.MAX_VALUE else 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
           )
@@ -204,7 +210,7 @@ private fun GameCard(
         // "1–8" with the person glyph standing in for the word "players" (Game.playersRange).
         game.playersRange?.let { range ->
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(painterResource(R.drawable.ic_people), contentDescription = null, Modifier.size(18.dp), tint = muted)
+            Icon(painterResource(R.drawable.ic_people), contentDescription = stringResource(R.string.players), Modifier.size(18.dp), tint = muted)
             Text(range, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = muted)
           }
         }
@@ -218,12 +224,9 @@ private fun GameCard(
         game.displayHost?.let { add(R.drawable.ic_globe to it) }
       }
       if (meta.isNotEmpty()) {
-        // No weights: each place is measured at its natural width in turn, so only the
-        // last (the host) is cut, and only when the row is full. Equal weights cut a host
-        // that fit.
-        Row(
+        FlowRow(
           Modifier.padding(top = 6.dp),
-          verticalAlignment = Alignment.CenterVertically,
+          verticalArrangement = Arrangement.spacedBy(4.dp),
           horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
           meta.forEach { (icon, label) ->
@@ -236,7 +239,7 @@ private fun GameCard(
                 label,
                 style = MaterialTheme.typography.bodyMedium,
                 color = muted,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
               )
             }

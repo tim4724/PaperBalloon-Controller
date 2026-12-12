@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -71,7 +72,7 @@ fun ServerUnreachableRetry(
       textAlign = TextAlign.Center,
     )
     Spacer(Modifier.height(24.dp))
-    Button(onClick = onRetry, modifier = Modifier.height(52.dp)) {
+    Button(onClick = onRetry, modifier = Modifier.heightIn(min = 52.dp)) {
       Text(stringResource(R.string.action_retry), style = MaterialTheme.typography.titleMedium)
     }
   }

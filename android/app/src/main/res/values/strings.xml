@@ -40,6 +40,8 @@
     <string name="cancel">Cancel</string>
 
     <!-- Profile -->
+    <string name="random_name">Generate a random name</string>
+    <string name="players">Players</string>
     <string name="name">Name</string>
     <string name="save">Save</string>
 
