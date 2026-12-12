@@ -79,6 +79,21 @@ import XCTest
         XCTAssertNil(RecentRoomStore.current())
     }
 
+    func testMembershipRefreshDropsClearedRoomWithoutDiscoveryChanges() async {
+        let url = "https://demo.paperballoon.games/ABCDEF"
+        RecentRoomStore.remember(game: .syntheticLauncher, joinUrl: url, roomCode: "ABCDEF")
+        let poll = HomeRoomPoll(membershipInterval: .milliseconds(50)) { _ in
+            .found(url: url, clients: 1, maxClients: 4)
+        }
+        defer { poll.stop(); RecentRoomStore.clear() }
+        poll.update([])
+        let visible = NSPredicate { _, _ in poll.rejoin?.roomCode == "ABCDEF" }
+        await fulfillment(of: [expectation(for: visible, evaluatedWith: nil)], timeout: 3)
+        RecentRoomStore.clear()
+        let gone = NSPredicate { _, _ in poll.rejoin == nil }
+        await fulfillment(of: [expectation(for: gone, evaluatedWith: nil)], timeout: 3)
+    }
+
     func testDiscoveryChangesShareOutstandingAndFreshAnswers() async {
         let started = expectation(description: "first lookup started")
         var release: CheckedContinuation<Void, Never>?

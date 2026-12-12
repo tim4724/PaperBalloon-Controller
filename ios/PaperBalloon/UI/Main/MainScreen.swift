@@ -235,13 +235,8 @@ struct MainScreen: View {
             if isTopVisible && lanAsked { nearby.start() }
         }
         .task(id: isTopVisible ? nearby.adverts : nil) {
-            guard isTopVisible else { return }
-            // Refresh membership for the linger window and the recent-room TTL.
-            // Each code keeps its own probe across label or membership changes.
-            while !Task.isCancelled {
-                poll.update(nearby.adverts)
-                do { try await Task.sleep(for: roomPollInterval) } catch { return }
-            }
+            guard isTopVisible, !Task.isCancelled else { return }
+            poll.update(nearby.adverts)
         }
         .onDisappear { poll.stop() }
         // Keyed on the LAN too: Wi-Fi coming back restarts the grace period, so the slot
@@ -255,7 +250,7 @@ struct MainScreen: View {
             // grace period ran out first.
             if UserDefaults.standard.bool(forKey: "uitest.holdSearch") { return }
             #endif
-            try? await Task.sleep(for: .seconds(8))
+            do { try await Task.sleep(for: .seconds(8)) } catch { return }
             nearbySearchSettled = true
         }
         .keyboardSheet(item: $joins.codeEntry) { entry in
