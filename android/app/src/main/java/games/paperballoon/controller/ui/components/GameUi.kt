@@ -66,7 +66,6 @@ import games.paperballoon.controller.theme.onBetaTag
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 // The tappable player identity in the home header: a frosted pill over the sky, like
@@ -110,7 +109,7 @@ fun PlayerChip(name: String, onClick: () -> Unit, modifier: Modifier = Modifier)
 private const val MAX_ART_WIDTH = 1280
 private const val MAX_ART_HEIGHT = 720
 
-/** How long a failed decode is remembered before it is tried again. */
+/** Cooldown between separate requests for unavailable artwork. */
 private const val ART_RETRY_MS = 60_000L
 
 /**
@@ -123,16 +122,8 @@ class Art(val image: ImageBitmap, val rowLuminance: FloatArray)
 const val ART_LUMINANCE_ROWS = 16
 
 /**
- * Process-wide memoized decode of artwork, keyed by manifest art path. Decoding runs
- * off the main thread, so opening a sheet never decodes mid-animation, and a path
- * that FAILS is remembered for [ART_RETRY_MS] — otherwise every composable showing a
- * game whose art this build didn't ship (and whose download failed) re-probes assets,
- * disk and network. After that it is tried again, so a download that failed offline
- * isn't missing for the rest of the process.
- * Follows iOS's ArtCache (UI/Components/SharedComponents.swift), minus its
- * in-flight coalescing: two composables wanting the same path at the same moment
- * would each decode it. Only reachable in the window before the first decode
- * memoizes, and the cost is one wasted decode, so it doesn't earn a task map.
+ * Cache decoded images by manifest path. A miss shows the placeholder until a later
+ * request, with a cooldown so opening several views cannot hammer an offline server.
  */
 private object ArtCache {
   private val images = ConcurrentHashMap<String, Art>()
@@ -187,23 +178,13 @@ private fun rowLuminance(bitmap: Bitmap): FloatArray {
   }
 }
 
-/**
- * The decoded [Art] for a manifest path: null until decoded. One that can't be is tried
- * again every [ART_RETRY_MS] while it's shown.
- */
+/** Read once per path. Leave undecodable files in the URL cache until the manifest changes. */
 @Composable
 fun rememberArt(path: String?): Art? {
   val context = LocalContext.current
   val art by produceState(initialValue = path?.let(ArtCache::cached), path) {
-    if (path == null) {
-      value = null
-      return@produceState
-    }
-    while (true) {
-      value = ArtCache.load(context, path)
-      if (value != null) return@produceState
-      delay(ART_RETRY_MS)
-    }
+    value = path?.let(ArtCache::cached)
+    if (path != null && value == null) value = ArtCache.load(context, path)
   }
   return art
 }

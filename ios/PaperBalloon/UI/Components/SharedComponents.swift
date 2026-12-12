@@ -108,13 +108,11 @@ struct JoiningCover: View {
 /// the bundled copy when one ships (assets are flattened into the bundle root, so
 /// lookup uses lastPathComponent only), else the ArtworkCache copy downloaded from
 /// the manifest URL. Both lookups key on the URL/name, never on content, so a
-/// changed image must ship under a new file name — see ArtworkCache.
+/// changed image must ship under a new file name (see README).
 enum ArtCache {
     private static let lock = NSLock()
     private static var images: [String: UIImage] = [:]
-    /// When each path failed. A failure is remembered for `retryAfter`, so the views
-    /// waiting on it don't each re-probe the bundle, the disk and the network; after that
-    /// it is tried again, so a download that failed offline isn't missing for good.
+    /// A cooldown for new requests. A visible placeholder never polls for artwork.
     private static var failures: [String: Date] = [:]
     private static let retryAfter: TimeInterval = 60
     private static var inFlight: [String: Task<UIImage?, Never>] = [:]
@@ -151,18 +149,6 @@ enum ArtCache {
             return await pending.value
         }
         return locked { images[path] }
-    }
-
-    /// `uiImage(forArt:)` until it decodes or the caller's task ends, tried again every
-    /// `retryAfter`; `onMiss` hears of each try that failed.
-    @MainActor
-    static func uiImageRetrying(forArt path: String, onMiss: () -> Void = {}) async -> UIImage? {
-        while !Task.isCancelled {
-            if let image = await uiImage(forArt: path) { return image }
-            onMiss()
-            try? await Task.sleep(for: .seconds(retryAfter))
-        }
-        return nil
     }
 
     /// Fire-and-forget decodes for every game's art. Called at scene connect so the
@@ -263,8 +249,10 @@ struct GameArt: View {
                 decodeFailed = false
                 guard let art = game.art else { image = nil; return }
                 if let cached = ArtCache.cached(forArt: art) { image = cached; return }
-                image = await ArtCache.uiImageRetrying(forArt: art) { decodeFailed = true }
-                decodeFailed = image == nil
+                let loaded = await ArtCache.uiImage(forArt: art)
+                guard !Task.isCancelled else { return }
+                image = loaded
+                decodeFailed = loaded == nil
             }
     }
 
@@ -320,7 +308,9 @@ struct GameIcon: View {
         .task(id: game.icon) {
             guard let icon = game.icon else { image = nil; return }
             image = ArtCache.cached(forArt: icon)
-            if image == nil { image = await ArtCache.uiImageRetrying(forArt: icon) }
+            guard image == nil else { return }
+            let loaded = await ArtCache.uiImage(forArt: icon)
+            if !Task.isCancelled { image = loaded }
         }
     }
 }

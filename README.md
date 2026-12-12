@@ -138,9 +138,12 @@ are never bundled, so a changed trailer only needs a `?v=` bump once the new
 file is live.
 
 For remote media, both apps share concurrent requests for the same file.
-Each image is limited to 8 MiB and each trailer to 64 MiB. A failed download
-leaves the fallback art in place. The next cache initialization removes
-partial files left behind by a terminated app.
+Each image is limited to 8 MiB and each trailer to 64 MiB. Missing covers
+use a gradient, missing icons use a TV symbol, and failed trailers leave
+the cover visible. Artwork never retries on a timer. A later view can retry
+a failed download after a minute. A decode failure keeps the cached file
+so the same URL is not downloaded repeatedly. The next cache initialization
+removes partial files left behind by a terminated app.
 
 Encode covers with
 

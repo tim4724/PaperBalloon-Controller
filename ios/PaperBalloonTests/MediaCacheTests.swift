@@ -70,6 +70,10 @@ final class MediaCacheTests: XCTestCase {
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), [file.lastPathComponent])
         await cache.prune(keeping: [url])
         XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        // A cache hit must return the same file without a second request.
+        let cached = await cache.fetch(url)
+        XCTAssertEqual(cached, file)
+        XCTAssertEqual(MediaProtocol.lock.withLock { MediaProtocol.requests[url] }, 1)
         await cache.prune(keeping: [])
         XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
     }

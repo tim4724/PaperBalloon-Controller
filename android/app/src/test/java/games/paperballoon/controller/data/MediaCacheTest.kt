@@ -66,6 +66,9 @@ class MediaCacheTest {
         assertEquals(listOf(cached), dir.listFiles()?.toList())
         cache.prune(root, listOf(url))
         assertTrue(cached.exists())
+        // A cache hit must work even after the server shuts down.
+        server.close()
+        assertEquals(cached, cache.fetch(root, url))
         cache.prune(root, emptyList())
         assertFalse(cached.exists())
       }
