@@ -29,7 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -44,8 +44,8 @@ import games.paperballoon.controller.data.FunnyName
 import games.paperballoon.controller.data.Profile
 import games.paperballoon.controller.ui.components.KeyboardSheet
 
-/** Below this screen height the keyboard leaves too little room to stack — see [ProfileSheet]. */
-private const val COMPACT_HEIGHT_BREAKPOINT = 480
+/** Below this window height the keyboard leaves too little room to stack — see [ProfileSheet]. */
+private val COMPACT_HEIGHT_BREAKPOINT = 480.dp
 
 /**
  * Name-only identity sheet. The primary button stays disabled until a non-blank
@@ -75,18 +75,7 @@ fun ProfileSheet(
   // itself, and a String field would put it at the start.
   var name by remember { mutableStateOf(TextFieldValue(initial.name, TextRange(initial.name.length))) }
 
-  // Latched at first composition, and that matters: switching layout swaps the field
-  // to a different structural parent, which destroys and rebuilds it and takes the
-  // focus with it — the keyboard opens and shuts again. (movableContentOf doesn't
-  // rescue it; it carries remembered state, not focus.) So this must never change
-  // while the sheet is up. Reading LocalConfiguration live would: the game host
-  // handles orientation itself rather than being recreated (see AndroidManifest), so
-  // a game turning the screen mid-rename would flip this under the player's finger.
-  //
-  // The breakpoint stands in for "a phone in landscape", the only case short enough
-  // that the keyboard crowds out the stacked layout. Tablets keep the roomy one.
-  val screenHeightDp = LocalConfiguration.current.screenHeightDp
-  val compact = remember { screenHeightDp < COMPACT_HEIGHT_BREAKPOINT }
+  val compact = LocalWindowInfo.current.containerDpSize.height < COMPACT_HEIGHT_BREAKPOINT
 
   // Set by Save; read once the sheet has slid out, so a save and a dismissal both get
   // to play the slide-out before the caller tears the sheet down.
@@ -119,23 +108,21 @@ fun ProfileSheet(
     ) {
       if (!compact) Text(stringResource(R.string.name), style = MaterialTheme.typography.titleLarge)
 
-      if (compact) {
-        Row(
-          horizontalArrangement = Arrangement.spacedBy(8.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          // A filled circle at the Save button's height, so the row's two controls read
-          // as a pair — a bare glyph looked a size smaller than the pill beside it.
+      // Keep the field in the same Row as the window resizes so it retains focus
+      // and the keyboard stays open when the buttons move.
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        if (compact) {
           FilledTonalIconButton(onClick = close, modifier = Modifier.size(52.dp)) {
             Icon(Icons.Default.Close, contentDescription = stringResource(R.string.cancel))
           }
-          NameField(name, { name = it }, save, Modifier.weight(1f).focusRequester(focus))
-          SaveButton(name.text.isNotBlank(), save)
         }
-      } else {
-        NameField(name, { name = it }, save, Modifier.fillMaxWidth().focusRequester(focus))
-        SaveButton(name.text.isNotBlank(), save, Modifier.fillMaxWidth())
+        NameField(name, { name = it }, save, Modifier.weight(1f).focusRequester(focus))
+        if (compact) SaveButton(name.text.isNotBlank(), save)
       }
+      if (!compact) SaveButton(name.text.isNotBlank(), save, Modifier.fillMaxWidth())
     }
   }
 }

@@ -74,11 +74,11 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -138,8 +138,8 @@ fun MainScreen(
   // across, where Android 16+ ignores the portrait request (a tablet, a foldable held
   // open) — not a phone's half of split-screen, wider than tall but a phone's width. iOS
   // matches on the open iPhone Duo.
-  val configuration = LocalConfiguration.current
-  val wide = configuration.screenWidthDp >= 600 && configuration.screenWidthDp > configuration.screenHeightDp
+  val window = LocalWindowInfo.current.containerDpSize
+  val wide = window.width >= 600.dp && window.width > window.height
   // Config-aware resources for string lookups in callbacks (context.getString on
   // LocalContext.current is flagged by lint as not tracking config changes).
   val resources = LocalResources.current
@@ -466,7 +466,7 @@ fun MainScreen(
   for (sheet in infoSheets) key(sheet) {
     GameInfoSheet(
       game = sheet.game,
-      wide = wide,
+      maxWidth = if (wide) window.width - 32.dp else null,
       onDismiss = { infoSheets -= sheet },
       onScan = { infoSheets = emptyList(); showScanner = true },
       onEnterCode = { infoSheets = emptyList(); joins.openCodeEntry() },

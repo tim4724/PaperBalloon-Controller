@@ -65,7 +65,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionOnScreen
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -76,6 +75,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
@@ -109,11 +109,12 @@ import kotlinx.coroutines.launch
 @Composable
 fun GameInfoSheet(
   game: Game,
-  wide: Boolean,
+  maxWidth: Dp?,
   onDismiss: () -> Unit,
   onScan: () -> Unit,
   onEnterCode: () -> Unit,
 ) {
+  val wide = maxWidth != null
   val header = @Composable {
     Row(verticalAlignment = Alignment.CenterVertically) {
       Text(
@@ -144,7 +145,6 @@ fun GameInfoSheet(
   // Wider than tall (a tablet, an unfolded foldable turned), the phone's stack is too tall:
   // the trailer goes beside one column holding the rest, half and half, on a sheet in
   // home's 16dp margins so the trailer stays about a poster wide. iOS matches.
-  val maxWidth = if (wide) LocalConfiguration.current.screenWidthDp.dp - 32.dp else null
   AppSheet(onDismiss = onDismiss, maxWidth = maxWidth) {
     if (wide) {
       Row(padding, horizontalArrangement = Arrangement.spacedBy(20.dp)) {

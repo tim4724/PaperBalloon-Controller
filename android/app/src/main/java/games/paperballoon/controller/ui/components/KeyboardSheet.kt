@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.imeAnimationSource
 import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.navigationBarsIgnoringVisibility
 import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -180,11 +181,12 @@ fun KeyboardSheet(
         color = color ?: Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onSurface,
       ) {
-        // Ignoring visibility: the bar a game hides is hidden on this window too, but a
-        // padding that came and went with it would move the sheet.
+        // In a short window the controls sit at the top, below any visible system
+        // bars and camera cutout. Bottom sheets reserve the navigation bar even
+        // when hidden so the keyboard revealing it does not shift the sheet.
         Box(
           (if (color == null) Modifier.background(MaterialTheme.colorScheme.sheetGlass) else Modifier)
-            .then(if (fullHeight) Modifier else Modifier.windowInsetsPadding(nav)),
+            .windowInsetsPadding(if (fullHeight) WindowInsets.safeDrawing.only(WindowInsetsSides.Top) else nav),
         ) { content(close) }
       }
     }
