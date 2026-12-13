@@ -9,19 +9,10 @@ hardened top-level web view, full-screen with no launcher chrome over it. Read `
 
 ## Build & run
 
-```sh
-# Android
-git submodule update --init third_party/zxing-cpp             # once per checkout (zxing-cpp is built from source)
-cd android
-echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties   # once per checkout
-./gradlew assembleDebug
-adb install -r --user current app/build/outputs/apk/debug/app-debug.apk
-
-# iOS (Xcode project is generated, not committed)
-cd ios
-xcodegen generate    # brew install xcodegen, once
-open PaperBalloon.xcodeproj
-```
+See [Building](README.md#building) and [Running tests](README.md#running-tests)
+for commands and prerequisites. Initialize the zxing-cpp submodule even for
+Android unit tests. Run `xcodegen generate` from `ios/` after adding, removing
+or renaming sources or resources.
 
 Android: minSdk 24 / target 37, applicationId and namespace both
 `games.paperballoon.controller`. iOS: 17+, bundle id `games.paperballoon.controller`, no

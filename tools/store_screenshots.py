@@ -244,8 +244,14 @@ def capture_duo(xctestrun, locales, room_for):
 # ---- Android -----------------------------------------------------------------------
 
 def sdk():
-    props = (ROOT / 'android/local.properties').read_text()
-    return Path(re.search(r'^sdk\.dir=(.+)$', props, re.M).group(1).strip())
+    props = ROOT / 'android/local.properties'
+    if props.is_file():
+        match = re.search(r'^sdk\.dir[ \t]*=(.*)$', props.read_text(), re.M)
+        if match and match.group(1).strip():
+            return Path(match.group(1).strip())
+    if home := os.environ.get('ANDROID_HOME'):
+        return Path(home)
+    sys.exit('Set ANDROID_HOME or specify sdk.dir in android/local.properties.')
 
 
 def free_emulator_port():
@@ -261,11 +267,12 @@ def free_emulator_port():
 
 
 def capture_android(locales, room_for):
+    android_sdk = sdk()
     port = free_emulator_port()
     serial = f'emulator-{port}'
-    adb = [str(sdk() / 'platform-tools/adb'), '-s', serial]
+    adb = [str(android_sdk / 'platform-tools/adb'), '-s', serial]
     print(f'Android: booting ci_api35 as {serial}')
-    emulator = subprocess.Popen([str(sdk() / 'emulator/emulator'), '-avd', 'ci_api35', '-port', str(port), '-read-only',
+    emulator = subprocess.Popen([str(android_sdk / 'emulator/emulator'), '-avd', 'ci_api35', '-port', str(port), '-read-only',
                                  '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot'],
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:

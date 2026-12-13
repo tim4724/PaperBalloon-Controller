@@ -66,18 +66,32 @@ bridge. The store screenshots come out of UI tests too, run on a Mac by
 
 ## Building
 
-Android: open `android/` in Android Studio, or
+### Android
+
+Initialize the QR decoder once per checkout, including for unit tests.
 
 ```sh
-git submodule update --init third_party/zxing-cpp             # once per checkout
+git submodule update --init third_party/zxing-cpp
+```
+
+Open `android/` in Android Studio or use the Gradle wrapper. Check the
+[CI workflow](.github/workflows/checks.yml) for the JDK version and the
+[app build file](android/app/build.gradle.kts) for the Android SDK and NDK
+versions. For command-line builds, set `ANDROID_HOME` to your SDK directory or use Android Studio’s
+`sdk.dir` in `android/local.properties`.
+
+```sh
 cd android
-echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties   # once per checkout
-./gradlew assembleDebug
+export ANDROID_HOME="${ANDROID_HOME:-$HOME/Library/Android/sdk}"  # macOS default
+./gradlew :app:assembleDebug
 adb install -r --user current app/build/outputs/apk/debug/app-debug.apk
 ```
 
-iOS: the Xcode project is generated, not committed. The simulator has no
-camera, so there you join by typing the room code.
+### iOS
+
+Generate the Xcode project with XcodeGen. The [iOS workflow](.github/workflows/store-screenshots-ios.yml)
+shows the Xcode version used in CI. The simulator has no camera, so join
+by typing the room code.
 
 ```sh
 cd ios
