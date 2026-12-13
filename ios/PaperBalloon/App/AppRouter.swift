@@ -71,12 +71,15 @@ enum Route: Hashable {
         // banner in the home rejoin slot, not a bottom overlay. (A load failure isn't a
         // session end: the host shows a retry overlay in place.)
         pop()
-        // A room that's gone can't be rejoined — drop the saved room now so the home
-        // rejoin card clears immediately instead of lingering until the liveness poll's
-        // relay record independently catches up (10s + relay lag). Nor can a full one
-        // that turned this player away: the relay holds no slot for them, or it would
-        // have taken them back into it.
-        if reason == "room_not_found" || reason == "game_full" { RecentRoomStore.clear() }
+        // A full room turned this player away: the relay holds no slot for them, or it
+        // would have taken them back, so drop the rejoin card. Any other end but a
+        // replace is the room being over: its cards go now, not when the relay's record
+        // catches up (10s + relay lag), which may still list it as joinable.
+        switch reason {
+        case "game_full": RecentRoomStore.clear()
+        case "replaced": break
+        default: RecentRoomStore.end()
+        }
         messages.showGameEndBanner(gameEndMessage(reason))
     }
 }

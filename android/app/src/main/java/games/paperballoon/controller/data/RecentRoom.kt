@@ -21,7 +21,12 @@ object RecentRoomStore {
   private var savedAt = 0L
   private var inRoom = false
 
+  /** Rooms whose game said they were over. The relay can list a room for a while after
+   * that, so home keeps these codes' cards off rather than wait for it. */
+  private val endedCodes = mutableSetOf<String>()
+
   fun remember(game: Game, joinUrl: String, roomCode: String) {
+    endedCodes.remove(roomCode)
     room = RecentRoom(game, joinUrl, roomCode, title = null, platform = devicePlatform(joinUrl))
     savedAt = System.currentTimeMillis()
   }
@@ -61,4 +66,11 @@ object RecentRoomStore {
   fun clear() {
     room = null
   }
+
+  fun end() {
+    room?.roomCode?.takeIf { it.isNotEmpty() }?.let { endedCodes.add(it) }
+    room = null
+  }
+
+  fun isEnded(code: String): Boolean = code in endedCodes
 }

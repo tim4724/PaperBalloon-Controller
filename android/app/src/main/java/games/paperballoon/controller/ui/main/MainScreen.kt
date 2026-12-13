@@ -122,7 +122,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.collectLatest
 
 @Composable
-fun MainScreen(
+internal fun MainScreen(
   deepLink: String?,
   consumeDeepLink: (String) -> Boolean,
   onJoin: (JoinOutcome.Success) -> Boolean,
@@ -133,6 +133,9 @@ fun MainScreen(
   gameEndBanner: String?,
   onDismissGameEndBanner: () -> Unit,
   onBarIcons: (BarIcons) -> Unit,
+  // Owned above the nav entry, which a pushed game host disposes: home's cards must
+  // still be there when the player comes back.
+  poll: HomeRoomPoll,
 ) {
   val context = LocalContext.current
   // Home goes two posters across when the window is wider than tall and 600dp or more
@@ -190,7 +193,6 @@ fun MainScreen(
     BuildConfig.BUILD_TYPE == "instrumented" &&
       context.findActivity()?.intent?.getBooleanExtra("uitest.holdSearch", false) == true
   }
-  val poll = remember { HomeRoomPoll() }
   LaunchedEffect(lifecycleOwner) {
     if (holdSearch) return@LaunchedEffect
     // A quick rejoin and exit can keep home STARTED through both transitions.
@@ -203,7 +205,7 @@ fun MainScreen(
           while (poll.update(current, this)) delay(ROOM_POLL_MS)
         }
       } finally {
-        poll.stop()
+        poll.pause()
       }
     }
   }

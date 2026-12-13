@@ -85,7 +85,54 @@ class RoomDiscoveryTest {
       assertTrue(poll.update(listOf(tv), this))
       assertTrue(poll.update(emptyList(), this)) // The advert still has a grace period.
     } finally {
-      poll.stop()
+      poll.pause()
+      RecentRoomStore.clear()
+    }
+  }
+
+  @Test
+  fun pauseKeepsCardsAndResumeProbesAgain() = runBlocking {
+    var calls = 0
+    val poll = HomeRoomPoll { code -> calls++; RoomLookup.Found("https://demo.paperballoon.games/$code") }
+    try {
+      poll.update(listOf(NearbyAdvert("TV", "ABCDEF", false)), this)
+      yield()
+      poll.pause()
+      assertEquals(listOf("TV"), poll.rooms(emptyList()).map { it.label })
+      // Discovery restarts empty; the room stays and is probed again.
+      assertTrue(poll.update(emptyList(), this))
+      assertEquals(listOf("TV"), poll.rooms(emptyList()).map { it.label })
+      yield()
+      assertEquals(2, calls)
+    } finally {
+      poll.pause()
+    }
+  }
+
+  @Test
+  fun endedRoomLeavesHomeUntilJoinedAgain() = runBlocking {
+    val code = "ABCDEF"
+    val url = "https://demo.paperballoon.games/$code"
+    val game = (JoinResolver.resolve(url, emptyList()) as JoinOutcome.Success).game
+    val tv = NearbyAdvert("TV", code, false)
+    // The relay still lists the room as joinable.
+    val poll = HomeRoomPoll { RoomLookup.Found(url) }
+    try {
+      RecentRoomStore.remember(game, url, code)
+      RecentRoomStore.end()
+      // Ending a second room keeps the first one ended.
+      RecentRoomStore.remember(game, url, "QRSTUV")
+      RecentRoomStore.end()
+      assertFalse(poll.update(listOf(tv, tv.copy(code = "QRSTUV")), this))
+      yield()
+      assertNull(poll.rejoin)
+      assertTrue(poll.rooms(emptyList()).isEmpty())
+      RecentRoomStore.remember(game, url, code)
+      assertTrue(poll.update(listOf(tv), this))
+      yield()
+      assertEquals(code, poll.rejoin?.roomCode)
+    } finally {
+      poll.pause()
       RecentRoomStore.clear()
     }
   }
@@ -116,7 +163,7 @@ class RoomDiscoveryTest {
       assertEquals(setOf("", "Other"), poll.rooms(emptyList()).map { it.label }.toSet())
       assertEquals(listOf("ABCDEF", "UVWXYZ"), calls)
     } finally {
-      poll.stop()
+      poll.pause()
     }
   }
 

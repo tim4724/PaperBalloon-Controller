@@ -116,6 +116,11 @@ private let advertLingerSeconds: TimeInterval = 90
         held = held.filter { now.timeIntervalSince($0.value.seen) <= advertLingerSeconds }
         return held.values.map(\.advert)
     }
+
+    /// Moves every sighting later by `interval`, so time with discovery off doesn't count.
+    func postpone(by interval: TimeInterval) {
+        held = held.mapValues { ($0.advert, $0.seen.addingTimeInterval(interval)) }
+    }
 }
 
 /// An advertisement whose code resolved, through the relay, to a real join target.

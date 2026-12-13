@@ -85,13 +85,53 @@ import XCTest
         let poll = HomeRoomPoll(membershipInterval: .milliseconds(50)) { _ in
             .found(url: url, clients: 1, maxClients: 4)
         }
-        defer { poll.stop(); RecentRoomStore.clear() }
+        defer { poll.pause(); RecentRoomStore.clear() }
         poll.update([])
         let visible = NSPredicate { _, _ in poll.rejoin?.roomCode == "ABCDEF" }
         await fulfillment(of: [expectation(for: visible, evaluatedWith: nil)], timeout: 3)
         RecentRoomStore.clear()
         let gone = NSPredicate { _, _ in poll.rejoin == nil }
         await fulfillment(of: [expectation(for: gone, evaluatedWith: nil)], timeout: 3)
+    }
+
+    func testPauseKeepsCardsAndResumeProbesAgain() async {
+        var calls = 0
+        let poll = HomeRoomPoll { code in
+            calls += 1
+            return .found(url: "https://demo.paperballoon.games/\(code)", clients: 1, maxClients: 4)
+        }
+        defer { poll.pause() }
+        poll.update([NearbyAdvert(label: "TV", code: "ABCDEF", relayed: false)])
+        let visible = NSPredicate { _, _ in poll.rooms(games: []).map(\.label) == ["TV"] }
+        await fulfillment(of: [expectation(for: visible, evaluatedWith: nil)], timeout: 3)
+        poll.pause()
+        XCTAssertEqual(poll.rooms(games: []).map(\.label), ["TV"])
+        // The browser restarts empty; the room stays and is probed again.
+        poll.update([])
+        XCTAssertEqual(poll.rooms(games: []).map(\.label), ["TV"])
+        let probed = NSPredicate { _, _ in calls == 2 }
+        await fulfillment(of: [expectation(for: probed, evaluatedWith: nil)], timeout: 3)
+    }
+
+    func testEndedRoomLeavesHomeUntilJoinedAgain() async {
+        let url = "https://demo.paperballoon.games/ABCDEF"
+        let tv = NearbyAdvert(label: "TV", code: "ABCDEF", relayed: false)
+        // The relay still lists the room as joinable.
+        let poll = HomeRoomPoll { _ in .found(url: url, clients: 1, maxClients: 4) }
+        defer { poll.pause(); RecentRoomStore.clear() }
+        RecentRoomStore.remember(game: .syntheticLauncher, joinUrl: url, roomCode: "ABCDEF")
+        RecentRoomStore.end()
+        // Ending a second room keeps the first one ended.
+        RecentRoomStore.remember(game: .syntheticLauncher, joinUrl: url, roomCode: "QRSTUV")
+        RecentRoomStore.end()
+        poll.update([tv, NearbyAdvert(label: "Other", code: "QRSTUV", relayed: false)])
+        try? await Task.sleep(for: .milliseconds(100))
+        XCTAssertNil(poll.rejoin)
+        XCTAssertTrue(poll.rooms(games: []).isEmpty)
+        RecentRoomStore.remember(game: .syntheticLauncher, joinUrl: url, roomCode: "ABCDEF")
+        poll.update([tv])
+        let back = NSPredicate { _, _ in poll.rejoin?.roomCode == "ABCDEF" }
+        await fulfillment(of: [expectation(for: back, evaluatedWith: nil)], timeout: 3)
     }
 
     func testDiscoveryChangesShareOutstandingAndFreshAnswers() async {
@@ -105,7 +145,7 @@ import XCTest
             }
             return .found(url: "https://demo.paperballoon.games/\(code)", clients: 1, maxClients: 4)
         }
-        defer { poll.stop() }
+        defer { poll.pause() }
         let phone = NearbyAdvert(label: "Phone", code: "ABCDEF", relayed: true)
         let tv = NearbyAdvert(label: "TV", code: phone.code, relayed: false)
         let other = NearbyAdvert(label: "Other", code: "UVWXYZ", relayed: false)

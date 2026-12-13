@@ -168,8 +168,12 @@ struct RecentRoom: Equatable {
     private static var room: RecentRoom?
     private static var savedAt = Date.distantPast
     private static var inRoom = false
+    /// Rooms whose game said they were over. The relay can list a room for a while
+    /// after that, so home keeps these codes' cards off rather than wait for it.
+    private static var endedCodes: Set<String> = []
 
     static func remember(game: Game, joinUrl: String, roomCode: String) {
+        endedCodes.remove(roomCode)
         room = RecentRoom(game: game, joinUrl: joinUrl, roomCode: roomCode,
                           title: nil, platform: devicePlatform(fromUrl: joinUrl))
         savedAt = Date()
@@ -212,5 +216,14 @@ struct RecentRoom: Equatable {
 
     static func clear() {
         room = nil
+    }
+
+    static func end() {
+        if let code = room?.roomCode, !code.isEmpty { endedCodes.insert(code) }
+        room = nil
+    }
+
+    static func isEnded(_ code: String) -> Bool {
+        endedCodes.contains(code)
     }
 }

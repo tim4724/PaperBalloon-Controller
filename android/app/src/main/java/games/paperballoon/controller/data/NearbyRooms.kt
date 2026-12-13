@@ -113,6 +113,11 @@ class AdvertLinger {
     held.values.removeAll { now - it.second > ADVERT_LINGER_MS }
     return held.values.map { it.first }
   }
+
+  /** Moves every sighting later by [ms], so time with discovery off doesn't count. */
+  fun postpone(ms: Long) {
+    held.replaceAll { _, (advert, seen) -> advert to seen + ms }
+  }
 }
 
 /** An advertisement whose code resolved, through the relay, to a real join target. */

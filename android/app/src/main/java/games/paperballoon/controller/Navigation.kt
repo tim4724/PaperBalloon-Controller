@@ -38,6 +38,7 @@ import games.paperballoon.controller.ui.components.themeBarIcons
 import games.paperballoon.controller.ui.game.GameHostScreen
 import games.paperballoon.controller.ui.legal.LegalLinks
 import games.paperballoon.controller.ui.legal.WebDocScreen
+import games.paperballoon.controller.ui.main.HomeRoomPoll
 import games.paperballoon.controller.ui.main.MainScreen
 import java.util.UUID
 import kotlinx.coroutines.delay
@@ -69,6 +70,9 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
   // shows it as a banner in the home rejoin slot (survives the pop because it lives
   // here, above the destroyed GameHost entry).
   var gameEndBanner by remember { mutableStateOf<String?>(null) }
+  // Home's room cards, kept here for the same reason: they must survive the Main entry
+  // being disposed under a game host (iOS: MainScreen's @State).
+  val homeRoomPoll = remember { HomeRoomPoll() }
   // Auto-dismiss lives HERE, not in the banner composable: pushing GameHost disposes
   // the Main entry (cancelling any view-scoped timer) without clearing the state, and
   // a banner from a session the player already moved past must not greet the next
@@ -183,6 +187,7 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
           gameEndBanner = gameEndBanner,
           onDismissGameEndBanner = { gameEndBanner = null },
           onBarIcons = { mainBars = it },
+          poll = homeRoomPoll,
         )
       }
       entry<About> { key ->
@@ -230,12 +235,15 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
           // session end: the host shows a retry overlay in place, not a pop.)
           onGameEnd = { reason ->
             pop(key)
-            // A room that's gone can't be rejoined — drop the saved room now so the
-            // home rejoin card clears immediately instead of lingering until the
-            // liveness poll's relay record independently catches up (10s + relay lag).
-            // Nor can a full one that turned this player away: the relay holds no slot
-            // for them, or it would have taken them back into it.
-            if (reason == "room_not_found" || reason == "game_full") RecentRoomStore.clear()
+            // A full room turned this player away: the relay holds no slot for them, or
+            // it would have taken them back, so drop the rejoin card. Any other end but a
+            // replace is the room being over: its cards go now, not when the relay's
+            // record catches up (10s + relay lag), which may still list it as joinable.
+            when (reason) {
+              "game_full" -> RecentRoomStore.clear()
+              "replaced" -> {}
+              else -> RecentRoomStore.end()
+            }
             gameEndBanner = resources.getString(gameEndMessage(reason))
           },
         )

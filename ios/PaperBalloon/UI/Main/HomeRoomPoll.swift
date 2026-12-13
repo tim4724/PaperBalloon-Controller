@@ -12,6 +12,7 @@ import Observation
     private var answers: [String: RoomLookup] = [:]
     private var held: [NearbyAdvert] = []
     private var recent: RecentRoom?
+    @ObservationIgnored private var pausedAt: Date?
 
     init(membershipInterval: Duration = roomPollInterval,
          lookup: @escaping (String) async -> RoomLookup = RoomDirectory.lookup) {
@@ -19,20 +20,31 @@ import Observation
         self.lookup = lookup
     }
 
+    // An ended room leaves on the first frame back, before `update` runs.
     var rejoin: RecentRoom? {
-        guard let recent, answers[recent.roomCode]?.hasSpace == true else { return nil }
+        guard let recent, !RecentRoomStore.isEnded(recent.roomCode),
+              answers[recent.roomCode]?.hasSpace == true else { return nil }
         return recent
     }
 
     func rooms(games: [Game]) -> [NearbyRoom] {
         held.compactMap { advert in
-            answers[advert.code].flatMap { nearbyRoom(advert, lookup: $0, games: games) }
+            guard !RecentRoomStore.isEnded(advert.code) else { return nil }
+            return answers[advert.code].flatMap { nearbyRoom(advert, lookup: $0, games: games) }
         }
     }
 
     func update(_ adverts: [NearbyAdvert]) {
+        // The browser was off, not the rooms: the pause doesn't count against their
+        // grace period.
+        if let pausedAt {
+            linger.postpone(by: Date().timeIntervalSince(pausedAt))
+            self.pausedAt = nil
+        }
         // Dictionary order can change even when every advert is unchanged.
-        let next = linger.hold(adverts).sorted { $0.code < $1.code }
+        let next = linger.hold(adverts)
+            .filter { !RecentRoomStore.isEnded($0.code) }
+            .sorted { $0.code < $1.code }
         if held != next { held = next }
         let remembered = RecentRoomStore.current().flatMap { $0.roomCode.isEmpty ? nil : $0 }
         if recent != remembered { recent = remembered }
@@ -40,6 +52,9 @@ import Observation
         if let recent { codes.insert(recent.roomCode) }
         for code in Set(jobs.keys).subtracting(codes) {
             jobs.removeValue(forKey: code)?.cancel()
+        }
+        // Not keyed on jobs: a pause cancels them all but keeps the answers.
+        for code in Set(answers.keys).subtracting(codes) {
             answers.removeValue(forKey: code)
         }
         for code in codes.subtracting(jobs.keys) {
@@ -69,13 +84,13 @@ import Observation
         }
     }
 
-    func stop() {
+    /// Stops polling but keeps the cards, so leaving for a game and coming back shows
+    /// home as it was. The next `update` probes every room again.
+    func pause() {
         membership?.cancel()
         membership = nil
         for job in jobs.values { job.cancel() }
         jobs.removeAll()
-        answers.removeAll()
-        held = []
-        recent = nil
+        if pausedAt == nil { pausedAt = Date() }
     }
 }

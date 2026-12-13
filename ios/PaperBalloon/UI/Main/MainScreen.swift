@@ -199,7 +199,7 @@ struct MainScreen: View {
         .onChange(of: isTopVisible, initial: true) { _, visible in
             if !visible {
                 joins.cancel()
-                poll.stop()
+                poll.pause()
             }
             if visible {
                 // Re-read the profile on pop-back: a rename inside the game host writes
@@ -224,7 +224,7 @@ struct MainScreen: View {
             guard isTopVisible, !Task.isCancelled else { return }
             poll.update(nearby.adverts)
         }
-        .onDisappear { poll.stop() }
+        .onDisappear { poll.pause() }
         // Keyed on the LAN too: Wi-Fi coming back restarts the grace period, so the slot
         // reads "Searching…" again instead of a stale instant "No rooms found".
         .task(id: [lanAsked, lan.hasLan]) {

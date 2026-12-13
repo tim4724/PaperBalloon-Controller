@@ -1,5 +1,6 @@
 package games.paperballoon.controller.ui.main
 
+import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -27,23 +28,33 @@ internal class HomeRoomPoll(private val lookup: suspend (String) -> RoomLookup =
   private val answers = mutableStateMapOf<String, RoomLookup>()
   private var held by mutableStateOf(emptyList<NearbyAdvert>())
   private var recent by mutableStateOf<RecentRoom?>(null)
+  private var pausedAt: Long? = null
 
-  val rejoin: RecentRoom? get() = recent?.takeIf { answers[it.roomCode]?.hasSpace == true }
+  // An ended room leaves on the first frame back, before [update] runs.
+  val rejoin: RecentRoom?
+    get() = recent?.takeIf {
+      !RecentRoomStore.isEnded(it.roomCode) && answers[it.roomCode]?.hasSpace == true
+    }
 
   fun rooms(games: List<Game>): List<NearbyRoom> = held.mapNotNull { advert ->
+    if (RecentRoomStore.isEnded(advert.code)) return@mapNotNull null
     answers[advert.code]?.let { nearbyRoom(advert, it, games) }
   }
 
   /** Return true while a held advert or remembered room could expire without a discovery event. */
   fun update(adverts: List<NearbyAdvert>, scope: CoroutineScope): Boolean {
-    held = linger.hold(adverts)
+    // Discovery was off, not the rooms: the pause doesn't count against their grace period.
+    pausedAt?.let {
+      linger.postpone(SystemClock.elapsedRealtime() - it)
+      pausedAt = null
+    }
+    held = linger.hold(adverts).filterNot { RecentRoomStore.isEnded(it.code) }
     recent = RecentRoomStore.current()?.takeIf { it.roomCode.isNotEmpty() }
     val codes = held.mapTo(mutableSetOf()) { it.code }
     recent?.let { codes.add(it.roomCode) }
-    for (code in jobs.keys - codes) {
-      jobs.remove(code)?.cancel()
-      answers.remove(code)
-    }
+    for (code in jobs.keys - codes) jobs.remove(code)?.cancel()
+    // Not keyed on jobs: a pause cancels them all but keeps the answers.
+    for (code in answers.keys - codes) answers.remove(code)
     for (code in codes - jobs.keys) {
       jobs[code] = scope.launch {
         while (true) {
@@ -58,11 +69,13 @@ internal class HomeRoomPoll(private val lookup: suspend (String) -> RoomLookup =
     return codes.isNotEmpty()
   }
 
-  fun stop() {
+  /**
+   * Stops polling but keeps the cards, so leaving for a game and coming back shows home
+   * as it was. The next [update] probes every room again.
+   */
+  fun pause() {
     jobs.values.forEach { it.cancel() }
     jobs.clear()
-    answers.clear()
-    held = emptyList()
-    recent = null
+    if (pausedAt == null) pausedAt = SystemClock.elapsedRealtime()
   }
 }
