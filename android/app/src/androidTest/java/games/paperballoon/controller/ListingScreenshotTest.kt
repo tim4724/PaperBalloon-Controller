@@ -2,8 +2,6 @@ package games.paperballoon.controller
 
 import android.content.res.Configuration
 import android.net.Uri
-import android.net.nsd.NsdManager
-import android.net.nsd.NsdServiceInfo
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -11,7 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
-import java.net.ServerSocket
+import games.paperballoon.controller.testing.advertiseRoom
 import java.util.Locale
 import org.junit.Assume.assumeTrue
 import org.junit.Before
@@ -70,9 +68,9 @@ class ListingScreenshotTest {
     Thread.sleep(1_000)
     applyDemoStatusBar()
     ActivityScenario.launch(MainActivity::class.java).use {
-      waitForText("HexStacker")
+      compose.waitForText("HexStacker")
       compose.onNodeWithText("HexStacker").performClick()
-      waitForText(str(R.string.play_step_scan))
+      compose.waitForText(str(R.string.play_step_scan))
       // The trailer starts after a delay on the compose clock, which Thread.sleep
       // alone doesn't advance.
       repeat(16) {
@@ -96,22 +94,7 @@ class ListingScreenshotTest {
   /** Home with a room on the TV nearby, advertised as a display would (CONTRACT §8). */
   private fun homeNearby() {
     val label = Uri.decode(args.getString("listingRoomLabel")!!)
-    val nsd = appContext.getSystemService(NsdManager::class.java)
-    val socket = ServerSocket(0)
-    val advert = NsdServiceInfo().apply {
-      serviceName = "$label · Paper Balloon"
-      serviceType = "_paperballoon._tcp."
-      port = socket.localPort
-      setAttribute("c", args.getString("listingRoomCode")!!)
-    }
-    val registration = object : NsdManager.RegistrationListener {
-      override fun onServiceRegistered(info: NsdServiceInfo) {}
-      override fun onRegistrationFailed(info: NsdServiceInfo, errorCode: Int) {}
-      override fun onServiceUnregistered(info: NsdServiceInfo) {}
-      override fun onUnregistrationFailed(info: NsdServiceInfo, errorCode: Int) {}
-    }
-    nsd.registerService(advert, NsdManager.PROTOCOL_DNS_SD, registration)
-    try {
+    advertiseRoom(appContext, label, args.getString("listingRoomCode")!!).use {
       applyDemoStatusBar()
       ActivityScenario.launch(MainActivity::class.java).use {
         compose.waitUntil(timeoutMillis = 30_000) {
@@ -123,20 +106,10 @@ class ListingScreenshotTest {
         }
         compose.screenshot(SHOT_DIR, "home-nearby")
       }
-    } finally {
-      nsd.unregisterService(registration)
-      socket.close()
-    }
-  }
-
-  private fun waitForText(text: String) {
-    compose.waitUntil(timeoutMillis = 10_000) {
-      compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
   }
 
   private companion object {
     const val SHOT_DIR = "paperballoon-listing"
-    const val TINY_TRACK_URL = "https://tinytrack.paperballoon.games/A3KX9p?scenario=lobby-host&color=0"
   }
 }

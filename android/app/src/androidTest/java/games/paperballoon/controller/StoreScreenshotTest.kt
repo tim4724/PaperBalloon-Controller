@@ -95,7 +95,7 @@ class StoreScreenshotTest {
 
   private fun walkHomeFlow(suffix: String) {
     // ---- Home: catalog, tags, join dock, profile chip ----
-    waitForText("HexStacker")
+    compose.waitForText("HexStacker")
     compose.onNodeWithText(str(R.string.nearby_searching)).assertIsDisplayed()
     screenshot("01-home-$suffix")
     compose.onNodeWithText(str(R.string.app_name)).assertIsDisplayed()
@@ -111,7 +111,7 @@ class StoreScreenshotTest {
     // ---- Game info sheet: manifest copy + join actions for the live game ----
     compose.onNodeWithText("HexStacker").performClick()
     // Waits key on the sheet's own copy: the home card shows the players count too.
-    waitForText(str(R.string.play_step_scan))
+    compose.waitForText(str(R.string.play_step_scan))
     // The numeric players chip, rendered from the manifest counts (HexStacker is 1–8).
     compose.onAllNodesWithText(PLAYERS_RANGE).onFirst().assertExists()
     // The sheet carries the same join row as the home dock behind it: Scan code as text,
@@ -127,7 +127,7 @@ class StoreScreenshotTest {
 
     // ---- Profile sheet: blank-name gating + persistence round-trip ----
     compose.onNodeWithText(PLAYER_NAME).performClick()
-    waitForText(str(R.string.name))
+    compose.waitForText(str(R.string.name))
     compose.onNodeWithContentDescription(str(R.string.random_name)).assertIsDisplayed()
     val nameField = compose.onNode(hasSetTextAction())
     nameField.performTextClearance()
@@ -142,7 +142,7 @@ class StoreScreenshotTest {
 
     // ---- Manual code entry: one character short, as the sixth submits (no relay dependency) ----
     compose.onNodeWithContentDescription(str(R.string.enter_code_manually)).performClick()
-    waitForText(str(R.string.enter_room_code))
+    compose.waitForText(str(R.string.enter_room_code))
     compose.onNode(hasSetTextAction()).performTextInput(ROOM_CODE.dropLast(1))
     compose.onNodeWithText(str(R.string.code_hint)).assertIsDisplayed()
     // Still deterministic after the discovery grace period and on networks with live rooms.
@@ -155,7 +155,7 @@ class StoreScreenshotTest {
 
     // ---- About: legal hub reachable, version label present ----
     compose.onNodeWithContentDescription(str(R.string.about)).performClick()
-    waitForText(str(R.string.privacy_policy))
+    compose.waitForText(str(R.string.privacy_policy))
     compose.onNodeWithText(str(R.string.imprint)).assertIsDisplayed()
     compose.onNodeWithText(str(R.string.open_source_licenses)).assertIsDisplayed()
     compose.onNodeWithText(str(R.string.version_label, BuildConfig.VERSION_NAME)).assertIsDisplayed()
@@ -172,12 +172,6 @@ class StoreScreenshotTest {
           view.hasWindowFocus() && ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
         }
       }
-    }
-  }
-
-  private fun waitForText(text: String) {
-    compose.waitUntil(timeoutMillis = 10_000) {
-      compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
   }
 
@@ -200,8 +194,5 @@ class StoreScreenshotTest {
     // the production bundle): renders the playing screen with a stubbed connection.
     const val IN_GAME_URL =
       "https://hexstacker.com/$ROOM_CODE?scenario=playing&name=$PLAYER_NAME&color=0"
-    // Tiny Track's own harness (TestHarness.js): the lobby's car picker, landscape-only.
-    const val TINY_TRACK_URL =
-      "https://tinytrack.paperballoon.games/$ROOM_CODE?scenario=lobby-host&color=0"
   }
 }

@@ -65,12 +65,12 @@
     { "old": "", "new": "A3KX9pq", "reject": true },
     { "old": "A3", "new": "A3KX9pq", "reject": true },
     { "old": "", "new": "A3K X9p", "reject": true },
-    { "old": "", "new": "A3KX9p", "reject": true }
+    { "old": "", "new": "A3\u212AX9p", "reject": true, "note": "Kelvin sign, not K" }
   ],
   "originlessCode": [
     { "input": "A3KX9pq", "code": null },
     { "input": "A3KX0p", "code": null },
-    { "input": "A3KX9p", "code": null },
+    { "input": "A3\u212AX9p", "code": null, "note": "Kelvin sign, not K" },
     { "input": "not a link", "code": null },
     { "input": "", "code": null },
     { "input": "A3KX9p", "code": "A3KX9p" },

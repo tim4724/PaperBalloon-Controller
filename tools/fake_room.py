@@ -8,17 +8,17 @@
     uv run tools/fake_room.py                      # "Living Room", Apple TV
     uv run tools/fake_room.py "Wohnzimmer" androidtv
 
-Creates a real room on the HexStacker relay with the display's controller-URL template
-(CONTRACT §6) — the launchers resolve an advertised code there and drop it otherwise —
-then advertises its code over DNS-SD (§8) with macOS's dns-sd. Press Enter or Ctrl-C to
-stop: the advertisement is withdrawn with a goodbye and the room is closed.
+Creates a real room on the relay with the display's controller-URL template (CONTRACT §6)
+— the launchers resolve an advertised code there and drop it otherwise — then advertises
+its code over DNS-SD (§8) with macOS's dns-sd. Press Enter or Ctrl-C to stop: the
+advertisement is withdrawn with a goodbye and the room is closed.
 Joining from a phone loads the main-branch controller page, which waits for a display that
 never sends anything.
 """
 import asyncio, json, ssl, subprocess, sys, uuid
 import certifi, websockets
 
-RELAY = 'wss://ws.hexstacker.com'
+RELAY = 'wss://ws.paperballoon.games'
 # As the native displays send it, but pointing at the main-branch deployment.
 TEMPLATE = 'https://main.hexstacker.com/{room}?pbp=%s#{instance}'
 

@@ -1,7 +1,5 @@
 package games.paperballoon.controller.baselineprofile
 
-import android.net.nsd.NsdManager
-import android.net.nsd.NsdServiceInfo
 import android.os.Build
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
@@ -13,6 +11,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
 import games.paperballoon.controller.testing.RelayRoom
+import games.paperballoon.controller.testing.advertiseRoom
 import org.junit.After
 import org.junit.Before
 import org.junit.Rule
@@ -187,11 +186,9 @@ private fun UiDevice.awaitGone(selector: BySelector, timeout: Long = 5_000) =
  */
 private class FakeRoom(shell: UiDevice) : AutoCloseable {
   private val context = InstrumentationRegistry.getInstrumentation().context
-  private val nsd = context.getSystemService(NsdManager::class.java)
   private val room: RelayRoom
   val code: String
-  private val info: NsdServiceInfo
-  private var advert: NsdManager.RegistrationListener? = null
+  private var advert: AutoCloseable? = null
 
   init {
     // Below API 37 home asks before it looks for rooms (a stored opt-in, not the permission).
@@ -200,12 +197,6 @@ private class FakeRoom(shell: UiDevice) : AutoCloseable {
     shell.executeShellCommand("pm grant ${context.packageName} android.permission.ACCESS_LOCAL_NETWORK")
     room = RelayRoom("https://main.hexstacker.com/{room}?pbp=tvos#{instance}")
     code = room.code
-    info = NsdServiceInfo().apply {
-      serviceName = "Living Room · Paper Balloon"
-      serviceType = "_paperballoon._tcp"
-      port = 9
-      setAttribute("c", code)
-    }
   }
 
   /**
@@ -214,16 +205,11 @@ private class FakeRoom(shell: UiDevice) : AutoCloseable {
    * one advert for the whole run drops out of its cache after a few minutes, card and all.
    */
   fun advertise() {
-    advert = object : NsdManager.RegistrationListener {
-      override fun onServiceRegistered(info: NsdServiceInfo) = Unit
-      override fun onRegistrationFailed(info: NsdServiceInfo, error: Int) = Unit
-      override fun onServiceUnregistered(info: NsdServiceInfo) = Unit
-      override fun onUnregistrationFailed(info: NsdServiceInfo, error: Int) = Unit
-    }.also { nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, it) }
+    advert = advertiseRoom(context, "Living Room", code)
   }
 
   fun withdraw() {
-    advert?.let(nsd::unregisterService)
+    advert?.close()
     advert = null
   }
 

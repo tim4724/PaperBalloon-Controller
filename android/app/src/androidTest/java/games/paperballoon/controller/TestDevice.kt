@@ -37,6 +37,9 @@ internal const val PLAYER_NAME = "Alex"
  */
 internal const val CONTRACT_PAGE = "https://test.paperballoon.games/PBTEST"
 
+/** Tiny Track's own harness (TestHarness.js): the lobby's car picker, landscape-only. */
+internal const val TINY_TRACK_URL = "https://tinytrack.paperballoon.games/A3KX9p?scenario=lobby-host&color=0"
+
 private const val PAGE_LOAD_TIMEOUT = 30_000L
 
 /** Opens [CONTRACT_PAGE] the way an App Link does and runs [body] once its script is up. */
@@ -159,6 +162,12 @@ internal fun ComposeTestRule.inGamePage(url: String, landscape: Boolean = false,
       }
     }
     body()
+  }
+}
+
+internal fun ComposeTestRule.waitForText(text: String) {
+  waitUntil(timeoutMillis = 10_000) {
+    onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty()
   }
 }
 
