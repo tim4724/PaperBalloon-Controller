@@ -34,7 +34,8 @@ internal class HomeRoomPoll(private val lookup: suspend (String) -> RoomLookup =
     answers[advert.code]?.let { nearbyRoom(advert, it, games) }
   }
 
-  fun update(adverts: List<NearbyAdvert>, scope: CoroutineScope) {
+  /** Return true while a held advert or remembered room could expire without a discovery event. */
+  fun update(adverts: List<NearbyAdvert>, scope: CoroutineScope): Boolean {
     held = linger.hold(adverts)
     recent = RecentRoomStore.current()?.takeIf { it.roomCode.isNotEmpty() }
     val codes = held.mapTo(mutableSetOf()) { it.code }
@@ -54,6 +55,7 @@ internal class HomeRoomPoll(private val lookup: suspend (String) -> RoomLookup =
         }
       }
     }
+    return codes.isNotEmpty()
   }
 
   fun stop() {

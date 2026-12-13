@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -61,6 +62,30 @@ class RoomDiscoveryTest {
       RecentRoomStore.applyLookup(next.roomCode, RoomLookup.NotFound)
       assertNull(RecentRoomStore.current())
     } finally {
+      RecentRoomStore.clear()
+    }
+  }
+
+  @Test
+  fun expiryTimerStopsWhenLastRoomDisappears() = runBlocking {
+    val code = "ABCDEF"
+    val url = "https://demo.paperballoon.games/$code"
+    val game = (JoinResolver.resolve(url, emptyList()) as JoinOutcome.Success).game
+    val poll = HomeRoomPoll { RoomLookup.Found(url) }
+    try {
+      assertFalse(poll.update(emptyList(), this))
+      RecentRoomStore.remember(game, url, code)
+      assertTrue(poll.update(emptyList(), this))
+      yield()
+      assertEquals(code, poll.rejoin?.roomCode)
+      RecentRoomStore.clear()
+      assertFalse(poll.update(emptyList(), this))
+      assertNull(poll.rejoin)
+      val tv = NearbyAdvert("TV", code, false)
+      assertTrue(poll.update(listOf(tv), this))
+      assertTrue(poll.update(emptyList(), this)) // The advert still has a grace period.
+    } finally {
+      poll.stop()
       RecentRoomStore.clear()
     }
   }

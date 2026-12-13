@@ -117,7 +117,7 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 fun MainScreen(
@@ -190,10 +190,10 @@ fun MainScreen(
     // Re-read the remembered room on resume, including a game_full that cleared it.
     lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
       try {
-        launch { snapshotFlow { adverts }.collect { poll.update(it, this) } }
-        while (true) {
-          delay(ROOM_POLL_MS)
-          poll.update(adverts, this)
+        // An advert change restarts the expiry timer. Keep each relay job in the
+        // resumed scope so a label change won't cancel a pending lookup.
+        snapshotFlow { adverts }.collectLatest { current ->
+          while (poll.update(current, this)) delay(ROOM_POLL_MS)
         }
       } finally {
         poll.stop()
