@@ -333,18 +333,20 @@ internal fun MainScreen(
         // every cycle for, and a sheet's trailer.
         moving = !showScanner && !joins.joining && infoSheets.isEmpty() && !showProfile && !joins.showCodeEntry,
       )
-      // The list is drawn through a layer so the dock's panel can draw it again, blurred.
+      // The list's content is drawn through a layer so the dock's panel can draw it again,
+      // blurred. All of it, not just the screen: the blur needs real rows below the screen's
+      // bottom edge, or each new row scrolling up into it pulses the edge.
       val listLayer = if (Build.VERSION.SDK_INT >= 31) rememberGraphicsLayer() else null
       Column(
         Modifier
           .fillMaxSize()
           .onSizeChanged { band.extent = it.height.toFloat() }
+          .verticalScroll(scroll, overscrollEffect = band)
+          .offset { IntOffset(0, band.offset.roundToInt()) }
           .then(if (listLayer == null) Modifier else Modifier.drawWithContent {
             listLayer.record { this@drawWithContent.drawContent() }
             drawLayer(listLayer)
-          })
-          .verticalScroll(scroll, overscrollEffect = band)
-          .offset { IntOffset(0, band.offset.roundToInt()) },
+          }),
       ) {
         // Clears the status bar so the header starts below it, but scrolls away with
         // the content — posters slide under the transparent bar, not into a hard cut.
@@ -409,7 +411,8 @@ internal fun MainScreen(
       }
       DockPanel(
         list = listLayer,
-        scrolled = { scroll.value - band.offset },
+        // The screen's bottom edge in the list's content, where the content stands now.
+        listBottom = { scroll.value - band.offset.roundToInt() + band.extent },
         modifier = Modifier.align(Alignment.BottomCenter).height(dockHeight + DOCK_PANEL_ABOVE),
       )
       JoinButtons(
@@ -535,7 +538,7 @@ private fun HomeTopBar(profile: Profile, onEditProfile: () -> Unit, onOpenAbout:
 // there is no sharp-to-blurred crossfade to show as a double image. Below API 31 (no render
 // effects) the panel is plain paper.
 @Composable
-private fun DockPanel(list: GraphicsLayer?, scrolled: () -> Float, modifier: Modifier) {
+private fun DockPanel(list: GraphicsLayer?, listBottom: () -> Float, modifier: Modifier) {
   val background = MaterialTheme.colorScheme.background
   val panel = modifier.fillMaxWidth()
   if (list == null) {
@@ -549,24 +552,25 @@ private fun DockPanel(list: GraphicsLayer?, scrolled: () -> Float, modifier: Mod
       // Save texture memory on dense screens. Keep half resolution where quarter
       // resolution would leave fewer than four pixels for the blur radius.
       val sampleScale = if (radius * 0.25f >= 4f) 0.25f else 0.5f
+      // Include the list past both of the panel's edges, so the blur samples real content
+      // there: above it, and below the screen's bottom edge.
+      val reach = 2 * radius
       val small = IntSize(
         ceil(size.width * sampleScale).toInt(),
-        ceil((size.height + 2 * radius) * sampleScale).toInt(),
+        ceil((size.height + 2 * reach) * sampleScale).toInt(),
       )
-      // Align the bottom of the texture with the list. Any extra row from rounding
-      // goes above the panel, so Clamp never extends a partly empty bottom row.
+      // Any extra row from rounding goes on top, beyond the panel's edge.
       val recordedHeight = small.height / sampleScale
       val smallRadius = radius * sampleScale
       blur.renderEffect = BlurEffect(smallRadius, smallRadius, TileMode.Clamp)
       onDrawBehind {
-        scrolled() // refresh the sampled list when it scrolls or springs back
-        // Include the list above the panel so the blur samples real pixels at its top edge.
-        val above = list.size.height - recordedHeight
+        // Read here, so the sample follows the list as it scrolls or springs back.
+        val top = listBottom() + reach - recordedHeight
         blur.record(small) {
-          scale(sampleScale, pivot = Offset.Zero) { translate(top = -above) { drawLayer(list) } }
+          scale(sampleScale, pivot = Offset.Zero) { translate(top = -top) { drawLayer(list) } }
         }
         clipRect {
-          translate(top = size.height - recordedHeight) { scale(1 / sampleScale, pivot = Offset.Zero) { drawLayer(blur) } }
+          translate(top = size.height + reach - recordedHeight) { scale(1 / sampleScale, pivot = Offset.Zero) { drawLayer(blur) } }
         }
         drawRect(background.copy(alpha = 0.5f))
       }
