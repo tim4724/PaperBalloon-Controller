@@ -1,5 +1,6 @@
 package games.paperballoon.controller
 
+import android.content.Intent
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -71,7 +72,8 @@ class StoreScreenshotTest {
     Thread.sleep(1_000)
     // Per pass, not in the CI script: the uimode flip knocks SystemUI out of demo mode.
     applyDemoStatusBar()
-    ActivityScenario.launch(MainActivity::class.java).use { walkHomeFlow(suffix) }
+    val home = Intent(appContext, MainActivity::class.java).putExtra("uitest.holdSearch", true)
+    ActivityScenario.launch<MainActivity>(home).use { walkHomeFlow(suffix) }
     // Once: a game page draws itself the same in either theme.
     if (!dark) {
       // Fonts and the touchpad canvas; Tiny Track's 3D car previews take longer.
@@ -89,8 +91,6 @@ class StoreScreenshotTest {
   private fun walkHomeFlow(suffix: String) {
     // ---- Home: catalog, tags, join dock, profile chip ----
     waitForText("HexStacker")
-    // Assert and capture before MainScreen's 8 s search grace period settles this to
-    // "No rooms found"; the checks below take time on a CI emulator.
     compose.onNodeWithText(str(R.string.nearby_searching)).assertIsDisplayed()
     screenshot("01-home-$suffix")
     compose.onNodeWithText(str(R.string.app_name)).assertIsDisplayed()
@@ -139,6 +139,8 @@ class StoreScreenshotTest {
     waitForText(str(R.string.enter_room_code))
     compose.onNode(hasSetTextAction()).performTextInput(ROOM_CODE.dropLast(1))
     compose.onNodeWithText(str(R.string.code_hint)).assertIsDisplayed()
+    // Still deterministic after the discovery grace period and on networks with live rooms.
+    compose.onNodeWithText(str(R.string.nearby_searching)).assertExists()
     screenshot("04-enter-code-$suffix")
     Espresso.closeSoftKeyboard()
     Espresso.pressBack()

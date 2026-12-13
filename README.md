@@ -106,7 +106,9 @@ For device tests, set `ANDROID_SERIAL` to the emulator or phone you want and
 run `./gradlew :app:connectedInstrumentedAndroidTest`. The instrumented build
 uses `games.paperballoon.controller.uitest`, so its player name and permission
 grants stay separate from normal debug and release installs. The screenshot
-tests temporarily change the device theme and status bar.
+tests temporarily change the device theme and status bar. Only the smoke
+test launches the instrumented app with `uitest.holdSearch` to keep the
+searching screen stable. The nearby-room listing test uses live discovery.
 
 From `ios/`, run just the iOS unit tests with the following command.
 Replace the simulator name with one installed on your Mac as needed.

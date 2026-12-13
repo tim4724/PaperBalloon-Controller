@@ -88,6 +88,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import games.paperballoon.controller.BuildConfig
 import games.paperballoon.controller.R
 import games.paperballoon.controller.data.Game
 import games.paperballoon.controller.data.JoinOutcome
@@ -184,8 +185,14 @@ fun MainScreen(
   // is also what makes a hand-edited permission take effect without a relaunch. (A revoke
   // arrives as a process kill instead, so the initializers above cover that direction.)
   LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refreshDiscovery() }
+  // The smoke test captures the searching state. Listing and room tests keep live discovery.
+  val holdSearch = remember {
+    BuildConfig.BUILD_TYPE == "instrumented" &&
+      context.findActivity()?.intent?.getBooleanExtra("uitest.holdSearch", false) == true
+  }
   val poll = remember { HomeRoomPoll() }
   LaunchedEffect(lifecycleOwner) {
+    if (holdSearch) return@LaunchedEffect
     // A quick rejoin and exit can keep home STARTED through both transitions.
     // Re-read the remembered room on resume, including a game_full that cleared it.
     lifecycleOwner.repeatOnLifecycle(Lifecycle.State.RESUMED) {
@@ -207,6 +214,7 @@ fun MainScreen(
   // the hotspot case).
   var hasLan by remember { mutableStateOf(true) }
   LaunchedEffect(Unit) {
+    if (holdSearch) return@LaunchedEffect
     lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
       lanAvailable(context).collect { hasLan = it }
     }
@@ -218,7 +226,7 @@ fun MainScreen(
   var searchSettled by remember { mutableStateOf(false) }
   LaunchedEffect(canDiscover, hasLan) {
     searchSettled = false
-    if (canDiscover) {
+    if (canDiscover && !holdSearch) {
       delay(8_000)
       searchSettled = true
     }
@@ -249,7 +257,7 @@ fun MainScreen(
   // cancelling the collection stops discovery and drops the multicast lock, so nothing
   // runs in the background or behind the game host.
   LaunchedEffect(canDiscover) {
-    if (!canDiscover) {
+    if (!canDiscover || holdSearch) {
       adverts = emptyList()
       return@LaunchedEffect
     }
