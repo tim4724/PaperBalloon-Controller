@@ -53,10 +53,22 @@ targets:
           # -Osize over -O: a launcher whose hot path is a WKWebView has no compute
           # to lose, and it trims the binary.
           SWIFT_OPTIMIZATION_LEVEL: "-Osize"
+          # A whole-module build still hands LLVM one module per source file, so
+          # without LTO its merging, outlining and stripping stop at file boundaries.
+          SWIFT_LTO: "YES"
           # AppIcon.icon is the only asset compiled per appearance (any/dark/tintable)
           # and per idiom, so it dominates Assets.car and is also the one place `space`
           # could visibly degrade output — eyeball the icon on device when changing it.
           ASSETCATALOG_COMPILER_OPTIMIZATION: space
+          # Xcode 27's default renderer dithers the three pre-iOS-26 fallback bitmaps
+          # actool derives from AppIcon.icon, which makes them the bulk of Assets.car
+          # and incompressible. This mode renders them without the noise and leaves the
+          # iOS 26 icon stack untouched; the tinted fallback loses its glass shading.
+          # The setting is undocumented, so re-measure Assets.car on an Xcode bump.
+          # Measured not to remove the dither: the deployment target, OS thinning and
+          # --standalone-icon-behavior; icon.json's effect knobs shrink the bitmaps
+          # only partly and change the iOS 26 look.
+          ASSETCATALOG_LIGHTWEIGHT_ASSET_RUNTIME_MODE: disabled
     # Universal Links. Each host serves /.well-known/apple-app-site-association,
     # scoped to the 6-char room code: a single exactly-6-char path segment.
     # Marketing and legal pages fall through to the browser (claiming /privacy
@@ -187,10 +199,13 @@ targets:
         CODE_SIGN_IDENTITY: "Apple Distribution"
         PROVISIONING_PROFILE_SPECIFIER: "Paper Balloon Clip App Store"
         DEVELOPMENT_TEAM: 5ZH48MPAM3
+      # Release size settings as the app; the reasons are on its block.
       configs:
         Release:
           SWIFT_OPTIMIZATION_LEVEL: "-Osize"
+          SWIFT_LTO: "YES"
           ASSETCATALOG_COMPILER_OPTIMIZATION: space
+          ASSETCATALOG_LIGHTWEIGHT_ASSET_RUNTIME_MODE: disabled
     # App Clip domains can't be wildcards, so each invocation host is listed — and
     # each serves an AASA whose `appclips.apps` names this clip. Which URLs actually
     # open the clip is decided by the App Clip experiences in App Store Connect.
