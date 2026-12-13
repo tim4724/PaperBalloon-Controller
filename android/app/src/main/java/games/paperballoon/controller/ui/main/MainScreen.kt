@@ -114,6 +114,7 @@ import games.paperballoon.controller.ui.components.JoiningCover
 import games.paperballoon.controller.ui.components.PlayerChip
 import games.paperballoon.controller.ui.components.findActivity
 import games.paperballoon.controller.ui.components.stableScreenInsets
+import games.paperballoon.controller.ui.legal.LegalLinks
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -272,7 +273,10 @@ fun MainScreen(
 
   // An incoming App Link joins like a scan.
   LaunchedEffect(deepLink) {
-    if (deepLink != null && consumeDeepLink(deepLink)) resolveAndJoin(deepLink)
+    if (deepLink != null && consumeDeepLink(deepLink)) {
+      showScanner = false
+      resolveAndJoin(deepLink)
+    }
   }
 
   // The status bar is fully transparent and its icons follow what's under them. Posters
@@ -424,23 +428,23 @@ fun MainScreen(
       )
     }
     if (showScanner) {
-      ScanScreen(
-        games = games,
-        // The scanner only vouches for the payload's shape; which room it names is the
-        // directory's call, so hand back the raw value and resolve it like any other input.
-        onCode = { showScanner = false; resolveAndJoin(it) },
-        // A scanned legal-page QR: close the camera and open the doc viewer, with
-        // the same confirm haptic as a successful join scan.
-        onOpenLegalDoc = { url ->
-          haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-          showScanner = false
-          onOpenLegalDoc(url)
-        },
-        // Close the camera too: left running behind the dialog it would keep
-        // decoding and could join mid-keystroke off a QR still in frame.
-        onEnterCode = { showScanner = false; joins.openCodeEntry() },
-        onClose = { showScanner = false },
-      )
+      ScanScreen(games) { result ->
+        if (!showScanner) return@ScanScreen
+        showScanner = false
+        when (result) {
+          QRScanResult.Cancelled -> Unit
+          QRScanResult.EnterCode -> joins.openCodeEntry()
+          is QRScanResult.Code -> {
+            val legal = LegalLinks.legalDocUrl(result.raw)
+            if (legal != null) {
+              haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+              onOpenLegalDoc(legal)
+            } else {
+              resolveAndJoin(result.raw)
+            }
+          }
+        }
+      }
     }
     // The same cover the game host shows while the controller paints, so a join is ONE
     // loading screen from tap to page: this one names no game because resolving is what

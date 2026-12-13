@@ -30,10 +30,11 @@ room on the local network.
   player's name and a native rename sheet, leaving the game, the back button,
   orientation, haptics and the status bar colors. Pages feature-detect every
   part of it, which is what keeps them working in a browser.
-- The web view only loads https pages on the game's own domains. A link the
-  player taps to anywhere else opens in the browser, and everything else is
-  blocked. A join link from a QR code or the relay server is checked against
-  the manifest's hosts before anything loads.
+- A join URL must use HTTPS and a game host from the manifest or a launcher
+  subdomain other than www. Once joined, the web view allows the game's
+  domains and `paperballoon.games`, including subdomains. A web link the
+  player taps elsewhere opens in the browser. Debug builds also allow
+  local development servers over HTTP.
 - Rooms nearby appear on the home screen without scanning. A native TV app
   can advertise its room code over mDNS, and a phone already in a room
   advertises it too, so rooms hosted in a browser show up as well.
@@ -121,6 +122,11 @@ xcodebuild test -scheme PaperBalloon -destination 'platform=iOS Simulator,name=i
 Both unit suites load shared fixtures from `tests/*.json`. After adding,
 renaming or removing a fixture or source file, rerun `xcodegen generate`
 from `ios/`.
+
+The [scanner cases](tests/qr-scan.json) feed decoded QR values to both apps.
+Each step represents a camera frame or a user action. To check the camera
+itself, scan a room QR on a phone, then reopen the scanner and switch to
+manual entry. The keyboard should stay open even if the QR remains in view.
 
 The full PaperBalloon scheme also runs the UI tests. They pass
 `-uitest.playerName` to the debug app to keep profile edits and the Local

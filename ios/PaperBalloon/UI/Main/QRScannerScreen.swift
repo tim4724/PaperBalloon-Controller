@@ -11,10 +11,39 @@ enum QRScanResult: Equatable {
     case failure(message: String)
 }
 
+/// One session per presentation. All events, including camera callbacks, arrive on the main queue.
+final class QRScanSession {
+    private(set) var finished = false
+    private var rejected = Set<String>()
+
+    func finish(_ result: QRScanResult) -> QRScanResult? {
+        guard !finished else { return nil }
+        finished = true
+        return result
+    }
+
+    /// The first usable QR wins. Only report an error if the entire frame failed.
+    func scan(_ values: [String], games: [Game], reject: (String) -> Void) -> QRScanResult? {
+        guard !finished else { return nil }
+        var error: String?
+        for value in values where !rejected.contains(value) {
+            if PB.legalDocUrl(value) == nil, originlessCode(value) == nil,
+               case .failure(let message) = JoinResolver.resolve(value, games: games) {
+                rejected.insert(value)
+                if error == nil { error = message }
+            } else {
+                return finish(.code(value))
+            }
+        }
+        if let error { reject(error) }
+        return nil
+    }
+}
+
 // MARK: - QRScannerScreen
 
 struct QRScannerScreen: View {
-    let games: [Game]                      // to validate payloads in place — see handleCode
+    let games: [Game]                      // to validate payloads in place — see handleCodes
     let onFinish: (QRScanResult) -> Void   // called exactly once; caller dismisses the cover
 
     init(games: [Game], onFinish: @escaping (QRScanResult) -> Void) {
@@ -24,15 +53,12 @@ struct QRScannerScreen: View {
 
     @Environment(\.pbPalette) private var palette
 
-    @State private var finished = false
+    @State private var scanSession = QRScanSession()
     @State private var authorized = false
     @State private var denied = false
     @State private var cameraUnavailable = false
     // Why the last QR was refused, shown under the reticle while scanning continues.
-    // Rejections are remembered so a bad code sitting in frame buzzes once, not
-    // every frame.
     @State private var scanError: String? = nil
-    @State private var rejected: Set<String> = []
 
     var body: some View {
         ZStack {
@@ -40,7 +66,7 @@ struct QRScannerScreen: View {
 
             if authorized {
                 CameraPreview(
-                    onCode: handleCode,
+                    onCodes: handleCodes,
                     onFailure: { message in
                         finish(.failure(message: message))
                     }
@@ -142,7 +168,7 @@ struct QRScannerScreen: View {
             let available = await Task.detached(priority: .userInitiated) {
                 AVCaptureDevice.default(for: .video) != nil
             }.value
-            guard !Task.isCancelled, !finished else { return }
+            guard !Task.isCancelled, !scanSession.finished else { return }
             guard available else { cameraUnavailable = true; return }
             switch AVCaptureDevice.authorizationStatus(for: .video) {
             case .authorized:
@@ -183,45 +209,26 @@ struct QRScannerScreen: View {
         .accessibilityLabel(label)
     }
 
-    /// A frame may hold several QRs (the room code next to a poster QR on the wall),
-    /// and only the launcher knows which ones mean anything — so validate HERE and
-    /// keep the session running past codes that don't resolve, instead of letting the
-    /// first decode end the scan. Same behavior as Android's ScanScreen: a stray QR
-    /// buzzes and explains itself in place; the scan goes on.
-    private func handleCode(_ value: String) {
-        // The metadata delegate runs on the main queue. A stationary code can
-        // arrive every frame, but the manifest is fixed for this scan.
-        guard !finished, !rejected.contains(value) else { return }
-        if PB.legalDocUrl(value) != nil {
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            finish(.code(value))
-            return
-        }
-        // Bare codes need a directory lookup. Links can be checked offline.
-        if originlessCode(value) == nil,
-           case .failure(let failure) = JoinResolver.resolve(value, games: games) {
-            // Once per distinct payload — the same code decodes on every frame, and
-            // two bad codes in one frame must not take turns buzzing.
-            rejected.insert(value)
+    private func handleCodes(_ values: [String]) {
+        let result = scanSession.scan(values, games: games) { message in
             UINotificationFeedbackGenerator().notificationOccurred(.error)
-            scanError = failure
-            return
+            scanError = message
         }
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        finish(.code(value))
+        if let result {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            onFinish(result)
+        }
     }
 
     private func finish(_ result: QRScanResult) {
-        guard !finished else { return }
-        finished = true
-        onFinish(result)
+        if let result = scanSession.finish(result) { onFinish(result) }
     }
 }
 
 // MARK: - CameraPreview (private)
 
 private struct CameraPreview: UIViewRepresentable {
-    let onCode: (String) -> Void
+    let onCodes: ([String]) -> Void
     let onFailure: (String) -> Void
 
     final class PreviewView: UIView {
@@ -240,7 +247,7 @@ private struct CameraPreview: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, AVCaptureMetadataOutputObjectsDelegate {
-        var onCode: (String) -> Void
+        var onCodes: ([String]) -> Void
         var onFailure: (String) -> Void
 
         let session = AVCaptureSession()
@@ -258,8 +265,8 @@ private struct CameraPreview: UIViewRepresentable {
         private var rotation: AVCaptureDevice.RotationCoordinator?
         private var rotationObservation: NSKeyValueObservation?
 
-        init(onCode: @escaping (String) -> Void, onFailure: @escaping (String) -> Void) {
-            self.onCode = onCode
+        init(onCodes: @escaping ([String]) -> Void, onFailure: @escaping (String) -> Void) {
+            self.onCodes = onCodes
             self.onFailure = onFailure
         }
 
@@ -438,21 +445,20 @@ private struct CameraPreview: UIViewRepresentable {
         }
 
         // Every decoded QR in the frame goes up — the screen decides which ones end
-        // the scan (see handleCode), so the session keeps running until dismantle.
+        // the scan (see handleCodes), so the session keeps running until dismantle.
         func metadataOutput(_ output: AVCaptureMetadataOutput,
                             didOutput metadataObjects: [AVMetadataObject],
                             from connection: AVCaptureConnection) {
-            for object in metadataObjects {
-                guard let object = object as? AVMetadataMachineReadableCodeObject,
-                      object.type == .qr,
-                      let value = object.stringValue else { continue }
-                onCode(value)
+            let values = metadataObjects.compactMap { object -> String? in
+                guard let code = object as? AVMetadataMachineReadableCodeObject, code.type == .qr else { return nil }
+                return code.stringValue
             }
+            if !values.isEmpty { onCodes(values) }
         }
     }
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onCode: onCode, onFailure: onFailure)
+        Coordinator(onCodes: onCodes, onFailure: onFailure)
     }
 
     func makeUIView(context: Context) -> PreviewView {
@@ -466,7 +472,7 @@ private struct CameraPreview: UIViewRepresentable {
     }
 
     func updateUIView(_ uiView: PreviewView, context: Context) {
-        context.coordinator.onCode = onCode
+        context.coordinator.onCodes = onCodes
         context.coordinator.onFailure = onFailure
     }
 

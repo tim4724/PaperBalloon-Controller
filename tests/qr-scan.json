@@ -1,0 +1,46 @@
+{
+  "sessions": [
+    {
+      "name": "Prefer a usable room over a stray QR in the same frame and finish once",
+      "steps": [
+        {"codes": ["https://unrelated.example", "ABCDEF", "UVWXYZ"], "expect": "ABCDEF"},
+        {"codes": ["ABCDEF"], "expect": "ignore"},
+        {"action": "manual", "expect": "ignore"}
+      ]
+    },
+    {
+      "name": "Reject a whole frame once, keep scanning, and preserve the original join URL",
+      "steps": [
+        {"codes": [], "expect": "ignore"},
+        {"codes": ["bad", "bad", "also bad"], "expect": "reject"},
+        {"codes": ["also bad", "bad"], "expect": "ignore"},
+        {"codes": ["bad", "https://unrelated.example"], "expect": "reject"},
+        {"codes": ["bad", "https://demo.paperballoon.games/play?room=ABCDEF"], "expect": "https://demo.paperballoon.games/play?room=ABCDEF"}
+      ]
+    },
+    {
+      "name": "Accept a legal page but reject a lookalike",
+      "steps": [
+        {"codes": ["https://unrelated.example/privacy"], "expect": "reject"},
+        {"codes": ["https://paperballoon.games/privacy"], "expect": "https://paperballoon.games/privacy"}
+      ]
+    },
+    {
+      "name": "Closing ignores queued results and repeated taps",
+      "steps": [
+        {"action": "cancel", "expect": "cancel"},
+        {"codes": ["ABCDEF"], "expect": "ignore"},
+        {"action": "cancel", "expect": "ignore"}
+      ]
+    },
+    {
+      "name": "Manual entry cannot be interrupted by late frames",
+      "steps": [
+        {"codes": ["bad"], "expect": "reject"},
+        {"action": "manual", "expect": "manual"},
+        {"codes": ["new bad code"], "expect": "ignore"},
+        {"codes": ["https://paperballoon.games/privacy", "ABCDEF"], "expect": "ignore"}
+      ]
+    }
+  ]
+}

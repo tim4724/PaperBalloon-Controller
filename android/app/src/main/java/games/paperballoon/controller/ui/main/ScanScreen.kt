@@ -17,10 +17,9 @@ import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.camera2.interop.Camera2CameraControl
-import androidx.camera.camera2.interop.Camera2CameraInfo
-import androidx.camera.camera2.interop.CaptureRequestOptions
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
+import androidx.camera.camera2.interop.applyCamera2InteropAsync
+import androidx.camera.camera2.interop.cameraCharacteristics
 import androidx.camera.core.Camera
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -64,6 +63,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -106,37 +106,56 @@ import games.paperballoon.controller.ui.legal.LegalLinks
 import java.util.concurrent.Executors
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import zxingcpp.BarcodeReader
 
-/**
- * In-app QR scanner: full-bleed CameraX preview decoded on-device by zxing-cpp —
- * no Play Services dependency, no telemetry, camera frames never leave the
- * process. In-app (vs a scanner activity) so it opens instantly and keeps the
- * manual-entry fallback one tap away on the same screen.
- *
- * A decoded QR is shape-checked through [JoinResolver] right here: a bad code shows an
- * inline banner and scanning continues — the player never gets bounced out to
- * retry. A payload that resolves leaves the screen as its RAW value (via [onCode]),
- * for the caller to resolve for real — which game a bare code belongs to is the relay
- * directory's call, not the camera's. The exception is a
- * legal-page QR (the privacy/imprint URL printed on packaging or shown by a
- * game), which opens the in-app doc viewer instead, since it isn't a room.
- */
+internal sealed interface QRScanResult {
+  data class Code(val raw: String) : QRScanResult
+  data object Cancelled : QRScanResult
+  data object EnterCode : QRScanResult
+}
+
+/** One main-thread session per scanner visit. Close and manual entry win over queued frames. */
+internal class QRScanSession {
+  private var finished = false
+  private val rejected = mutableSetOf<String>()
+
+  fun finish(result: QRScanResult): QRScanResult? {
+    if (finished) return null
+    finished = true
+    return result
+  }
+
+  /** Only report an error if no code in the frame is usable. Bare codes go to the relay later. */
+  fun scan(values: List<String>, games: List<Game>, reject: (Int) -> Unit): QRScanResult? {
+    if (finished) return null
+    var error: Int? = null
+    for (raw in values) {
+      if (raw in rejected) continue
+      val failure = if (LegalLinks.legalDocUrl(raw) != null || originlessCode(raw) != null) null
+        else JoinResolver.resolve(raw, games) as? JoinOutcome.Failure
+      if (failure == null) return finish(QRScanResult.Code(raw))
+      rejected.add(raw)
+      if (error == null) error = failure.messageRes
+    }
+    error?.let(reject)
+    return null
+  }
+}
+
+/** Full-bleed CameraX preview with on-device QR decoding and a manual fallback. */
 @Composable
-fun ScanScreen(
-  games: List<Game>,
-  onCode: (raw: String) -> Unit,
-  onOpenLegalDoc: (url: String) -> Unit,
-  onEnterCode: () -> Unit,
-  onClose: () -> Unit,
-) {
+internal fun ScanScreen(games: List<Game>, onFinish: (QRScanResult) -> Unit) {
   val context = LocalContext.current
   // Config-aware resources for string lookups in callbacks (context.getString on
   // LocalContext.current is flagged by lint as not tracking config changes).
   val resources = LocalResources.current
   val haptics = LocalHapticFeedback.current
 
-  BackHandler(onBack = onClose)
+  val session = remember { QRScanSession() }
+  fun close() { session.finish(QRScanResult.Cancelled)?.let(onFinish) }
+  fun enterCode() { session.finish(QRScanResult.EnterCode)?.let(onFinish) }
+  BackHandler(onBack = ::close)
 
   var granted by remember { mutableStateOf(hasCameraPermission(context)) }
   var requested by remember { mutableStateOf(false) }
@@ -153,13 +172,7 @@ fun ScanScreen(
   // The camera couldn't be started: no back camera, or CameraX itself failed.
   var cameraUnavailable by remember { mutableStateOf(false) }
 
-  // One join per screen visit: the analyzer keeps delivering frames after a hit,
-  // and a second onCode would double-navigate.
-  var joined by remember { mutableStateOf(false) }
-  // The banner for a QR that decoded but isn't a room. Rejections are remembered
-  // so a bad code sitting in frame buzzes once, not every frame.
   var scanError by remember { mutableStateOf<String?>(null) }
-  val rejected = remember { mutableSetOf<String>() }
   LaunchedEffect(scanError) {
     if (scanError != null) {
       delay(3000)
@@ -167,32 +180,11 @@ fun ScanScreen(
     }
   }
 
-  // A frame can hold several QRs (the room code on the TV plus whatever poster
-  // is on the wall) — any one resolving is a join; only if none do does the
-  // first new offender surface as the error.
-  fun onQr(raws: List<String>) {
-    if (joined) return
-    var newFailure: String? = null
-    for (raw in raws) {
-      // The launcher's own privacy/imprint URL isn't a room — route it to the doc
-      // viewer (host-validated: the payload is untrusted) instead of failing it.
-      LegalLinks.legalDocUrl(raw)?.let {
-        joined = true
-        onOpenLegalDoc(it)
-        return
-      }
-      // Bare codes need a directory lookup. Links can be checked offline.
-      val failureRes = if (originlessCode(raw) != null) null else
-        (JoinResolver.resolve(raw, games) as? JoinOutcome.Failure)?.messageRes
-      if (failureRes == null) {
-        joined = true
-        onCode(raw)
-        return
-      }
-      if (newFailure == null && rejected.add(raw)) newFailure = resources.getString(failureRes)
-    }
-    scanError = newFailure ?: return
-    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+  fun onQr(values: List<String>) {
+    session.scan(values, games) { message ->
+      scanError = resources.getString(message)
+      haptics.performHapticFeedback(HapticFeedbackType.Reject)
+    }?.let(onFinish)
   }
 
   Box(Modifier.fillMaxSize().background(Color.Black)) {
@@ -229,7 +221,7 @@ fun ScanScreen(
             permissionLauncher.launch(Manifest.permission.CAMERA)
           }
         },
-        onEnterCode = onEnterCode,
+        onEnterCode = ::enterCode,
       )
     }
     // else: system permission dialog is up over a black screen — nothing to draw.
@@ -255,7 +247,7 @@ fun ScanScreen(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        ScannerIconButton(onClick = onClose) {
+        ScannerIconButton(onClick = ::close) {
           Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close_scanner), tint = Color.White)
         }
       }
@@ -291,7 +283,7 @@ fun ScanScreen(
           }
         }
         if (granted) {
-          FilledTonalButton(onClick = onEnterCode, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+          FilledTonalButton(onClick = ::enterCode, modifier = Modifier.fillMaxWidth().height(52.dp)) {
             Text(stringResource(R.string.enter_code_manually), style = MaterialTheme.typography.titleMedium)
           }
         }
@@ -306,6 +298,7 @@ private fun CameraPreview(onQr: (List<String>) -> Unit, onUnavailable: () -> Uni
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val previewView = remember { CameraPreviewView(context) }
+  val deliver by rememberUpdatedState(onQr)
   // The viewport that keeps the analyzer's crop rect matching what the preview shows
   // is built from the preview's aspect ratio, so binding waits for the first layout —
   // and rebinds when a rotation changes it.
@@ -316,7 +309,7 @@ private fun CameraPreview(onQr: (List<String>) -> Unit, onUnavailable: () -> Uni
     modifier = Modifier.fillMaxSize().onSizeChanged { viewSize = it },
   )
 
-  LaunchedEffect(viewSize) {
+  LaunchedEffect(viewSize, lifecycleOwner) {
     if (viewSize.width == 0 || viewSize.height == 0) return@LaunchedEffect
     // The only suspension point, taken before anything is allocated: from here to
     // awaitCancellation() nothing suspends, so cancellation can't strand a half-built
@@ -372,7 +365,10 @@ private fun CameraPreview(onQr: (List<String>) -> Unit, onUnavailable: () -> Uni
       val results = image.use { reader.read(it) }
       if (results.isNotEmpty()) {
         val texts = results.mapNotNull { it.text }
-        if (texts.isNotEmpty()) mainExecutor.execute { onQr(texts) }
+        // An unbound analyzer can still finish a frame after a resize or dismissal.
+        if (texts.isNotEmpty()) mainExecutor.execute {
+          if (isActive && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) deliver(texts)
+        }
       }
     }
     // The viewport crops the analyzer to the frame the player can actually see, so a
@@ -418,8 +414,8 @@ private fun CameraPreview(onQr: (List<String>) -> Unit, onUnavailable: () -> Uni
 // recognizes the opt-in for this androidx experimental interop marker.
 @OptIn(markerClass = [ExperimentalCamera2Interop::class])
 private fun applyCenterMeteringRegions(camera: Camera) {
-  val camera2Info = Camera2CameraInfo.from(camera.cameraInfo)
-  val active = camera2Info.getCameraCharacteristic(CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE) ?: return
+  val characteristics = camera.cameraInfo.cameraCharacteristics
+  val active = characteristics[CameraCharacteristics.SENSOR_INFO_ACTIVE_ARRAY_SIZE] ?: return
   val side = minOf(active.width(), active.height()) / 2
   val region = MeteringRectangle(
     active.centerX() - side / 2,
@@ -428,14 +424,14 @@ private fun applyCenterMeteringRegions(camera: Camera) {
     side,
     MeteringRectangle.METERING_WEIGHT_MAX,
   )
-  val options = CaptureRequestOptions.Builder()
-  if ((camera2Info.getCameraCharacteristic(CameraCharacteristics.CONTROL_MAX_REGIONS_AF) ?: 0) > 0) {
-    options.setCaptureRequestOption(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(region))
+  camera.cameraControl.applyCamera2InteropAsync {
+    if ((characteristics[CameraCharacteristics.CONTROL_MAX_REGIONS_AF] ?: 0) > 0) {
+      setCaptureRequestOption(CaptureRequest.CONTROL_AF_REGIONS, arrayOf(region))
+    }
+    if ((characteristics[CameraCharacteristics.CONTROL_MAX_REGIONS_AE] ?: 0) > 0) {
+      setCaptureRequestOption(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(region))
+    }
   }
-  if ((camera2Info.getCameraCharacteristic(CameraCharacteristics.CONTROL_MAX_REGIONS_AE) ?: 0) > 0) {
-    options.setCaptureRequestOption(CaptureRequest.CONTROL_AE_REGIONS, arrayOf(region))
-  }
-  Camera2CameraControl.from(camera.cameraControl).setCaptureRequestOptions(options.build())
 }
 
 // Dim everything except a centered rounded window, with a white outline. The

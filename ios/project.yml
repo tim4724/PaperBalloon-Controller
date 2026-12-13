@@ -60,8 +60,8 @@ targets:
     # Universal Links. Each host serves /.well-known/apple-app-site-association,
     # scoped to the 6-char room code: a single exactly-6-char path segment.
     # Marketing and legal pages fall through to the browser (claiming /privacy
-    # would pull the site's own footer links into the app), and JoinResolver
-    # rejects any 6-char non-room code at runtime.
+    # would pull the site's own footer links into the app). The full app loads
+    # trusted links verbatim even if the path contains no valid room code.
     #
     # Apex and wildcard are listed separately, mirroring the two <data> hosts per
     # filter in AndroidManifest.xml: preview/branch deployments live on

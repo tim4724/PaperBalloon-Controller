@@ -267,6 +267,8 @@ struct MainScreen: View {
             // The scanner validates payloads itself (games passed in), so .code only
             // arrives for a value that resolves.
             QRScannerScreen(games: request.games) { result in
+                // A deep link may already have dismissed or replaced this scanner.
+                guard scanRequest?.id == request.id else { return }
                 scanRequest = nil
                 switch result {
                 case .code(let raw):
