@@ -36,15 +36,45 @@ private struct GameCard: View {
 
     @Environment(\.pbPalette) private var palette
 
-    /// Where it runs: each live TV app, then the browser host. A game with neither (not
-    /// out yet) has no row.
-    private var meta: [(icon: String, label: String)] {
-        var items: [(String, String)] = []
-        for (id, name) in tvPlatforms where game.tvApps[id] == "live" {
-            items.append(("tv", String(localized: name)))
+    private func platform(_ icon: String, _ label: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .accessibilityHidden(true)
+                .font(.system(size: 12, weight: .medium))
+            Text(label)
+                .font(.subheadline)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
         }
-        if let host = game.displayHost { items.append(("globe", host)) }
-        return items
+    }
+
+    @ViewBuilder private var platforms: some View {
+        let tvs = tvPlatforms.filter { game.tvApps[$0.0] == "live" }
+        let row = layout(horizontalSpacing: 14, verticalSpacing: 4)
+        let tvRow = row {
+            ForEach(tvs, id: \.0) { _, name in
+                platform("tv", String(localized: name))
+            }
+        }
+        if let host = game.displayHost {
+            // Wrap the whole address onto its own row before SwiftUI hyphenates it.
+            let website = platform("globe", host)
+            if tvs.isEmpty {
+                website
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    row {
+                        tvRow
+                        website
+                    }
+                    VStack(alignment: .leading, spacing: 4) {
+                        tvRow
+                        website
+                    }
+                }
+            }
+        } else if !tvs.isEmpty {
+            tvRow
+        }
     }
 
     private func layout(horizontalSpacing: CGFloat, verticalSpacing: CGFloat) -> AnyLayout {
@@ -85,23 +115,7 @@ private struct GameCard: View {
                             .foregroundStyle(palette.onSurfaceVariant)
                         }
                     }
-                    let places = meta
-                    if !places.isEmpty {
-                        let placesLayout = layout(horizontalSpacing: 14, verticalSpacing: 4)
-                        placesLayout {
-                            ForEach(places.indices, id: \.self) { i in
-                                HStack(spacing: 5) {
-                                    Image(systemName: places[i].icon)
-                                        .accessibilityHidden(true)
-                                        .font(.system(size: 12, weight: .medium))
-                                    Text(places[i].label)
-                                        .font(.subheadline)
-                                        .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                                }
-                            }
-                        }
-                        .foregroundStyle(palette.onSurfaceVariant)
-                    }
+                    platforms.foregroundStyle(palette.onSurfaceVariant)
                 }
                 .padding(EdgeInsets(top: 12, leading: 14, bottom: 14, trailing: 14))
             }
