@@ -52,11 +52,10 @@ internal fun shouldRetryDocument(mainFrame: Boolean, status: Int) = mainFrame &&
 @Composable
 fun ServerUnreachableRetry(
   onRetry: () -> Unit,
-  modifier: Modifier = Modifier,
   background: Color = MaterialTheme.colorScheme.background,
 ) {
   Column(
-    modifier
+    Modifier
       .pointerInput(Unit) {}
       .fillMaxSize()
       .background(background)
@@ -86,9 +85,9 @@ fun ServerUnreachableRetry(
  * another join, nor the page be tapped before it has painted.
  */
 @Composable
-fun JoiningCover(message: String, modifier: Modifier = Modifier) {
+fun JoiningCover(message: String) {
   Box(
-    modifier.pointerInput(Unit) {}.fillMaxSize().background(MaterialTheme.colorScheme.surface),
+    Modifier.pointerInput(Unit) {}.fillMaxSize().background(MaterialTheme.colorScheme.surface),
     contentAlignment = Alignment.Center,
   ) {
     Column(

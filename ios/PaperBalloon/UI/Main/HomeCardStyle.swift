@@ -15,8 +15,7 @@ struct HomeSectionTitle: View {
 
 /// The room and game cards' glass: Liquid Glass on iOS 26, like the toolbar pills; before
 /// that the site's (theme.css --glass) drawn, a faint sheen and a rim lit along the top in
-/// place of a hairline. A modifier rather than an inline `if #available` so the SDK-17
-/// build compiles.
+/// place of a hairline.
 struct CardGlass: ViewModifier {
     @Environment(\.pbPalette) private var palette
 
@@ -39,8 +38,7 @@ struct CardGlass: ViewModifier {
 }
 
 /// Interactive glass gives its own press feedback on iOS 26; the card's spring scale is
-/// the cue before that. A modifier rather than an inline `if #available` so the SDK-17
-/// build compiles.
+/// the cue before that.
 struct GlassCardPress: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {

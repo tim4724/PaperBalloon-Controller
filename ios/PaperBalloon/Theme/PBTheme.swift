@@ -21,7 +21,7 @@ extension Color {
 /// The Paper Balloon design language (Couch-Games assets/theme.css ⇄ Android
 /// theme/Color.kt + Theme.kt ⇄ this file) mapped onto Material 3 roles, plus the tokens
 /// that have no M3 role; must stay value-identical to the Android theme, minus the
-/// tonal-button roles only Android's FilledTonalButton reads. The app icon sets the
+/// roles only Android's Material components read. The app icon sets the
 /// palette: a sunset on a sky. Warm paper by day, near-black with a hint of the night
 /// sky's violet by night; ink and paper carry the structure and the game posters carry
 /// the colour. From the language's rules: the sunset fills a screen's one primary button and nothing
@@ -29,12 +29,10 @@ extension Color {
 /// stay the platform's own. Members are `var` only so the copy helpers can mutate a
 /// copy; `.light`/`.dark` are the sole instances handed out.
 struct PBPalette: Equatable {
-    var primary, onPrimary, primaryContainer, onPrimaryContainer: Color
-    var secondary, onSecondary: Color
+    var primary, onPrimary: Color
     var background, onBackground, surface, onSurface: Color
-    var surfaceVariant, onSurfaceVariant, outline, outlineVariant: Color
-    var surfaceContainerLowest, surfaceContainerLow, surfaceContainer, surfaceContainerHigh, surfaceContainerHighest, surfaceBright: Color
-    var error, onError, inverseSurface, inverseOnSurface, scrim: Color
+    var surfaceVariant, onSurfaceVariant, surfaceContainerHighest: Color
+    var error, inverseSurface, inverseOnSurface: Color
     /// The room and game cards' glass tint on iOS 26: none by day; by night a lilac wash
     /// that lifts them off the sky (untinted glass sinks below it).
     var cardGlassTint: Color?
@@ -52,29 +50,16 @@ struct PBPalette: Equatable {
     static let light = PBPalette(
         primary: Color(pbHex: 0x2A2030),
         onPrimary: Color(pbHex: 0xFFFFFF),
-        primaryContainer: Color(pbHex: 0xF8ECE6),
-        onPrimaryContainer: Color(pbHex: 0x2A2030),
-        secondary: Color(pbHex: 0x625B71),
-        onSecondary: Color(pbHex: 0xFFFFFF),
         background: Color(pbHex: 0xFFF8F3),
         onBackground: Color(pbHex: 0x2A2030),
         surface: Color(pbHex: 0xFFF8F3),
         onSurface: Color(pbHex: 0x2A2030),
         surfaceVariant: Color(pbHex: 0xF0DED4),
         onSurfaceVariant: Color(pbHex: 0x5E4F66),
-        outline: Color(pbHex: 0x8E8296),
-        outlineVariant: Color(pbHex: 0xEEDDD3),
-        surfaceContainerLowest: Color(pbHex: 0xFFFFFF),
-        surfaceContainerLow: Color(pbHex: 0xFCF3EE),
-        surfaceContainer: Color(pbHex: 0xF8ECE6),
-        surfaceContainerHigh: Color(pbHex: 0xFFFFFF),
         surfaceContainerHighest: Color(pbHex: 0xF8ECE6),
-        surfaceBright: Color(pbHex: 0xFFF8F3),
         error: Color(pbHex: 0xB3261E),
-        onError: Color(pbHex: 0xFFFFFF),
         inverseSurface: Color(pbHex: 0x313033),
         inverseOnSurface: Color(pbHex: 0xF4EFF4),
-        scrim: Color(pbHex: 0x000000),
         cardGlassTint: nil,
         glass: [Color(pbHex: 0xFFFFFF), Color(pbHex: 0xFFFCFA)],
         glassRim: [Color(pbHex: 0xFFFFFF), Color(pbHex: 0xEEDDD3), Color(pbHex: 0xD9C3B7)],
@@ -88,29 +73,16 @@ struct PBPalette: Equatable {
     static let dark = PBPalette(
         primary: Color(pbHex: 0xF1EFEC),
         onPrimary: Color(pbHex: 0x2A2030),
-        primaryContainer: Color(pbHex: 0x3A3246),
-        onPrimaryContainer: Color(pbHex: 0xF1EFEC),
-        secondary: Color(pbHex: 0xCCC2DC),
-        onSecondary: Color(pbHex: 0x332D41),
         background: Color(pbHex: 0x141119),
         onBackground: Color(pbHex: 0xF1EFEC),
         surface: Color(pbHex: 0x141119),
         onSurface: Color(pbHex: 0xF1EFEC),
         surfaceVariant: Color(pbHex: 0x2C2635),
         onSurfaceVariant: Color(pbHex: 0xABA9B0),
-        outline: Color(pbHex: 0x8D8798),
-        outlineVariant: Color(pbHex: 0x342C40),
-        surfaceContainerLowest: Color(pbHex: 0x0D0B11),
-        surfaceContainerLow: Color(pbHex: 0x201A2A),
-        surfaceContainer: Color(pbHex: 0x251F30),
-        surfaceContainerHigh: Color(pbHex: 0x242229),
         surfaceContainerHighest: Color(pbHex: 0x42404C),
-        surfaceBright: Color(pbHex: 0x434147),
         error: Color(pbHex: 0xF2B8B5),
-        onError: Color(pbHex: 0x601410),
         inverseSurface: Color(pbHex: 0xE6E1E5),
         inverseOnSurface: Color(pbHex: 0x313033),
-        scrim: Color(pbHex: 0x000000),
         cardGlassTint: Color(pbHex: 0xB4A3E6).opacity(0.16),
         glass: [Color(pbHex: 0x242229), Color(pbHex: 0x1C1921)],
         glassRim: [Color(pbHex: 0x353239), Color(pbHex: 0x242229), Color(pbHex: 0x1D1B22)],

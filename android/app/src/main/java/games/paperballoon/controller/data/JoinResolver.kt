@@ -46,7 +46,7 @@ fun isPrivateHost(host: String?): Boolean {
 }
 
 /** Only a complete, bare room code belongs in a directory request. */
-fun originlessCode(raw: String?): String? = raw?.trim()?.takeIf(::validRoomCode)
+fun originlessCode(raw: String): String? = raw.trim().takeIf(::validRoomCode)
 
 sealed interface JoinOutcome {
   data class Success(
@@ -72,8 +72,8 @@ sealed interface JoinOutcome {
  */
 object JoinResolver {
 
-  fun resolve(raw: String?, games: List<Game>, knownRoomCode: String? = null): JoinOutcome {
-    val s = raw?.trim().orEmpty()
+  fun resolve(raw: String, games: List<Game>, knownRoomCode: String? = null): JoinOutcome {
+    val s = raw.trim()
     if (s.isEmpty()) return JoinOutcome.Failure(R.string.error_empty_code)
 
     val uri = runCatching { s.toUri() }.getOrNull()

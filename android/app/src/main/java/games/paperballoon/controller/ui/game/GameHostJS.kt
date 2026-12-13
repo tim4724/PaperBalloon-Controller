@@ -32,9 +32,9 @@ internal const val DELIVER_BACK_JS =
  * launcher-internal `__pbScheme` interface (see SchemeBridge) immediately and on every
  * change — head mutations via MutationObserver, plus system scheme flips (`light dark`
  * follows the system). Pushes are deduped. No meta reads as light, the web's own
- * default. Re-running on a document that already has the observer just re-pushes.
- * evaluateJavascript is exempt from the page's CSP, so `script-src 'self'` game origins
- * keep working.
+ * default. Re-running on a document that already has the observer re-checks and pushes
+ * only a change. evaluateJavascript is exempt from the page's CSP, so `script-src 'self'`
+ * game origins keep working.
  */
 internal val WATCH_PAGE_SCHEME_JS = """
   (() => {
@@ -84,7 +84,7 @@ internal val READ_SHEET_COLORS_JS = """
 
 /**
  * Document-start script, injected only while the local-network dialog is still to be
- * answered (see the gate in GameHostContent). Holds every
+ * answered (see the gate in GameHostScreen). Holds every
  * `RTCPeerConnection.setLocalDescription` — the call that starts candidate gathering, on
  * the offering and the answering side alike — asks the launcher for the permission on
  * the first one, and lets them all through on OPEN_LAN_GATE_JS. Once open, calls pass

@@ -30,24 +30,23 @@ enum ProfileStore {
     private static let shared = UserDefaults(suiteName: "group.games.paperballoon.controller")
 
     /// Last loaded/saved profile. load() is a @State default expression on the main
-    /// screens, so it re-runs on every struct init (each parent body re-eval). Only
-    /// the .standard domain is cached; an injected defaults (tests) always reads
-    /// through. Main-thread only.
+    /// screens, so it re-runs on every struct init (each parent body re-eval).
+    /// Main-thread only.
     private static var cached: Profile?
 
     /// Get-or-create: returns the stored name, or on first launch mints a `FunnyName`
     /// and persists it — so every screen's load() reads the same identity instead of
     /// each minting its own.
-    static func load(defaults: UserDefaults = .standard) -> Profile {
+    static func load() -> Profile {
         #if DEBUG
-        if defaults === UserDefaults.standard, let test = UITestSession.current { return test.profile }
+        if let test = UITestSession.current { return test.profile }
         #endif
-        if defaults === UserDefaults.standard, let cached {
+        if let cached {
             return cached
         }
         let profile: Profile
-        var stored = defaults.string(forKey: nameKey) ?? ""
-        if stored.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, defaults === UserDefaults.standard {
+        var stored = UserDefaults.standard.string(forKey: nameKey) ?? ""
+        if stored.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             stored = shared?.string(forKey: nameKey) ?? ""
         }
         // Earlier builds capped at 16 characters, which could hold more units.
@@ -56,27 +55,23 @@ enum ProfileStore {
             profile = Profile(name: stored)
         } else {
             profile = Profile(name: FunnyName.random())
-            save(profile, defaults: defaults)
+            save(profile)
         }
-        if defaults === UserDefaults.standard {
-            cached = profile
-        }
+        cached = profile
         return profile
     }
 
     /// Writes the name verbatim — no trimming on save.
-    static func save(_ profile: Profile, defaults: UserDefaults = .standard) {
-        if defaults === UserDefaults.standard {
-            #if DEBUG
-            if let test = UITestSession.current {
-                test.profile = profile
-                return
-            }
-            #endif
-            cached = profile
-            shared?.set(profile.name, forKey: nameKey)
+    static func save(_ profile: Profile) {
+        #if DEBUG
+        if let test = UITestSession.current {
+            test.profile = profile
+            return
         }
-        defaults.set(profile.name, forKey: nameKey)
+        #endif
+        cached = profile
+        shared?.set(profile.name, forKey: nameKey)
+        UserDefaults.standard.set(profile.name, forKey: nameKey)
     }
 }
 

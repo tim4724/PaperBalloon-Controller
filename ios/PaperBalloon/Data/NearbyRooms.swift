@@ -367,7 +367,7 @@ enum LocalNetworkAsked {
         permissionDenied = false
     }
 
-    // Runs on the browser's callback, off the main actor.
+    // Nonisolated because the browser's handler, a nonisolated @Sendable closure, calls it.
     private nonisolated static func parse(_ results: Set<NWBrowser.Result>) -> [NearbyAdvert] {
         var adverts: [NearbyAdvert] = []
         for result in results {

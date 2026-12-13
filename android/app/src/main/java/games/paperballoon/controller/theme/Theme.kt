@@ -109,7 +109,9 @@ private val AppShapes = Shapes(
 
 /**
  * Standard Material 3 theming: follows the system light/dark setting; both
- * schemes are the brand palette (see Color.kt).
+ * schemes are the brand palette (see Color.kt). The type scale is stock Material 3,
+ * with no display face: the brand voice lives in the app icon and the games' own art,
+ * not the launcher chrome.
  */
 @Composable
 fun PaperBalloonTheme(
@@ -118,7 +120,6 @@ fun PaperBalloonTheme(
 ) {
   MaterialTheme(
     colorScheme = if (darkTheme) DarkColors else LightColors,
-    typography = Typography,
     shapes = AppShapes,
     content = content,
   )

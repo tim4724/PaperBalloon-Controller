@@ -123,17 +123,16 @@ import kotlinx.coroutines.flow.collectLatest
 
 @Composable
 fun MainScreen(
-  modifier: Modifier = Modifier,
-  deepLink: String? = null,
-  consumeDeepLink: (String) -> Boolean = { true },
-  onJoin: (JoinOutcome.Success) -> Boolean = { false },
-  onOpenLegalDoc: (url: String) -> Unit = {},
-  onOpenAbout: () -> Unit = {},
+  deepLink: String?,
+  consumeDeepLink: (String) -> Boolean,
+  onJoin: (JoinOutcome.Success) -> Boolean,
+  onOpenLegalDoc: (url: String) -> Unit,
+  onOpenAbout: () -> Unit,
   // Set when a game reports it ended and the host popped back here — shown as a banner
   // in the rejoin slot. Cleared on dismiss (auto after a few seconds, or tap/swipe).
-  gameEndBanner: String? = null,
-  onDismissGameEndBanner: () -> Unit = {},
-  onBarIcons: (BarIcons) -> Unit = {},
+  gameEndBanner: String?,
+  onDismissGameEndBanner: () -> Unit,
+  onBarIcons: (BarIcons) -> Unit,
 ) {
   val context = LocalContext.current
   // Home goes two posters across when the window is wider than tall and 600dp or more
@@ -301,7 +300,7 @@ fun MainScreen(
   // poster reachable. The scanner overlay sits in the same root Box but OUTSIDE
   // the inset padding — the camera runs edge to edge and pads its own controls.
   var dockHeightPx by remember { mutableStateOf(0) }
-  Box(modifier.fillMaxSize()) {
+  Box(Modifier.fillMaxSize()) {
     // The fleet flies behind the list, which takes every touch first: taps are watched
     // on the container, after everything in front has had its turn, and the sky decides
     // whether one landed on a balloon.

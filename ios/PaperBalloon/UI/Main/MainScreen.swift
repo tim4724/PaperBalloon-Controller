@@ -17,20 +17,6 @@ struct MainScreen: View {
     let onOpenLegalDoc: (String) -> Void
     let onOpenAbout: () -> Void
 
-    init(deepLink: String?, deepLinkIsRepeat: Bool, isTopVisible: Bool,
-         onDeepLinkConsumed: @escaping () -> Void,
-         onJoin: @escaping (Game, String, String) -> Bool,
-         onOpenLegalDoc: @escaping (String) -> Void,
-         onOpenAbout: @escaping () -> Void) {
-        self.deepLink = deepLink
-        self.deepLinkIsRepeat = deepLinkIsRepeat
-        self.isTopVisible = isTopVisible
-        self.onDeepLinkConsumed = onDeepLinkConsumed
-        self.onJoin = onJoin
-        self.onOpenLegalDoc = onOpenLegalDoc
-        self.onOpenAbout = onOpenAbout
-    }
-
     // MARK: State
 
     // Seeded synchronously (cached fetch, else bundled); the once-per-launch
@@ -256,14 +242,7 @@ struct MainScreen: View {
         .keyboardSheet(item: $joins.codeEntry) { entry in
             CodeSheet(entry: entry) { resolveAndJoin($0, in: entry) }
         }
-        .fullScreenCover(item: $scanRequest, onDismiss: {
-            // Deferred, like the info sheet's actions: presenting the code sheet while the
-            // cover is still dismissing would be dropped by UIKit.
-            if let action = pendingSheetAction {
-                pendingSheetAction = nil
-                perform(action)
-            }
-        }) { request in
+        .fullScreenCover(item: $scanRequest, onDismiss: runPendingSheetAction) { request in
             // The scanner validates payloads itself (games passed in), so .code only
             // arrives for a value that resolves.
             QRScannerScreen(games: request.games) { result in
@@ -302,9 +281,9 @@ struct MainScreen: View {
         // A sheet — or, held as a book, a wide card: iOS keeps a sheet about a portrait phone
         // wide there, too narrow for the trailer beside the rest. The card stands in home's
         // 16 pt margins, so split half and half the trailer is about a poster wide.
-        .appSheet(item: isWide ? .constant(nil) : $infoGame, onDismiss: afterInfo, content: gameInfo)
+        .appSheet(item: isWide ? .constant(nil) : $infoGame, onDismiss: runPendingSheetAction, content: gameInfo)
         .wideSheet(item: isWide ? $infoGame : .constant(nil), width: window.width - 32,
-                   onDismiss: afterInfo, content: gameInfo)
+                   onDismiss: runPendingSheetAction, content: gameInfo)
     }
 
     private func gameInfo(_ game: Game) -> some View {
@@ -316,9 +295,9 @@ struct MainScreen: View {
         )
     }
 
-    /// Fires the funnel only after the game's sheet is fully gone — presenting the
-    /// scanner/code sheet mid-dismiss would be dropped by UIKit.
-    private func afterInfo() {
+    /// Fires the funnel only after the game's sheet or the scanner's cover is fully gone —
+    /// presenting the scanner/code sheet mid-dismiss would be dropped by UIKit.
+    private func runPendingSheetAction() {
         if let action = pendingSheetAction {
             pendingSheetAction = nil
             perform(action)
@@ -410,7 +389,6 @@ struct MainScreen: View {
 // MARK: - Private types
 
 /// Adds the "Controller" navigation subtitle where the OS supports it (iOS 26+).
-/// A modifier rather than an inline `if #available` so the SDK-17 build compiles.
 private struct HomeNavigationSubtitle: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
@@ -442,7 +420,7 @@ private struct ScanRequest: Identifiable {
 /// progressive blur the list dissolves into. iOS 26 (seen on 26.5, Xcode 27 build) draws
 /// no blur under this bar, soft or automatic, only a grey veil, so there the bar brings its
 /// own (`DockFrost`). Before 26 it is the system bar material with its hairline, like a
-/// toolbar. A modifier rather than an inline `if #available` so the SDK-17 build compiles.
+/// toolbar.
 private struct DockBar<Bar: View>: ViewModifier {
     @ViewBuilder let bar: () -> Bar
 

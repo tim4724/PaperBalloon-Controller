@@ -46,7 +46,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -101,7 +100,8 @@ fun PlayerChip(name: String, onClick: () -> Unit, modifier: Modifier = Modifier)
 }
 
 /**
- * Decoded-bitmap ceiling, matching iOS's ArtCache: a poster card renders at most
+ * Decoded-bitmap ceiling, the same 1280×720 as iOS's ArtCache (which goes lower on 2x
+ * screens; this side decodes at the ceiling everywhere): a poster card renders at most
  * ~410dp wide (~1230px at 3x), so 720p covers every device. The bundled covers are
  * encoded to exactly this (tools/encode_artwork.sh); the ceiling is what stops a
  * larger one — served art, or a future master — from decoding at full size.
@@ -269,17 +269,17 @@ fun deviceName(platform: String?): String? = when (platform) {
  * so a plate underneath would only show as a ring around a frame.
  */
 @Composable
-fun GameIcon(game: Game, tint: Color, modifier: Modifier = Modifier) {
+fun GameIcon(game: Game, tint: Color) {
   val bitmap = rememberArt(game.icon)?.image
   if (bitmap != null) {
     Image(
       bitmap,
       contentDescription = null,
-      modifier.size(48.dp).clip(RoundedCornerShape(12.dp)),
+      Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)),
       contentScale = ContentScale.Fit,
     )
   } else {
-    Box(modifier.size(48.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
       Icon(painterResource(R.drawable.ic_tv), contentDescription = null, Modifier.size(34.dp), tint = tint)
     }
   }
@@ -287,7 +287,7 @@ fun GameIcon(game: Game, tint: Color, modifier: Modifier = Modifier) {
 
 /** Numbered instruction row. */
 @Composable
-private fun StepRow(n: Int, text: AnnotatedString) {
+private fun StepRow(n: Int, text: String) {
   Row(
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -318,8 +318,8 @@ fun PlaySteps(game: Game) {
   Column(Modifier.padding(vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
     // Deliberately path-free ("start it", not "open the app / the site") — where
     // the game runs is the platform-chip row's job (PlatformChips).
-    StepRow(1, AnnotatedString(stringResource(R.string.play_step_start, game.name)))
-    StepRow(2, AnnotatedString(stringResource(R.string.play_step_scan)))
+    StepRow(1, stringResource(R.string.play_step_start, game.name))
+    StepRow(2, stringResource(R.string.play_step_scan))
   }
 }
 
@@ -356,7 +356,7 @@ fun JoinButtons(onScan: () -> Unit, onEnterCode: () -> Unit, modifier: Modifier 
 
 /** The one primary action: scan. The lead of JoinButtons. */
 @Composable
-fun ScanButton(onScan: () -> Unit, modifier: Modifier = Modifier) {
+private fun ScanButton(onScan: () -> Unit, modifier: Modifier = Modifier) {
   SunsetButton(onScan, modifier.heightIn(min = 56.dp)) {
     Icon(painterResource(R.drawable.ic_qr_scan), contentDescription = null, Modifier.size(22.dp))
     Spacer(Modifier.width(10.dp))
@@ -383,7 +383,7 @@ fun SunsetButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @C
  * game has no tag at all. Used by the home cards.
  */
 @Composable
-fun StatusTag(game: Game, modifier: Modifier = Modifier) {
+fun StatusTag(game: Game) {
   if (game.isPlayable && !game.isBeta) return
   val scheme = MaterialTheme.colorScheme
   val bg = if (game.isBeta) scheme.betaTag else scheme.surfaceVariant
@@ -393,6 +393,6 @@ fun StatusTag(game: Game, modifier: Modifier = Modifier) {
     style = MaterialTheme.typography.labelLarge,
     fontWeight = FontWeight.SemiBold,
     color = ink,
-    modifier = modifier.clip(CircleShape).background(bg).padding(horizontal = 10.dp, vertical = 4.dp),
+    modifier = Modifier.clip(CircleShape).background(bg).padding(horizontal = 10.dp, vertical = 4.dp),
   )
 }

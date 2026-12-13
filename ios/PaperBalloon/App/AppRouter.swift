@@ -11,15 +11,10 @@ struct GameHostParams: Hashable {
     let allowedHosts: [String]
 }
 
-struct WebDocParams: Hashable {
-    let url: String
-    let title: String
-}
-
 enum Route: Hashable {
     case gameHost(GameHostParams)
     case about
-    case webDoc(WebDocParams)
+    case webDoc(String)
 }
 
 // MARK: - Router
@@ -88,15 +83,9 @@ enum Route: Hashable {
 
 // MARK: - Transient messages
 
-struct ToastItem: Identifiable, Equatable {
-    let id: UUID
-    let text: String
-    let long: Bool
-}
-
 @MainActor @Observable final class MessageCenter {
 
-    var toast: ToastItem? = nil
+    var toast: String? = nil
     // The game-end notice, rendered by MainScreen as a banner in the rejoin slot (not a
     // floating overlay). Auto-clears after 5s; a tap/swipe on the banner clears it early.
     var gameEndBanner: String? = nil
@@ -106,11 +95,10 @@ struct ToastItem: Identifiable, Equatable {
 
     func showToast(_ text: String, long: Bool = false) {
         toastTask?.cancel()
-        let item = ToastItem(id: UUID(), text: text, long: long)
-        toast = item
+        toast = text
         toastTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(long ? 3.5 : 2.0))
-            guard !Task.isCancelled, let self, self.toast?.id == item.id else { return }
+            guard !Task.isCancelled, let self else { return }
             self.toast = nil
         }
     }
@@ -156,10 +144,7 @@ struct RootView: View {
                     onJoin: router.join,
                     // A privacy/imprint link opens the in-app doc viewer over Main,
                     // rather than routing the URL through the join resolver.
-                    onOpenLegalDoc: { url in
-                        let title = PB.legalTitle(for: URL(string: url)) ?? String(localized: "Privacy Policy")
-                        router.push(.webDoc(WebDocParams(url: url, title: title)))
-                    },
+                    onOpenLegalDoc: { router.push(.webDoc($0)) },
                     onOpenAbout: { router.push(.about) }
                 )
                 .navigationDestination(for: Route.self) { route in
@@ -176,18 +161,11 @@ struct RootView: View {
                         )
                     case .about:
                         AboutScreen(
-                            onOpenPrivacy: { router.push(.webDoc(WebDocParams(url: PB.privacyURL, title: String(localized: "Privacy Policy")))) },
-                            onOpenImprint: { router.push(.webDoc(WebDocParams(url: PB.imprintURL, title: String(localized: "Impressum")))) }
+                            onOpenPrivacy: { router.push(.webDoc(PB.privacyURL)) },
+                            onOpenImprint: { router.push(.webDoc(PB.imprintURL)) }
                         )
-                    case .webDoc(let params):
-                        WebDocScreen(
-                            url: params.url,
-                            title: params.title,
-                            onOpenDoc: { destination in
-                                let title = PB.legalTitle(for: URL(string: destination)) ?? params.title
-                                router.push(.webDoc(WebDocParams(url: destination, title: title)))
-                            }
-                        )
+                    case .webDoc(let url):
+                        WebDocScreen(url: url, onOpenDoc: { router.push(.webDoc($0)) })
                     }
                 }
             }
@@ -239,12 +217,10 @@ struct MessageOverlay: View {
 
     @Environment(MessageCenter.self) private var messages
 
-    init() {}
-
     var body: some View {
         VStack(spacing: 8) {
             if let toast = messages.toast {
-                Text(toast.text)
+                Text(toast)
                     .font(.pbBodyMedium)
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)

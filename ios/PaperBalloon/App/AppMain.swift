@@ -7,10 +7,6 @@ import SwiftUI
 
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        // Audio-session setup lives in GameAudioSession, paid on
-        // first game join — the call talks to the audio server (tens of ms) and
-        // nothing on the launch path plays sound.
-
         excludeWebKitFromBackup()
         return true
     }

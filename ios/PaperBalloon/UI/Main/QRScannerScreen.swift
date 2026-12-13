@@ -46,11 +46,6 @@ struct QRScannerScreen: View {
     let games: [Game]                      // to validate payloads in place — see handleCodes
     let onFinish: (QRScanResult) -> Void   // called exactly once; caller dismisses the cover
 
-    init(games: [Game], onFinish: @escaping (QRScanResult) -> Void) {
-        self.games = games
-        self.onFinish = onFinish
-    }
-
     @Environment(\.pbPalette) private var palette
 
     @State private var scanSession = QRScanSession()
@@ -114,7 +109,7 @@ struct QRScannerScreen: View {
 
             VStack(spacing: 0) {
                 HStack {
-                    puckButton("xmark", label: String(localized: "Close scanner")) {
+                    PuckButton(systemName: "xmark", label: String(localized: "Close scanner")) {
                         finish(.cancelled)
                     }
                     Spacer()
@@ -191,22 +186,6 @@ struct QRScannerScreen: View {
                 authorized = true
             }
         }
-    }
-
-    /// The close button sits on live video — give it a constant dark puck so it
-    /// reads on any background.
-    private func puckButton(_ systemName: String, label: String,
-                            action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemName)
-                .font(.system(size: 18, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 44, height: 44)
-                .background(Color.black.opacity(0.35), in: Circle())
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 
     private func handleCodes(_ values: [String]) {

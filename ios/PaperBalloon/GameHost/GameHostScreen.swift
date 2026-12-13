@@ -16,16 +16,6 @@ struct GameHostScreen: View {
     let onLeave: () -> Void
     let onGameEnd: (String?) -> Void
 
-    // Explicit: the synthesized memberwise init would be private (private @State below).
-    init(joinUrl: String, title: String, allowedHosts: [String],
-         onLeave: @escaping () -> Void, onGameEnd: @escaping (String?) -> Void) {
-        self.joinUrl = joinUrl
-        self.title = title
-        self.allowedHosts = allowedHosts
-        self.onLeave = onLeave
-        self.onGameEnd = onGameEnd
-    }
-
     @State private var loading = true
     // The page has painted its first frame. The join cover lifts on that — unless the
     // page asked for landscape and the window hasn't turned yet: the turn takes a few

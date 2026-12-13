@@ -46,7 +46,6 @@ object RoomDirectory {
     val room = originlessCode(code) ?: return@withContext RoomLookup.NotFound
     val conn = runCatching {
       (URL("$RELAY_BASE/room/$room").openConnection() as HttpURLConnection).apply {
-        requestMethod = "GET"
         connectTimeout = 5000
         readTimeout = 5000
       }

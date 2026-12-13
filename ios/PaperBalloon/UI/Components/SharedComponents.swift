@@ -4,8 +4,7 @@ import UIKit
 // MARK: - ProminentGlassButton
 
 /// A prominent action on tinted glass where the OS has it (iOS 26), matching ChromeGlass
-/// controls beside it; the filled button before. A modifier rather than an inline
-/// `if #available` so the SDK-17 build compiles.
+/// controls beside it; the filled button before.
 struct ProminentGlassButton: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
@@ -30,6 +29,29 @@ struct ChromeGlass<S: Shape>: ViewModifier {
         } else {
             content.background(fallback, in: shape)
         }
+    }
+}
+
+// MARK: - PuckButton
+
+/// A white glyph on a constant dark puck, so a control over live video reads on any
+/// frame.
+struct PuckButton: View {
+    let systemName: String
+    let label: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: systemName)
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 44, height: 44)
+                .background(Color.black.opacity(0.35), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }
 
@@ -310,11 +332,6 @@ struct StepRow: View {
 
     @Environment(\.pbPalette) private var palette
 
-    init(number: Int, text: AttributedString) {
-        self.number = number
-        self.text = text
-    }
-
     var body: some View {
         HStack(spacing: 12) {
             ZStack {
@@ -360,8 +377,7 @@ struct JoinButtons: View {
 }
 
 /// A round glass button on iOS 26; the ghost button (the card fill with a 1.5pt line)
-/// before. 56pt around the 30pt glyph, like the scan pill beside it. A modifier rather
-/// than an inline `if #available` so the SDK-17 build compiles.
+/// before. 56pt around the 30pt glyph, like the scan pill beside it.
 private struct GhostCircleButton: ViewModifier {
     @Environment(\.pbPalette) private var palette
 
@@ -407,8 +423,7 @@ let sunsetGradient = LinearGradient(colors: PBPalette.actionSunset, startPoint: 
 /// The sunset laid over Liquid Glass where the OS has it (iOS 26): the gradient at 85%
 /// over regular glass, so the glass still catches the light at the rim and the posters
 /// move faintly through it; the filled pill painted with the gradient before. 56pt, like
-/// Android's. A modifier rather than an inline `if #available` so the SDK-17 build
-/// compiles.
+/// Android's.
 private struct SunsetButton: ViewModifier {
     private let sunset = sunsetGradient
 
@@ -557,8 +572,7 @@ private struct PlaceholderDetent: CustomPresentationDetent {
 /// 27.1 otherwise moves them into a vertical bar down the side — the launcher is drawn for
 /// a phone's top bars. Every presentation decides its own bars, so each one carries this,
 /// and the bar never jumps between the side and the top as sheets open (Apple asks for a
-/// stable choice). A modifier rather than an inline `if #available` so the SDK-17 build
-/// compiles.
+/// stable choice).
 struct HorizontalBars: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 27.1, *) {
@@ -618,8 +632,7 @@ private struct WideSheetCard<Content: View>: View {
 
 /// The sheet's own fill when a caller gives one; otherwise the cards' glass: on iOS 26
 /// Liquid Glass tinted 85% with the sheet glass's colour (any thinner and the home shows
-/// through busily), the drawn sheet glass before. A modifier rather than an inline
-/// `if #available` so the SDK-17 build compiles.
+/// through busily), the drawn sheet glass before.
 private struct SheetBackground: ViewModifier {
     let surfaceTint: Color?
 

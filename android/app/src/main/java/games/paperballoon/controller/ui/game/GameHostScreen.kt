@@ -97,24 +97,6 @@ fun GameHostScreen(
   onLeave: () -> Unit,
   onGameEnd: (reason: String?) -> Unit,
 ) {
-  // The launcher's own surfaces here (join cover, retry, the blank page behind them)
-  // follow the system's light/dark mode, like home: the launcher can't know a game's
-  // colors before its page has loaded, and not every game is in the manifest.
-  PaperBalloonTheme {
-    GameHostContent(joinUrl, title, allowedHosts, onBarIcons, onLandscape, onLeave, onGameEnd)
-  }
-}
-
-@Composable
-private fun GameHostContent(
-  joinUrl: String,
-  title: String,
-  allowedHosts: List<String>,
-  onBarIcons: (BarIcons) -> Unit,
-  onLandscape: (Boolean) -> Unit,
-  onLeave: () -> Unit,
-  onGameEnd: (reason: String?) -> Unit,
-) {
   val context = LocalContext.current
   val view = LocalView.current
   var webView by remember { mutableStateOf<WebView?>(null) }
@@ -394,6 +376,10 @@ private fun GameHostContent(
   // once it shows — unless legacyInsets: the bars then sit on the host's surface, not
   // the page, so they follow the system mode. MainNavigation applies the wish and hands
   // the icons back on the way out.
+  //
+  // The launcher's own surfaces here (join cover, retry, the blank page behind them)
+  // follow the system's light/dark mode, like home: the launcher can't know a game's
+  // colors before its page has loaded, and not every game is in the manifest.
   val coverDark = isSystemInDarkTheme()
   val lightBarIcons = !(if (loading || failed || legacyInsets) coverDark else pageDark ?: coverDark)
   SideEffect { onBarIcons(BarIcons(lightBarIcons, lightBarIcons)) }

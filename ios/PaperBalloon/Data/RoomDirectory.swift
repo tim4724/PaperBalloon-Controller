@@ -71,7 +71,7 @@ enum RoomDirectory {
 
 /// Only bare codes need a directory request. Nearby cards reuse the poll's answer via `resolveLookup`.
 func resolveJoin(_ raw: String, games: [Game],
-                 lookup: (String) async -> RoomLookup = RoomDirectory.lookup) async -> JoinOutcome {
+                 lookup: (String) async -> RoomLookup) async -> JoinOutcome {
     let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
     if trimmed.isEmpty {
         return .failure(message: String(localized: "Enter a room code."))

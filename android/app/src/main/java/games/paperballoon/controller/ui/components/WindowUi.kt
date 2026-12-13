@@ -49,7 +49,7 @@ import kotlinx.coroutines.flow.dropWhile
 @Composable
 fun AppSheet(
   onDismiss: () -> Unit,
-  maxWidth: Dp? = null,
+  maxWidth: Dp?,
   content: @Composable ColumnScope.() -> Unit,
 ) {
   val sheetState = rememberBottomSheetState(

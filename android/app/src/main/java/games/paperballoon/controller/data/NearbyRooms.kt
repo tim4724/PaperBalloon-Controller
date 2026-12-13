@@ -146,7 +146,7 @@ data class HomeRooms(
  * captured page title, and it inherits the advertisement it displaced: dropping the
  * duplicate and handing back what it knew are the same match, asked once.
  */
-fun homeRooms(rooms: List<NearbyRoom>, rejoin: RecentRoom? = null): HomeRooms {
+fun homeRooms(rooms: List<NearbyRoom>, rejoin: RecentRoom?): HomeRooms {
   val (mine, others) = rooms.partition { it.isSameRoomAs(rejoin) }
   return HomeRooms(mine.firstOrNull(), others.sortedWith(compareBy({ it.label }, { it.joinUrl }, { it.roomCode })))
 }

@@ -99,7 +99,7 @@ enum GameHostJS {
     /// handler reference is captured before any page code runs, so a page clobbering
     /// `window.webkit` can't break the signal. Launcher-injected and NOT part of the
     /// contract: games never send it, and a page spoofing it merely fades the cover
-    /// early — the pre-fix behavior.
+    /// early.
     static let firstFrameSignal = """
     (function () {
       var handler = window.webkit.messageHandlers.pbHost;
@@ -191,7 +191,7 @@ enum GameHostJS {
     /// and on every change — head mutations via MutationObserver, plus system scheme
     /// flips (`light dark` follows the system). Pushes are deduped. No meta reads as
     /// light, the web's own default. Idempotent: re-running on a document that already
-    /// has the observer just re-pushes.
+    /// has the observer re-checks and pushes only a change.
     static let watchPageScheme = """
     (function () {
       if (window.__pbSchemePush) { window.__pbSchemePush(); return; }

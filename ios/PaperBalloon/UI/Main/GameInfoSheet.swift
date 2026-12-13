@@ -15,13 +15,6 @@ struct GameInfoSheet: View {
 
     @Environment(\.pbPalette) private var palette
 
-    init(game: Game, landscape: Bool, onScan: @escaping () -> Void, onEnterCode: @escaping () -> Void) {
-        self.game = game
-        self.landscape = landscape
-        self.onScan = onScan
-        self.onEnterCode = onEnterCode
-    }
-
     var body: some View {
         Group {
             if landscape {
@@ -337,21 +330,13 @@ struct GameplayLoopView: View {
         // The symbol shows the state, the label names the action.
         .overlay(alignment: .topTrailing) {
             if hasAudio {
-                Button {
+                PuckButton(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill",
+                           label: muted ? String(localized: "Unmute") : String(localized: "Mute")) {
                     muted.toggle()
                     // Unmuting is a request to hear it, so take the game category:
                     // audible through the silent switch, mixed over the user's music.
                     if !muted { GameAudioSession.configureOnce() }
-                } label: {
-                    Image(systemName: muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 44, height: 44)
-                        .background(Color.black.opacity(0.35), in: Circle())
-                        .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel(muted ? String(localized: "Unmute") : String(localized: "Mute"))
                 .padding(8)
             }
         }
@@ -504,16 +489,9 @@ private struct TrailerFullscreenView: View {
                 PlayerLayerView(player: player)
                     .aspectRatio(16.0 / 9.0, contentMode: .fit)
                     .overlay(alignment: .topLeading) {
-                        Button { collapse(at: player.currentTime()) } label: {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 18, weight: .semibold))
-                                .foregroundStyle(.white)
-                                .frame(width: 44, height: 44)
-                                .background(Color.black.opacity(0.35), in: Circle())
-                                .contentShape(Circle())
+                        PuckButton(systemName: "xmark", label: String(localized: "Close video")) {
+                            collapse(at: player.currentTime())
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel(String(localized: "Close video"))
                         .padding(12)
                         .opacity(expanded ? 1 : 0)
                     }

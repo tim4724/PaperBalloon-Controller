@@ -8,9 +8,9 @@ enum JoinOutcome: Equatable {
 }
 
 /// Only a complete, bare room code belongs in a directory request.
-func originlessCode(_ raw: String?) -> String? {
-    guard let code = raw?.trimmingCharacters(in: .whitespacesAndNewlines), validRoomCode(code) else { return nil }
-    return code
+func originlessCode(_ raw: String) -> String? {
+    let code = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    return validRoomCode(code) ? code : nil
 }
 
 /// The join link an incoming link carries: the `url` inside Apple's default App Clip link
@@ -26,8 +26,8 @@ func incomingJoinLink(_ url: URL) -> String? {
 enum JoinResolver {
 
     /// Turns a scanned QR value or typed string into a join target. Never throws.
-    static func resolve(_ raw: String?, games: [Game], knownRoomCode: String? = nil) -> JoinOutcome {
-        let trimmed = (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+    static func resolve(_ raw: String, games: [Game], knownRoomCode: String? = nil) -> JoinOutcome {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         if trimmed.isEmpty {
             return .failure(message: String(localized: "Empty code."))
         }

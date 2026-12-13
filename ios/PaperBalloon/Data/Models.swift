@@ -159,8 +159,8 @@ enum GamesManifest {
 
     /// Loads "games-manifest.json" from the bundle — the seed every install can
     /// fall back to. Any failure → [].
-    static func load(bundle: Bundle = .main) -> [Game] {
-        guard let url = bundle.url(forResource: "games-manifest", withExtension: "json"),
+    static func load() -> [Game] {
+        guard let url = Bundle.main.url(forResource: "games-manifest", withExtension: "json"),
               let data = try? Data(contentsOf: url) else {
             return []
         }
@@ -333,5 +333,3 @@ enum FunnyName {
         "\(adjectives.randomElement()!) \(nouns.randomElement()!)"
     }
 }
-
-// RecentRoom (and its single-slot in-memory store) live in Stores.swift.
