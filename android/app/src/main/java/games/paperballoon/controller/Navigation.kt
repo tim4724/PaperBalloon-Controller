@@ -11,9 +11,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -23,7 +27,6 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
 import games.paperballoon.controller.data.ManifestStore
 import games.paperballoon.controller.data.RecentRoomStore
@@ -42,7 +45,12 @@ import kotlinx.coroutines.delay
 @Composable
 fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Unit) {
   val deepLink = pendingDeepLink()
-  val backStack = rememberNavBackStack(Main)
+  // The keys are java.io.Serializable so the saved-state bundle can restore the back stack
+  // without a serialization library. Every field of a key must itself be Serializable, or
+  // saving the state throws.
+  val backStack = rememberSaveable(
+    saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() }),
+  ) { mutableStateListOf<NavKey>(Main) }
   // A second tap that lands while the first push is still animating in would stack the
   // same screen twice (iOS: AppRouter.push).
   fun push(key: NavKey) {

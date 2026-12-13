@@ -1,6 +1,6 @@
 # App-specific R8 rules. The defaults already cover what this app needs — notably
 # @android.webkit.JavascriptInterface members (the PaperBalloonHost bridge) are kept
-# by proguard-android-optimize.txt, and kotlinx-serialization ships its own rules.
+# by proguard-android-optimize.txt.
 
 # zxing-cpp's JNI resolves the Kotlin side by name — FindClass("zxingcpp/BarcodeReader$Result"),
 # GetFieldID(.., "lastReadTime"), and every Options field — so R8 must not rename or remove any

@@ -6,7 +6,6 @@ plugins {
   alias(libs.plugins.aboutlibraries)
   alias(libs.plugins.baselineprofile)
   alias(libs.plugins.compose.compiler)
-  alias(libs.plugins.kotlin.serialization)
 }
 
 // Release signing is driven by a gitignored `android/keystore.properties` (see

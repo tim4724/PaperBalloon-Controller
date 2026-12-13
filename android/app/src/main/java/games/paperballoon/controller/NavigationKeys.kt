@@ -1,22 +1,20 @@
 package games.paperballoon.controller
 
 import androidx.navigation3.runtime.NavKey
-import kotlinx.serialization.Serializable
+import java.io.Serializable
 
-@Serializable data object Main : NavKey
+data object Main : NavKey, Serializable
 
-@Serializable data object About : NavKey
+data object About : NavKey, Serializable
 
-@Serializable data object Licenses : NavKey
+data object Licenses : NavKey, Serializable
 
 // A plain in-app web viewer for a hosted legal document (privacy / imprint). The
 // URL is loaded read-only in a WebView; the app bar title is derived from the document
 // (the two pages cross-link, each opening as its own screen), so it re-localizes with
 // the device language.
-@Serializable
-data class WebDoc(val url: String) : NavKey
+data class WebDoc(val url: String) : NavKey, Serializable
 
-@Serializable
 data class GameHost(
   val joinUrl: String,
   val title: String,
@@ -28,4 +26,4 @@ data class GameHost(
   // toString(), so a re-scan of the room already open would otherwise get the old host
   // back, paused, in place of a fresh join.
   val joinId: String,
-) : NavKey
+) : NavKey, Serializable
