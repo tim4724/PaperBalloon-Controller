@@ -15,9 +15,8 @@ open PaperBalloon.xcodeproj
 iOS 17+, no third-party dependencies. QR scanning uses AVFoundation and
 degrades to manual room-code entry in the simulator (no camera).
 
-`PaperBalloon/Resources/games-manifest.json` and `Resources/artwork/` are copies
-of the Android assets (`../android/app/src/main/assets/`). Keep them in sync
-when the manifest changes.
+The app and App Clip bundle [the shared catalog](../catalog/) directly.
+Rerun `xcodegen generate` after adding, removing or renaming catalog files.
 
 ## iPhone Duo
 

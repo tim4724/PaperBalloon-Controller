@@ -18,6 +18,8 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import games.paperballoon.controller.data.GamesManifest
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -51,6 +53,8 @@ class StoreScreenshotTest {
   private fun str(id: Int, vararg args: Any): String = appContext.getString(id, *args)
 
   @Before fun seed() {
+    // A cached or freshly downloaded catalog can mask a broken offline install.
+    assertTrue("Missing or invalid bundled manifest", GamesManifest.loadBundled(appContext).isNotEmpty())
     settings.prepare(screenshots = true)
     seedDevice()
   }

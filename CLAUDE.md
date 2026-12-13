@@ -47,22 +47,22 @@ iOS also builds the same sources a second time as an App Clip (`PB.isAppClip`; s
 
 ## Things that must stay in sync (and their checks)
 
-- **Manifest + artwork**: `android/app/src/main/assets/games-manifest.json` +
-  `assets/artwork/` are the source of truth; `ios/PaperBalloon/Resources/` holds byte-identical
-  copies. Update both when either changes. The manifest is purely structural — no translated
-  text. The bundled copy is only the first-run seed — both apps refresh from the served manifest
+- **Manifest + artwork**: both apps and the App Clip bundle `catalog/games-manifest.json`
+  and `catalog/artwork/` directly. Remove stale images and rerun `xcodegen generate`
+  in `ios/` after file additions, removals or renames. The manifest contains no
+  translated text. Both apps refresh from the served manifest
   (`ManifestStore`), and remote art/trailers are cached by URL and never revalidated, so a
   changed image must ship under a new file name — not a `?v=` bump (details: README §Where
-  things live). Encode covers with `tools/encode_artwork.sh` (1280×720 q85, writes both
-  bundles) — that is the ceiling both apps' `ArtCache` decodes to.
+  things live). Encode covers with `tools/encode_artwork.sh` (1280×720 q85, writes
+  `catalog/artwork/`) — that is the ceiling both apps' `ArtCache` decodes to.
 - **Localization** (11 HexStacker locales): Android `res/values[-XX]/strings.xml`, iOS
   `PaperBalloon/Resources/*.xcstrings`. After any string change run:
   ```sh
   python3 tools/check_l10n_sync.py
   ```
-  It enforces locale coverage on both platforms, identical shared translations, and identical
-  manifest copies. Platform-only strings must be declared in the script's `ANDROID_ONLY` /
-  `IOS_ONLY` lists — an undeclared one-sided string fails the check.
+  It enforces locale coverage on both platforms, identical shared translations, and a match
+  between bundled images and the catalog. Declare platform-only strings in
+  the script's `ANDROID_ONLY` or `IOS_ONLY` list.
 - **Shared test specs**: `tests/*.json` hold the cases both apps' unit tests run for logic
   the two must agree on exactly, such as join resolution and `hapticComposition()`
   parsing. A change there adds or edits a case in the spec, never a

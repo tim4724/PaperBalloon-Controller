@@ -119,6 +119,8 @@ android {
     // Compile the wrapper's Kotlin (zxingcpp.BarcodeReader) and its JNI glue out of the
     // submodule — see the zxingCppWrapperSrc comment above.
     sourceSets["main"].kotlin.srcDir("$zxingCppWrapperSrc/java")
+    // The same seed manifest and artwork ship in the iOS app and App Clip.
+    sourceSets["main"].assets.srcDir("../../catalog")
     // The cross-platform test cases in tests/, shared with the iOS unit tests.
     sourceSets["test"].resources.srcDir("../../tests")
     sourceSets["androidTest"].kotlin.directories.add("../test-support")

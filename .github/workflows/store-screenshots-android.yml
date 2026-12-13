@@ -17,6 +17,7 @@ on:
     branches: [main]
     paths:
       - "android/**"
+      - "catalog/**"
       - "tests/ui/**"
       - "third_party/**"
       - ".gitmodules"
@@ -24,6 +25,7 @@ on:
   pull_request:
     paths:
       - "android/**"
+      - "catalog/**"
       - "tests/ui/**"
       - "third_party/**"
       - ".gitmodules"

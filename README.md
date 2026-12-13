@@ -56,6 +56,7 @@ bridge. The store screenshots come out of UI tests too, run on a Mac by
 - `ios/`: the iOS app and its App Clip (Swift, SwiftUI); see
   [ios/README.md](ios/README.md). Both apps split their sources the same way:
   data, the home screen, the game's web view and the theme.
+- `catalog/`: the seed manifest and artwork for Android, iOS and the App Clip.
 - `tests/`: test cases both apps run.
 - `tools/`: scripts for localization, artwork, the app icon and the store
   screenshots.
@@ -117,29 +118,32 @@ python3 tools/check_l10n_sync.py
 ```
 
 It checks that both platforms cover every locale, that text both apps share is
-translated identically (matched by the English source), and that the two
-manifest copies are byte-identical. A string that exists on one platform only
-must be listed in the script's `ANDROID_ONLY` or `IOS_ONLY`, or the check
-fails.
+translated identically (matched by the English source), and that the catalog
+contains exactly the artwork named by the seed manifest. List platform-specific
+strings in the script's `ANDROID_ONLY` or `IOS_ONLY` to pass the check.
 
 ## Where things live
 
-The games list is `android/app/src/main/assets/games-manifest.json`. It drives
-the home screen, resolving scanned and typed codes, and the relay lookups.
-Cover art (`art`, 16:9) and the square icon the nearby-room card uses (`icon`)
-sit next to it in `assets/artwork/`. The iOS app bundles copies in
-`ios/PaperBalloon/Resources/`; change both together.
+The website serves `paperballoon.games/games-manifest.json`. Both apps fetch
+it on launch and keep the last valid download. Android, iOS and the App Clip
+share [catalog/games-manifest.json](catalog/games-manifest.json) and
+`catalog/artwork/` for offline use before that first successful fetch.
 
-The bundled manifest only seeds the first launch. On every launch both apps
-fetch `paperballoon.games/games-manifest.json` (served no-cache from the
-website repo), store it and render from it, so a new game or a status change
-is one website deploy.
+1. Update the website manifest and both localized homepages. Use the 1280×720
+   cover for new `art` URLs and a square room image for `icon`. Keep the old
+   URLs working on the website for clients with a cached manifest.
+2. Copy the website manifest to `catalog/` and the new images to
+   `catalog/artwork/` with their filenames intact. Remove superseded images
+   from the app catalog. Run `python3 tools/check_l10n_sync.py` and regenerate
+   the Xcode project after adding, removing or renaming files.
+3. Publish the website before releasing the apps. Installed apps pick up
+   the new catalog on their next launch, even without an app update.
 
 Art the running build doesn't ship is downloaded into a cache keyed by URL and
 never revalidated; entries the manifest no longer names are deleted after each
 fetch. Bundled art is matched by file name. So a changed image needs a **new
 file name** (for example `hexstacker-16x9-v2.webp`), in the served manifest and
-in both bundles. New bytes under an old name go unnoticed, by design. A `?v=`
+in the shared catalog. New bytes under an old name go unnoticed, by design. A `?v=`
 query doesn't work for art: it ends up in the file name both bundle lookups
 use, so every install would download art it already has. Trailers (`video`)
 are never bundled, so a changed trailer only needs a `?v=` bump once the new
@@ -153,10 +157,11 @@ a failed download after a minute. A decode failure keeps the cached file
 so the same URL is not downloaded repeatedly. The next cache initialization
 removes partial files left behind by a terminated app.
 
-Encode covers with
+If the website already has a 1280×720 cover, copy it directly. To encode a
+new cover from a master, use
 
 ```sh
-tools/encode_artwork.sh <master>...    # 1280x720, quality 85, writes both bundles
+tools/encode_artwork.sh <master>...    # 1280x720, quality 85, writes catalog/artwork/
 ```
 
 1280x720 is the largest size either app decodes, so anything bigger is

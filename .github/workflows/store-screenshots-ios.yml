@@ -13,11 +13,13 @@ on:
     branches: [main]
     paths:
       - "ios/**"
+      - "catalog/**"
       - "tests/**"
       - ".github/workflows/store-screenshots-ios.yml"
   pull_request:
     paths:
       - "ios/**"
+      - "catalog/**"
       - "tests/**"
       - ".github/workflows/store-screenshots-ios.yml"
   workflow_dispatch:

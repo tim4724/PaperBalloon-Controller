@@ -13,8 +13,8 @@ Verifies that Android and iOS ship the same translations for the same texts:
      Strings existing on only one platform must be declared in ANDROID_ONLY /
      IOS_ONLY below — anything undeclared fails, so one-sided additions are
      caught, and so does a declaration whose string is gone.
-  4. games-manifest.json: android/assets and ios/Resources copies are
-     byte-identical and purely structural (no per-locale copy leaked in).
+  4. The shared catalog contains no per-locale copy. Its bundled artwork
+     matches the cover and icon filenames in the seed manifest.
 
 Run from anywhere: python3 tools/check_l10n_sync.py
 Exit code 0 = in sync, 1 = problems (listed on stdout).
@@ -31,10 +31,7 @@ LOCALES = ["de", "es", "fr", "it", "ja", "ko", "pt", "ru", "tr", "zh"]
 
 ANDROID_RES = ROOT / "android/app/src/main/res"
 IOS_RESOURCES = ROOT / "ios/PaperBalloon/Resources"
-MANIFESTS = [
-    ROOT / "android/app/src/main/assets/games-manifest.json",
-    IOS_RESOURCES / "games-manifest.json",
-]
+CATALOG = ROOT / "catalog"
 
 # Android keys with no iOS counterpart, with the reason why.
 ANDROID_ONLY = {
@@ -196,19 +193,29 @@ for key in sorted(IOS_ONLY - ios.keys()):
 
 # --- games-manifest.json -----------------------------------------------------
 
-blobs = [p.read_bytes() for p in MANIFESTS]
-if blobs[0] != blobs[1]:
-    problem("manifest", "android/assets and ios/Resources copies are not "
-                        "byte-identical — copy one over the other")
-
-# The manifest is purely structural — counts and flags are numbers/enums, never
-# translated copy (that lives in shared string resources, not per-game keys). A per-locale map in any field means copy leaked back in.
-for game in json.loads(blobs[0]).get("games", []):
+manifest = json.loads((CATALOG / "games-manifest.json").read_text())
+# Both apps look up bundled art by its final path component, including any query.
+expected = set()
+for game in manifest["games"]:
     gid = game.get("id", "?")
+    for field in ("art", "icon"):
+        path = game.get(field)
+        if path is not None:
+            if not isinstance(path, str) or not path.strip() or path.endswith("/"):
+                problem("manifest", f"{gid}.{field}: expected an image path")
+            else:
+                expected.add(path.rsplit("/", 1)[-1])
     for field, value in game.items():
         if isinstance(value, dict) and value.keys() & set(LOCALES):
             problem("manifest", f"{gid}.{field}: per-locale map in the manifest — "
                                 f"translated copy belongs in string resources")
+
+artwork = CATALOG / "artwork"
+bundled = {p.name for p in artwork.iterdir() if p.is_file() and not p.name.startswith(".")}
+for name in sorted(expected - bundled):
+    problem("catalog", f"missing artwork/{name}")
+for name in sorted(bundled - expected):
+    problem("catalog", f"unused artwork/{name}")
 
 # --- Report ------------------------------------------------------------------
 
@@ -221,4 +228,4 @@ if problems:
 n_matched = len(matched_ios)
 print(f"OK: {len(android_en)} Android keys, {len(ios)} iOS keys, "
       f"{n_matched} matched cross-platform, {len(LOCALES)} locales, "
-      f"manifest copies identical.")
+      f"{len(bundled)} bundled images.")
