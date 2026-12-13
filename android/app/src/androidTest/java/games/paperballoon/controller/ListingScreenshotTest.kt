@@ -1,5 +1,6 @@
 package games.paperballoon.controller
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
@@ -67,7 +68,9 @@ class ListingScreenshotTest {
     shell("cmd uimode night yes")
     Thread.sleep(1_000)
     applyDemoStatusBar()
-    ActivityScenario.launch(MainActivity::class.java).use {
+    // Rooms on the LAN would push the catalog under the dock, so hold the search.
+    val home = Intent(appContext, MainActivity::class.java).putExtra("uitest.holdSearch", true)
+    ActivityScenario.launch<MainActivity>(home).use {
       compose.waitForText("HexStacker")
       compose.onNodeWithText("HexStacker").performClick()
       compose.waitForText(str(R.string.play_step_scan))
