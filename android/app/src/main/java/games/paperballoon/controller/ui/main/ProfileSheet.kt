@@ -19,14 +19,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -88,15 +86,13 @@ fun ProfileSheet(
       val profile = saved
       if (profile != null) onSave(profile) else onDismiss()
     },
-  ) { close ->
+  ) { close, focus ->
     val save = {
       if (name.text.isNotBlank()) {
         saved = Profile(name.text.trim())
         close()
       }
     }
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
     Column(
       Modifier.fillMaxWidth().padding(
         start = if (compact) 8.dp else 20.dp,

@@ -1,6 +1,9 @@
 package games.paperballoon.controller
 
 import android.content.Intent
+import android.content.res.Configuration
+import android.os.Build
+import android.view.inspector.WindowInspector
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
@@ -15,6 +18,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -129,6 +134,7 @@ class StoreScreenshotTest {
     compose.onNodeWithText(str(R.string.save)).assertIsNotEnabled()
     nameField.performTextInput(PLAYER_NAME)
     compose.onNodeWithText(str(R.string.save)).assertIsEnabled()
+    awaitKeyboard()
     screenshot("03-profile-$suffix")
     compose.onNodeWithText(str(R.string.save)).performClick()
     waitForTextGone(str(R.string.save))
@@ -141,6 +147,7 @@ class StoreScreenshotTest {
     compose.onNodeWithText(str(R.string.code_hint)).assertIsDisplayed()
     // Still deterministic after the discovery grace period and on networks with live rooms.
     compose.onNodeWithText(str(R.string.nearby_searching)).assertExists()
+    awaitKeyboard()
     screenshot("04-enter-code-$suffix")
     Espresso.closeSoftKeyboard()
     Espresso.pressBack()
@@ -153,6 +160,19 @@ class StoreScreenshotTest {
     compose.onNodeWithText(str(R.string.open_source_licenses)).assertIsDisplayed()
     compose.onNodeWithText(str(R.string.version_label, BuildConfig.VERSION_NAME)).assertIsDisplayed()
     screenshot("05-about-$suffix")
+  }
+
+  private fun awaitKeyboard() {
+    // Compose can inject text even if Android dropped the request to show the IME.
+    // The editor lives in a dialog, so inspect the focused window, not the activity.
+    if (Build.VERSION.SDK_INT < 29 || appContext.resources.configuration.keyboard != Configuration.KEYBOARD_NOKEYS) return
+    compose.waitUntil(5_000) {
+      compose.runOnUiThread {
+        WindowInspector.getGlobalWindowViews().any { view ->
+          view.hasWindowFocus() && ViewCompat.getRootWindowInsets(view)?.isVisible(WindowInsetsCompat.Type.ime()) == true
+        }
+      }
+    }
   }
 
   private fun waitForText(text: String) {

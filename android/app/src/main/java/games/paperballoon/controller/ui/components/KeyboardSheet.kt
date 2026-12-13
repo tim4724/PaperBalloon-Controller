@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
@@ -58,12 +59,14 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import games.paperballoon.controller.R
 import games.paperballoon.controller.theme.sheetGlass
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /**
@@ -94,7 +97,7 @@ fun KeyboardSheet(
   color: Color?,
   onClosed: () -> Unit,
   onClosing: () -> Unit = {},
-  content: @Composable (close: () -> Unit) -> Unit,
+  content: @Composable (close: () -> Unit, focus: FocusRequester) -> Unit,
 ) {
   val progress = remember { Animatable(0f) }
   val scope = rememberCoroutineScope()
@@ -115,6 +118,15 @@ fun KeyboardSheet(
 
   SheetWindow(onBack = close) {
     BackHandler(onBack = close)
+    // Android can discard a keyboard request while the previous dialog still
+    // owns the window focus. Wait for this window once, without stealing focus
+    // again when the app returns from the background.
+    val window = LocalWindowInfo.current
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(window) {
+      snapshotFlow { window.isWindowFocused }.first { it }
+      if (!closing) focus.requestFocus()
+    }
     // The keyboard leaves with the sheet rather than after it. Hidden, not unfocused:
     // clearing focus first drops the field's connection, and the keyboard flashes its
     // no-field layout on the way down.
@@ -187,7 +199,7 @@ fun KeyboardSheet(
         Box(
           (if (color == null) Modifier.background(MaterialTheme.colorScheme.sheetGlass) else Modifier)
             .windowInsetsPadding(if (fullHeight) WindowInsets.safeDrawing.only(WindowInsetsSides.Top) else nav),
-        ) { content(close) }
+        ) { content(close, focus) }
       }
     }
   }

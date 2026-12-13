@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -35,7 +39,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -55,7 +58,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -84,7 +86,7 @@ fun CodeSheet(
   onClosing: () -> Unit,
   onDismiss: () -> Unit,
 ) {
-  var code by remember { mutableStateOf("") }
+  val code = remember { TextFieldState() }
   var focused by remember { mutableStateOf(false) }
   val shake = remember { Animatable(0f) }
   val scope = rememberCoroutineScope()
@@ -97,27 +99,32 @@ fun CodeSheet(
   LaunchedEffect(error) {
     if (error == null) return@LaunchedEffect
     // A fresh start rather than hunting for the wrong character.
-    code = ""
+    code.clearText()
     // In `scope`: the next keystroke clears the error, and a shake cancelled with this
     // effect would leave the row off-centre.
     nudge(12.dp)
   }
 
-  fun accept(new: String) {
-    if (loading || new == code) return
-    val edit = roomCodeEdit(code, new)
-    if (edit == null) {
-      nudge(5.dp)
-      return
+  val accept = InputTransformation {
+    val old = originalText.toString()
+    val new = asCharSequence().toString()
+    if (loading || new == old) {
+      revertAllChanges()
+      return@InputTransformation
     }
-    code = edit.shown
+    val edit = roomCodeEdit(old, new)
+    if (edit == null) {
+      revertAllChanges()
+      nudge(5.dp)
+      return@InputTransformation
+    }
+    if (edit.shown != new) replace(0, length, edit.shown)
+    selection = TextRange(length)
     if (error != null) onEdit()
     edit.submit?.let(onSubmit)
   }
 
-  KeyboardSheet(fullHeight = false, color = null, onClosed = onDismiss, onClosing = onClosing) {
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+  KeyboardSheet(fullHeight = false, color = null, onClosed = onDismiss, onClosing = onClosing) { _, focus ->
     Column(
       Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 28.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -126,9 +133,9 @@ fun CodeSheet(
       val label = stringResource(R.string.room_code)
       BasicTextField(
         // The caret always at the end: the boxes fill left to right.
-        value = TextFieldValue(code, TextRange(code.length)),
-        onValueChange = { accept(it.text) },
-        singleLine = true,
+        state = code,
+        inputTransformation = accept,
+        lineLimits = TextFieldLineLimits.SingleLine,
         // A Base58 code is not a word: the password layout keeps suggestions, correction
         // and the keyboard's learning out of it (the boxes show it in the clear).
         keyboardOptions = KeyboardOptions(
@@ -145,10 +152,10 @@ fun CodeSheet(
           .onFocusChanged { focused = it.isFocused }
           .graphicsLayer { translationX = shake.value }
           .semantics { contentDescription = label },
-        decorationBox = { field ->
+        decorator = { field ->
           Box {
             Box(Modifier.clearAndSetSemantics { }) {
-              CodeBoxes(code, active = focused && !loading, failed = error != null)
+              CodeBoxes(code.text.toString(), active = focused && !loading, failed = error != null)
             }
             // The real field, drawn clear: it takes the input, the boxes show it.
             Box(Modifier.alpha(0f)) { field() }
