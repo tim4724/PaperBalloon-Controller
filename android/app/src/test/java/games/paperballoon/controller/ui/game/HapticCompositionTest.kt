@@ -1,8 +1,8 @@
 package games.paperballoon.controller.ui.game
 
 import android.os.VibrationEffect.Composition
-import org.json.JSONArray
-import org.json.JSONObject
+import games.paperballoon.controller.SharedSpec
+import games.paperballoon.controller.objects
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,12 +16,11 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class HapticCompositionTest {
 
-  // tests/ is on the unit-test resource path (app/build.gradle.kts).
-  private val cases = JSONObject(javaClass.getResource("/haptic-composition.json")!!.readText())
+  private val cases = SharedSpec.load("haptic-composition")
 
   @Test
   fun parseComposition() {
-    for (case in cases.getJSONArray("cases").objects()) {
+    for (case in cases.objects("cases")) {
       val input = if (case.isNull("input")) null else case.getString("input")
       val expected = case.getJSONArray("steps").let { s ->
         List(s.length()) { s.getJSONArray(it).let { step -> Triple(step.getString(0), step.getDouble(1), step.getLong(2)) } }
@@ -36,8 +35,6 @@ class HapticCompositionTest {
       }
     }
   }
-
-  private fun JSONArray.objects() = List(length()) { getJSONObject(it) }
 
   private companion object {
     val PRIMITIVE_IDS = mapOf(

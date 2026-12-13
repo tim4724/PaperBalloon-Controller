@@ -56,9 +56,9 @@ iOS also builds the same sources a second time as an App Clip (`PB.isAppClip`; s
   the script's `ANDROID_ONLY` or `IOS_ONLY` list.
 - **Shared test specs**: `tests/*.json` hold the cases both apps' unit tests run for logic
   the two must agree on exactly, such as join resolution and `hapticComposition()`
-  parsing. A change there adds or edits a case in the spec, never a
-  one-platform test; a new spec file also needs a resource entry under `PaperBalloonTests`
-  in `ios/project.yml`.
+  parsing. Always add or edit a shared case when changing that logic. A
+  one-platform test alone is insufficient. Both unit test targets include new
+  JSON files automatically after project generation.
 
 ## The CONTRACT is a compatibility boundary
 

@@ -1,7 +1,7 @@
 package games.paperballoon.controller.data
 
-import org.json.JSONArray
-import org.json.JSONObject
+import games.paperballoon.controller.SharedSpec
+import games.paperballoon.controller.objects
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -14,16 +14,13 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class NearbyLabelTest {
 
-  // tests/ is on the unit-test resource path (app/build.gradle.kts).
-  private val cases = JSONObject(javaClass.getResource("/nearby-label.json")!!.readText()).getJSONArray("cases")
+  private val cases = SharedSpec.load("nearby-label").objects("cases")
 
   @Test
   fun sanitizeLabel() {
-    for (case in cases.objects()) {
+    for (case in cases) {
       val input = case.getString("input")
       assertEquals(input, case.getString("label"), sanitizeLabel(input))
     }
   }
-
-  private fun JSONArray.objects() = List(length()) { getJSONObject(it) }
 }

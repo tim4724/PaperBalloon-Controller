@@ -1,7 +1,8 @@
 package games.paperballoon.controller.ui.game
 
 import androidx.core.net.toUri
-import org.json.JSONObject
+import games.paperballoon.controller.SharedSpec
+import games.paperballoon.controller.objects
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -11,11 +12,9 @@ import org.robolectric.RobolectricTestRunner
 class GameNavigationTest {
   @Test
   fun navigationPolicy() {
-    val spec = JSONObject(javaClass.getResource("/game-navigation.json")!!.readText())
+    val spec = SharedSpec.load("game-navigation")
     val domains = spec.getJSONArray("allowedDomains").let { List(it.length(), it::getString) }
-    val cases = spec.getJSONArray("cases")
-    for (i in 0 until cases.length()) {
-      val case = cases.getJSONObject(i)
+    for (case in spec.objects("cases")) {
       val action = gameNavigation(case.getString("url").toUri(), domains, case.getBoolean("tap"))
       assertEquals("$case", case.getString("action"), action.name.lowercase())
     }

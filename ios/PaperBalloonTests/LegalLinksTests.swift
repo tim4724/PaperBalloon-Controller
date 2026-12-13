@@ -13,8 +13,7 @@ final class LegalLinksTests: XCTestCase {
     }
 
     private func load() throws -> Cases {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "legal-links", withExtension: "json"))
-        return try JSONDecoder().decode(Cases.self, from: Data(contentsOf: url))
+        return try sharedSpec("legal-links", as: Cases.self)
     }
 
     func testDocumentErrors() throws {

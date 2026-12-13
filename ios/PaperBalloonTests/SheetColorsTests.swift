@@ -12,8 +12,7 @@ final class SheetColorsTests: XCTestCase {
     }
 
     func testParseCssRgb() throws {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "sheet-colors", withExtension: "json"))
-        for c in try JSONDecoder().decode(Cases.self, from: Data(contentsOf: url)).cases {
+        for c in try sharedSpec("sheet-colors", as: Cases.self).cases {
             XCTAssertEqual(parseCssRgb(c.input).map(Self.components), c.rgb, c.input)
         }
     }

@@ -24,8 +24,7 @@ final class HapticCompositionTests: XCTestCase {
     }
 
     func testParseHapticComposition() throws {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "haptic-composition", withExtension: "json"))
-        for c in try JSONDecoder().decode(Cases.self, from: Data(contentsOf: url)).cases {
+        for c in try sharedSpec("haptic-composition", as: Cases.self).cases {
             let input = c.input ?? "nil"
             let actual = parseHapticComposition(c.input)
             XCTAssertEqual(actual.count, c.steps.count, "\(input): step count")

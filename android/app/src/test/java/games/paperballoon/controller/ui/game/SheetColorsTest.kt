@@ -1,7 +1,8 @@
 package games.paperballoon.controller.ui.game
 
 import androidx.compose.ui.graphics.Color
-import org.json.JSONArray
+import games.paperballoon.controller.SharedSpec
+import games.paperballoon.controller.objects
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -15,12 +16,11 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class SheetColorsTest {
 
-  // tests/ is on the unit-test resource path (app/build.gradle.kts).
-  private val cases = JSONObject(javaClass.getResource("/sheet-colors.json")!!.readText())
+  private val cases = SharedSpec.load("sheet-colors")
 
   @Test
   fun parseSheetColors() {
-    for (case in cases.getJSONArray("cases").objects()) {
+    for (case in cases.objects("cases")) {
       val input = case.getString("input")
       val expected = if (case.isNull("rgb")) null else case.getJSONArray("rgb").let { Color(it.getInt(0), it.getInt(1), it.getInt(2)) }
       // Surface and accent go through the same parse.
@@ -29,6 +29,4 @@ class SheetColorsTest {
       assertEquals("$input: accent", expected, colors.accent)
     }
   }
-
-  private fun JSONArray.objects() = List(length()) { getJSONObject(it) }
 }

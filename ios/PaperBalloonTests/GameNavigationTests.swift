@@ -13,8 +13,7 @@ final class GameNavigationTests: XCTestCase {
     }
 
     func testNavigationPolicy() throws {
-        let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "game-navigation", withExtension: "json"))
-        let spec = try JSONDecoder().decode(Spec.self, from: Data(contentsOf: file))
+        let spec = try sharedSpec("game-navigation", as: Spec.self)
         for c in spec.cases {
             let action = gameNavigation(c.url, allowedDomains: spec.allowedDomains, tappedMainFrame: c.tap)
             XCTAssertEqual(action.rawValue, c.action, c.url.absoluteString)

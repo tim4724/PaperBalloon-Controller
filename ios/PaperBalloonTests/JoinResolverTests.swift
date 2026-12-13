@@ -33,8 +33,7 @@ final class JoinResolverTests: XCTestCase {
     }
 
     private func loadCases() throws -> Cases {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "join-resolver", withExtension: "json"))
-        return try JSONDecoder().decode(Cases.self, from: Data(contentsOf: url))
+        return try sharedSpec("join-resolver", as: Cases.self)
     }
 
     func testResolve() throws {

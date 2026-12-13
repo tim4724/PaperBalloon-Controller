@@ -43,8 +43,7 @@ final class MediaCacheTests: XCTestCase {
     }
 
     func testBoundedTransfers() async throws {
-        let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "media-cache", withExtension: "json"))
-        let spec = try JSONDecoder().decode(Spec.self, from: Data(contentsOf: file))
+        let spec = try sharedSpec("media-cache", as: Spec.self)
         let cache = cache(limit: spec.limit)
         for c in spec.cases {
             let url = URL(string: "https://media.example/\(c.length)/\(c.bytes)")!

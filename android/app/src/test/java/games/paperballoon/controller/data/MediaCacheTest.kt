@@ -1,12 +1,13 @@
 package games.paperballoon.controller.data
 
+import games.paperballoon.controller.SharedSpec
+import games.paperballoon.controller.objects
 import java.io.File
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -21,11 +22,9 @@ class MediaCacheTest {
   @get:Rule val folder = TemporaryFolder()
 
   @Test fun boundedTransfers() {
-    val spec = JSONObject(javaClass.getResource("/media-cache.json")!!.readText())
+    val spec = SharedSpec.load("media-cache")
     val cache = MediaCache("artwork", "img", spec.getLong("limit"))
-    val cases = spec.getJSONArray("cases")
-    for (i in 0 until cases.length()) {
-      val case = cases.getJSONObject(i)
+    for (case in spec.objects("cases")) {
       val input = ByteArray(case.getInt("bytes")).inputStream()
       val file = folder.newFile()
       val accepted = cache.copyToFile(input, case.getLong("length"), file) {}

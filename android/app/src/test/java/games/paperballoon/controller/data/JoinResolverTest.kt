@@ -1,8 +1,8 @@
 package games.paperballoon.controller.data
 
 import games.paperballoon.controller.R
-import org.json.JSONArray
-import org.json.JSONObject
+import games.paperballoon.controller.SharedSpec
+import games.paperballoon.controller.objects
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,10 +16,9 @@ import org.robolectric.RobolectricTestRunner
 @RunWith(RobolectricTestRunner::class)
 class JoinResolverTest {
 
-  // tests/ is on the unit-test resource path (app/build.gradle.kts).
-  private val cases = JSONObject(javaClass.getResource("/join-resolver.json")!!.readText())
+  private val cases = SharedSpec.load("join-resolver")
 
-  private val games = cases.getJSONArray("games").objects().map { g ->
+  private val games = cases.objects("games").map { g ->
     Game(
       id = g.getString("id"),
       name = g.getString("id"),
@@ -33,7 +32,7 @@ class JoinResolverTest {
 
   @Test
   fun resolve() {
-    for (case in cases.getJSONArray("resolve").objects()) {
+    for (case in cases.objects("resolve")) {
       val input = case.getString("input")
       val outcome = JoinResolver.resolve(input, games)
       if (case.optBoolean("reject")) {
@@ -50,7 +49,7 @@ class JoinResolverTest {
 
   @Test
   fun resolveLookup() {
-    for (case in cases.getJSONArray("resolveLookup").objects()) {
+    for (case in cases.objects("resolveLookup")) {
       val l = case.getJSONObject("lookup")
       val lookup = when (val kind = l.getString("kind")) {
         "found" -> RoomLookup.Found(
@@ -84,7 +83,7 @@ class JoinResolverTest {
 
   @Test
   fun codeEdits() {
-    for (case in cases.getJSONArray("codeEdits").objects()) {
+    for (case in cases.objects("codeEdits")) {
       val expected = if (case.optBoolean("reject")) null else CodeEdit(
         case.getString("shown"),
         if (case.has("submit")) case.getString("submit") else null,
@@ -95,12 +94,10 @@ class JoinResolverTest {
 
   @Test
   fun originlessCode() {
-    for (case in cases.getJSONArray("originlessCode").objects()) {
+    for (case in cases.objects("originlessCode")) {
       val input = case.getString("input")
       val expected = if (case.isNull("code")) null else case.getString("code")
       assertEquals(input, expected, originlessCode(input))
     }
   }
-
-  private fun JSONArray.objects() = List(length()) { getJSONObject(it) }
 }

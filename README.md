@@ -108,7 +108,19 @@ uses `games.paperballoon.controller.uitest`, so its player name and permission
 grants stay separate from normal debug and release installs. The screenshot
 tests temporarily change the device theme and status bar.
 
-On iOS, run the PaperBalloon scheme's tests in Xcode. The UI tests pass
+From `ios/`, run just the iOS unit tests with the following command.
+Replace the simulator name with one installed on your Mac as needed.
+
+```sh
+xcodebuild test -scheme PaperBalloon -destination 'platform=iOS Simulator,name=iPhone 17 Pro Max' \
+  -only-testing:PaperBalloonTests CODE_SIGNING_ALLOWED=NO
+```
+
+Both unit suites load shared fixtures from `tests/*.json`. After adding,
+renaming or removing a fixture or source file, rerun `xcodegen generate`
+from `ios/`.
+
+The full PaperBalloon scheme also runs the UI tests. They pass
 `-uitest.playerName` to the debug app to keep profile edits and the Local
 Network prompt marker in memory. Only the nearby-room listing shot requests
 live Bonjour discovery.

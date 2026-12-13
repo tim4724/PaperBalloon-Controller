@@ -11,8 +11,7 @@ final class NearbyLabelTests: XCTestCase {
     }
 
     func testSanitizeAdvertLabel() throws {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "nearby-label", withExtension: "json"))
-        for c in try JSONDecoder().decode(Cases.self, from: Data(contentsOf: url)).cases {
+        for c in try sharedSpec("nearby-label", as: Cases.self).cases {
             XCTAssertEqual(sanitizeAdvertLabel(c.input), c.label, c.input)
         }
     }
