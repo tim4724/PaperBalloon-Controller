@@ -155,6 +155,9 @@ it on launch and keep the last valid download. Android, iOS and the App Clip
 share [catalog/games-manifest.json](catalog/games-manifest.json) and
 `catalog/artwork/` for offline use before that first successful fetch.
 
+The [shared manifest cases](tests/manifest-parsing.json) show which errors
+reject an entire catalog and which optional fields the apps can ignore.
+
 1. Update the website manifest and both localized homepages. Use the 1280×720
    cover for new `art` URLs and a square room image for `icon`. Keep the old
    URLs working on the website for clients with a cached manifest.

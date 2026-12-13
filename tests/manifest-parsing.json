@@ -1,0 +1,41 @@
+{
+  "reject": [
+    {},
+    {"games": []},
+    {"games": [{"name": "Demo"}]},
+    {"games": [{"id": null, "name": "Demo"}]},
+    {"games": [{"id": 123, "name": "Demo"}]},
+    {"games": [{"id": " ", "name": "Demo"}]},
+    {"games": [{"id": "demo", "name": false}]},
+    {"games": [{"id": "demo", "name": "  "}]},
+    {"games": [{"id": "demo", "name": "Demo"}, {"id": "demo", "name": "Other"}]},
+    {"games": [{"id": "demo", "name": "Demo"}, {"id": "broken"}]},
+    {"games": [{"id": "demo", "name": "Demo", "hosts": null}]},
+    {"games": [{"id": "demo", "name": "Demo", "hosts": "demo.example"}]},
+    {"games": [{"id": "demo", "name": "Demo", "hosts": ["demo.example", 123]}]},
+    {"games": [{"id": "demo", "name": "Demo", "hosts": [" "]}]}
+  ],
+  "wholeNumberDecimal": "{\"games\":[{\"id\":\"demo\",\"name\":\"Demo\",\"maxPlayers\":8.0}]}",
+  "accept": [
+    {
+      "game": {"id": "demo", "name": "Demo", "status": "beta", "minPlayers": 1, "maxPlayers": 8, "hosts": ["demo.example"]},
+      "status": "beta", "minPlayers": 1, "maxPlayers": 8, "hosts": ["demo.example"]
+    },
+    {
+      "game": {"id": "media", "name": "Media", "art": "/poster.webp", "video": "https://demo.example/movie.mp4"},
+      "status": "soon", "art": "poster.webp", "video": "https://demo.example/movie.mp4"
+    },
+    {
+      "game": {"id": "invalid-media", "name": "Invalid media", "art": 123, "icon": null, "video": false},
+      "status": "soon"
+    },
+    {
+      "game": {"id": "unknown", "name": "Unknown", "status": false, "minPlayers": true, "maxPlayers": "8"},
+      "status": "soon"
+    },
+    {
+      "game": {"id": "range", "name": "Range", "minPlayers": 1.5, "maxPlayers": 2147483648},
+      "status": "soon"
+    }
+  ]
+}

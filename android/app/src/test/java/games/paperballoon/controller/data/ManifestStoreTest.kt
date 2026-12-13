@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.File
 import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -13,6 +14,30 @@ import org.robolectric.RuntimeEnvironment
 
 @RunWith(RobolectricTestRunner::class)
 class ManifestStoreTest {
+  private val store = ManifestStore()
+
+  @Test
+  fun refreshPublishesOnceAndSeedsNextLaunch() = runBlocking {
+    val context = RuntimeEnvironment.getApplication()
+    val games = store.games(context)
+    store.refresh(context) { """{"games":[{"id":"demo","name":"Demo"}]}""" }
+    store.refresh(context) { error("Unexpected second fetch") }
+    assertEquals("demo", games.value.single().id)
+    assertEquals(games.value, ManifestStore().games(context).value)
+  }
+
+  @Test
+  fun duplicateGameDoesNotReplaceCachedCatalog() = runBlocking {
+    val context = RuntimeEnvironment.getApplication()
+    val prefs = context.getSharedPreferences("pb_manifest", Context.MODE_PRIVATE)
+    val game = """{"id":"demo","name":"Demo"}"""
+    val valid = """{"games":[$game]}"""
+    prefs.edit().putString("json", valid).commit()
+    store.refresh(context) { """{"games":[$game,$game]}""" }
+    assertEquals(valid, prefs.getString("json", null))
+    assertEquals("demo", store.games(context).value.single().id)
+  }
+
   @Test
   fun refreshBeforeHomePreservesMediaInCachedManifest() = runBlocking {
     val context = RuntimeEnvironment.getApplication()
@@ -24,7 +49,7 @@ class ManifestStoreTest {
     val current = File(dir, "$key.mp4").apply { writeText("current") }
     val orphan = File(dir, "old.mp4").apply { writeText("old") }
 
-    ManifestStore.refresh(context) { manifest }
+    store.refresh(context) { manifest }
     assertTrue(current.exists())
     assertFalse(orphan.exists())
   }

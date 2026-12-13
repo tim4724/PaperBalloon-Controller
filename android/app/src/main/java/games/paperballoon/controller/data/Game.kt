@@ -73,32 +73,33 @@ object GamesManifest {
    */
   fun parse(text: String): List<Game>? = runCatching {
     val games = JSONObject(text).getJSONArray("games")
-    if (games.length() == 0) return@runCatching null
+    if (games.length() == 0) return null
+    val ids = mutableSetOf<String>()
     (0 until games.length()).map { i ->
       val g = games.getJSONObject(i)
-      val id = g.getString("id")
-      val hostsArr = g.optJSONArray("hosts")
+      // IDs key the home screen and identify games during join resolution.
+      val id = g.optNonBlank("id") ?: return null
+      if (!ids.add(id)) return null
+      val hosts = if (g.has("hosts")) {
+        val entries = g.getJSONArray("hosts")
+        List(entries.length()) { (entries.get(it) as? String)?.ifBlank { null } ?: return null }
+      } else {
+        emptyList()
+      }
       Game(
         id = id,
-        name = g.getString("name"),
-        status = g.optString("status", "soon"),
+        name = g.optNonBlank("name") ?: return null,
+        status = g.opt("status") as? String ?: "soon",
         // Player counts are structural data; the display copy is rendered from them
         // as the numeric players chip (GameSheets), not stored per game.
         minPlayers = g.optIntOrNull("minPlayers"),
         maxPlayers = g.optIntOrNull("maxPlayers"),
         video = g.optHttpsUrl("video"),
-        accentColor = parseHexColor(g.optString("accentColor", "")),
+        accentColor = parseHexColor(g.optNonBlank("accentColor").orEmpty()),
         art = g.optNonBlank("art")?.removePrefix("/"),
         icon = g.optNonBlank("icon")?.removePrefix("/"),
         controllerBaseUrl = g.optHttpsUrl("controllerBaseUrl"),
-        // Strictly strings (getString would coerce a stray object/number into a junk
-        // allow-list entry) — a malformed hosts array fails the whole parse, keeping
-        // the documented all-or-nothing promise. iOS matches.
-        hosts = if (hostsArr != null) {
-          (0 until hostsArr.length()).map { hostsArr.get(it) as? String ?: error("hosts[$it]") }
-        } else {
-          emptyList()
-        },
+        hosts = hosts,
         // Display-only, so lenient where hosts is strict: a non-string status
         // drops that entry rather than failing the parse.
         tvApps = g.optJSONObject("tvApps")?.let { o ->
@@ -129,7 +130,8 @@ fun remoteArtUrl(art: String): String? = when {
   else -> "https://$LAUNCHER_HOST/$art"
 }
 
-private fun JSONObject.optNonBlank(name: String): String? = optString(name, "").ifBlank { null }
+// getString/optString also stringify numbers, objects and JSON null.
+private fun JSONObject.optNonBlank(name: String): String? = (opt(name) as? String)?.ifBlank { null }
 
 /**
  * The manifest may arrive over the network, and its URLs get loaded / probed —
@@ -138,10 +140,11 @@ private fun JSONObject.optNonBlank(name: String): String? = optString(name, "").
 private fun JSONObject.optHttpsUrl(name: String): String? =
   optNonBlank(name)?.takeIf { it.startsWith("https://") }
 
-/** A positive integer field, or null if absent/non-numeric. Strictly a number —
- * optInt would coerce the string "8", which iOS's `as? Int` rejects. */
-private fun JSONObject.optIntOrNull(name: String): Int? =
-  (opt(name) as? Int)?.takeIf { it > 0 }
+/** Both platforms accept only positive whole numbers that fit in a signed 32-bit Int. */
+private fun JSONObject.optIntOrNull(name: String): Int? {
+  val number = (opt(name) as? Number)?.toDouble() ?: return null
+  return number.toInt().takeIf { it > 0 && it.toDouble() == number }
+}
 
 fun parseHexColor(hex: String): Color = runCatching {
   val c = hex.removePrefix("#")

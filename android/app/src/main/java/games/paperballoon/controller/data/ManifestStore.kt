@@ -16,50 +16,51 @@ import kotlinx.coroutines.withContext
  * current list. Served art paths may name files this build didn't ship; GameArt
  * pulls those through ArtworkCache.
  */
-object ManifestStore {
-  private const val MANIFEST_URL = "https://$LAUNCHER_HOST/games-manifest.json"
-  private const val PREFS = "pb_manifest"
-  private const val KEY_JSON = "json"
+internal class ManifestStore {
+  companion object {
+    val shared = ManifestStore()
 
-  /** Sanity cap for a served manifest (ours is ~1 KB) — a deploy mistake must not balloon memory. */
-  private const val MAX_BYTES = 1 shl 20
+    private const val MANIFEST_URL = "https://$LAUNCHER_HOST/games-manifest.json"
+    private const val PREFS = "pb_manifest"
+    private const val KEY_JSON = "json"
+    private const val MAX_BYTES = 1 shl 20
+  }
 
-  private val flow = MutableStateFlow<List<Game>>(emptyList())
-
-  // Composition-driven, so main-thread only — no locking needed.
-  private var seeded = false
+  // Composition-driven, so main-thread only.
+  private var catalog: MutableStateFlow<List<Game>>? = null
   private var refreshed = false
 
-  /** Current games, seeded synchronously on first call (no empty first frame). Main thread only. */
-  fun games(context: Context): StateFlow<List<Game>> {
-    if (!seeded) {
-      seeded = true
-      val cached = prefs(context).getString(KEY_JSON, null)?.let { GamesManifest.parse(it) }
-      flow.value = cached ?: GamesManifest.loadBundled(context)
-    }
-    return flow
+  /** Seed synchronously on first use, including a refresh before home appears. */
+  private fun state(context: Context): MutableStateFlow<List<Game>> {
+    catalog?.let { return it }
+    val cached = prefs(context).getString(KEY_JSON, null)?.let(GamesManifest::parse)
+    return MutableStateFlow(cached ?: GamesManifest.loadBundled(context)).also { catalog = it }
   }
+
+  fun games(context: Context): StateFlow<List<Game>> = state(context)
 
   /** Fetches the served manifest and, when it validates, persists + publishes it live. */
   internal suspend fun refresh(context: Context, fetch: () -> String? = ::fetchText) {
     if (refreshed) return
     refreshed = true
-    // A restored navigation stack can start in a game before home reads the catalog.
-    games(context)
-    val text = withContext(Dispatchers.IO) { fetch() } ?: return
-    // Identical to the seeded copy (the common case every launch) — the current
-    // list already reflects it, so skip the re-parse and the prefs rewrite.
-    if (text != prefs(context).getString(KEY_JSON, null)) {
-      val games = GamesManifest.parse(text) ?: return
-      prefs(context).edit { putString(KEY_JSON, text) }
-      flow.value = games
-    }
+    val flow = state(context)
+    val fresh = withContext(Dispatchers.IO) {
+      val text = fetch() ?: return@withContext null
+      val prefs = prefs(context)
+      // The usual case after the first launch needs no parsing or disk write.
+      if (text == prefs.getString(KEY_JSON, null)) return@withContext flow.value
+      val parsed = GamesManifest.parse(text) ?: return@withContext null
+      prefs.edit { putString(KEY_JSON, text) }
+      parsed
+    } ?: return
+    flow.value = fresh
     // Every launch, not only on a change: a download the old list started can land
     // after the prune that orphaned it.
-    withContext(Dispatchers.IO) { pruneDownloadCaches(context, flow.value) }
+    withContext(Dispatchers.IO) { pruneDownloadCaches(context, fresh) }
   }
 
-  private fun fetchText(): String? = httpGet(MANIFEST_URL) { input, _ ->
+  private fun fetchText(): String? = httpGet(MANIFEST_URL) { input, length ->
+    if (length > MAX_BYTES) return@httpGet null
     val out = ByteArrayOutputStream()
     val buf = ByteArray(16 * 1024)
     while (true) {

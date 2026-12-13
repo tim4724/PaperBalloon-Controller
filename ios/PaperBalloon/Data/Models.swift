@@ -138,8 +138,6 @@ struct Game: Identifiable, Hashable {
 
 enum GamesManifest {
 
-    private struct ParseError: Error {}
-
     /// Parses manifest bytes. All-or-nothing: ANY structural failure or an empty
     /// games list → nil, so a bad fetch can never half-apply over a good list.
     /// There is no in-band schema version — the latest served JSON is the truth,
@@ -149,7 +147,14 @@ enum GamesManifest {
               let entries = root["games"] as? [Any], !entries.isEmpty else {
             return nil
         }
-        return try? entries.map { try parseGame($0) }
+        // SwiftUI identifies cards by game ID. A duplicate makes updates ambiguous.
+        var ids = Set<String>()
+        var games = [Game]()
+        for entry in entries {
+            guard let game = parseGame(entry), ids.insert(game.id).inserted else { return nil }
+            games.append(game)
+        }
+        return games
     }
 
     /// Loads "games-manifest.json" from the bundle — the seed every install can
@@ -162,12 +167,12 @@ enum GamesManifest {
         return parse(data) ?? []
     }
 
-    private static func parseGame(_ raw: Any) throws -> Game {
+    private static func parseGame(_ raw: Any) -> Game? {
         guard let obj = raw as? [String: Any],
-              let id = obj["id"] as? String,
-              let name = obj["name"] as? String else {
-            throw ParseError()
-        }
+              let id = blankToNil(obj["id"]),
+              let name = blankToNil(obj["name"]),
+              let hosts = (obj["hosts"] ?? []) as? [String],
+              hosts.allSatisfy({ blankToNil($0) != nil }) else { return nil }
 
         let status = (obj["status"] as? String) ?? "soon"
         // Player counts are structural data; the display copy is rendered from them
@@ -190,14 +195,6 @@ enum GamesManifest {
 
         let controllerBaseUrl = httpsURL(obj["controllerBaseUrl"])
 
-        // Strictly strings — a malformed hosts array fails the whole parse (Android
-        // matches), keeping the documented all-or-nothing promise instead of silently
-        // shipping a shorter allow-list than the other platform.
-        let hosts = try ((obj["hosts"] as? [Any]) ?? []).map { element -> String in
-            guard let host = element as? String else { throw ParseError() }
-            return host
-        }
-
         // Display-only, so lenient where hosts is strict: a non-string status
         // drops that entry rather than failing the parse.
         let tvApps = ((obj["tvApps"] as? [String: Any]) ?? [:]).compactMapValues { $0 as? String }
@@ -210,10 +207,11 @@ enum GamesManifest {
                     tvApps: tvApps, tvStores: tvStores)
     }
 
-    /// A positive Int from a JSON value, or nil if absent/non-numeric/≤0.
+    /// Match Android's Int range. JSONSerialization bridges true to NSNumber(1).
     private static func optPositiveInt(_ value: Any?) -> Int? {
-        guard let n = value as? Int, n > 0 else { return nil }
-        return n
+        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+              let count = number as? Int32, count > 0 else { return nil }
+        return Int(count)
     }
 
     /// Absent, non-string, empty, or whitespace-only → nil.

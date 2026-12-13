@@ -129,7 +129,7 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
 
   // Pull the served manifest once per launch. Here, above the screens: a join pushes
   // the game host and disposes Main, and ManifestStore doesn't retry a cancelled fetch.
-  LaunchedEffect(Unit) { ManifestStore.refresh(context) }
+  LaunchedEffect(Unit) { ManifestStore.shared.refresh(context) }
 
   // An external App Link routes through MainScreen (which owns the join).
   // Pop back to Main first so it's the active entry and can handle it.

@@ -148,7 +148,7 @@ fun MainScreen(
   val lifecycleOwner = LocalLifecycleOwner.current
   // Seeded synchronously (cached fetch, else bundled); the once-per-launch
   // refresh (MainNavigation) updates it live when the served manifest differs.
-  val games by ManifestStore.games(context).collectAsState()
+  val games by ManifestStore.shared.games(context).collectAsState()
   var profile by remember { mutableStateOf(ProfileStore.load(context)) }
   var showProfile by remember { mutableStateOf(false) }
   var showScanner by remember { mutableStateOf(false) }
