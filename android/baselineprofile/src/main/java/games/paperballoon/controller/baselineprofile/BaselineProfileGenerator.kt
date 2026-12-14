@@ -1,12 +1,14 @@
 package games.paperballoon.controller.baselineprofile
 
 import android.os.Build
+import android.os.SystemClock
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -107,8 +109,11 @@ class BaselineProfileGenerator {
         .click()
       val save = By.text("Save")
       device.await(save)
+      // Once the sheet has slid in, so its entrance doesn't read as the keyboard's lift.
       device.waitForIdle()
+      val unlifted = device.await(save).visibleBounds.top
       device.await(By.clazz("android.widget.EditText")).text = "Player"
+      device.awaitLifted(save, unlifted)
       device.await(save).click()
       device.awaitGone(save)
       device.waitForIdle()
@@ -176,6 +181,26 @@ private fun UiDevice.await(selector: BySelector, timeout: Long = 5_000): UiObjec
 
 private fun UiDevice.awaitGone(selector: BySelector, timeout: Long = 5_000) =
   check(wait(Until.gone(selector), timeout) == true) { "Never went away: $selector" }
+
+/**
+ * A sheet rides up with the keyboard, which a CI emulator shows a second or more after
+ * the sheet; a tap read before then lands on the arriving keyboard. Waits up to 5 s for
+ * [selector] to rise above [from], then until it holds still. It never rises without a
+ * soft keyboard, or if the keyboard was already up at [from]: then it returns at 5 s.
+ */
+private fun UiDevice.awaitLifted(selector: BySelector, from: Int) {
+  val riseBy = SystemClock.uptimeMillis() + 5_000
+  var last: Int? = null
+  while (true) {
+    Thread.sleep(200)
+    val top = try { findObject(selector)?.visibleBounds?.top } catch (_: StaleObjectException) { null }
+    val risen = top != null && top < from
+    if (risen && top == last) return
+    if (!risen && SystemClock.uptimeMillis() > riseBy) return
+    check(SystemClock.uptimeMillis() < riseBy + 5_000) { "Never held still: $selector" }
+    last = top
+  }
+}
 
 /**
  * A display's room on the LAN, stood up the way tools/fake_room.py does: a real room on
