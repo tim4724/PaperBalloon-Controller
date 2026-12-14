@@ -8,6 +8,7 @@ import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performTextInput
@@ -38,7 +39,9 @@ class ProfileResizeTest {
     val field = compose.onNode(hasSetTextAction())
     val close = compose.onNodeWithContentDescription(compose.activity.getString(R.string.cancel))
     close.assertDoesNotExist()
-    field.assertIsFocused().performTextInput("a")
+    // The sheet asks for focus once its window has it, a frame or more after setContent.
+    compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+    field.performTextInput("a")
     compose.runOnIdle { height.value = 479.dp }
     close.assertExists()
     field.assertIsFocused().assertTextContains("Alexa")
