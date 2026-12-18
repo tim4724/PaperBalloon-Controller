@@ -69,7 +69,8 @@ bridge. The store screenshots come out of UI tests too, run on a Mac by
 
 ### Android
 
-Initialize the QR decoder once per checkout, including for unit tests.
+Check out the QR decoder, which unit tests need too. Run this again after a pull that
+moves it, or the build silently uses the old version.
 
 ```sh
 git submodule update --init third_party/zxing-cpp

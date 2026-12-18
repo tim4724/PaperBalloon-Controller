@@ -28,10 +28,11 @@ val hasReleaseKeystore = releaseStoreFile != null
 // which blocks --gc-sections. Building it here lets us keep only QR — the sole format
 // ScanScreen asks for — and take the upstream fixes for the rest, which together shrink the
 // .so several-fold. Nothing is vendored; the Kotlin wrapper and JNI glue are
-// compiled straight out of the submodule, so a bump is just moving the submodule pointer.
+// compiled straight out of the submodule.
 // The fixes are upstream as of zxing-cpp/zxing-cpp#1151 (std::locale out of the reader path,
 // no re-exported libc++) and #1152 (libc++abi's demangler no longer linked in), so the
-// submodule tracks upstream master.
+// submodule tracks upstream releases. A bump moves both the submodule and its tag in
+// .gitmodules; Renovate does the two together.
 val zxingCppWrapperSrc = rootProject.file("../third_party/zxing-cpp/wrappers/android/zxingcpp/src/main")
 
 android {
