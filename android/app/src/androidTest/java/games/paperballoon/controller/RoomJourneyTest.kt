@@ -3,6 +3,7 @@ package games.paperballoon.controller
 import android.content.Intent
 import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -44,7 +45,9 @@ class RoomJourneyTest {
         val enter = context.getString(R.string.enter_code_manually)
         compose.onNodeWithContentDescription(enter).performClick()
         val field = compose.onNode(hasSetTextAction())
-        field.assertIsFocused().performTextInput(expired)
+        // The sheet asks for focus once its window has it, a frame or more after it opens.
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        field.performTextInput(expired)
         awaitText(context.getString(R.string.error_room_not_found))
         field.assertIsFocused().performTextInput(room.code.take(5))
         field.performTextInput(room.code.takeLast(1))
@@ -64,7 +67,8 @@ class RoomJourneyTest {
     }
   }
 
-  private fun awaitText(text: String) = compose.waitUntil(15_000) {
+  // Outlasts one lost room lookup: 5 s to time out, then ROOM_POLL_MS until the next.
+  private fun awaitText(text: String) = compose.waitUntil(30_000) {
     compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
   }
 
