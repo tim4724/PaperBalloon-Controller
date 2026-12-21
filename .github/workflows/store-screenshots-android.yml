@@ -61,6 +61,8 @@ jobs:
           distribution: temurin
           java-version: 25
 
+      # The one job that saves Gradle's cache (from main). One set per job had the
+      # repository over its cache limit.
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
 
       - name: Run screenshot UI test
@@ -143,6 +145,8 @@ jobs:
           java-version: 25
 
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+        with:
+          cache-read-only: true  # the android job writes the one cache
 
       - name: Run LocalNetworkGateTest
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0

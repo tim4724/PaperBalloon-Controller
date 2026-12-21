@@ -32,10 +32,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Two jobs, because the UI tests run one after another on a runner's one simulator.
+  # ContractTests takes about as long as all the others together.
   ios:
-    name: iOS (simulator)
+    name: iOS (${{ matrix.part }})
     runs-on: xcode-27
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - part: contract
+            tests: -only-testing:PaperBalloonUITests/ContractTests
+          - part: app
+            tests: -skip-testing:PaperBalloonUITests/ContractTests
     env:
       DEVICE: iPhone 17 Pro Max
     steps:
@@ -51,6 +61,17 @@ jobs:
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
 
+      # A new simulator takes minutes to boot, so it boots while the app builds. The
+      # prepare step below waits for it.
+      - name: Start booting the simulator
+        run: |
+          # Runner images pre-create only some device types.
+          UDID="$(xcrun simctl list devices available --json \
+            | jq -r --arg name "$DEVICE" '[.devices[][] | select(.name == $name)] | last | .udid // empty')"
+          [ -n "$UDID" ] || UDID="$(xcrun simctl create "$DEVICE" "$DEVICE")"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
+
       - name: Install xcodegen
         run: |
           # The runner image ships an untrusted aws/tap that brew warns about on
@@ -62,22 +83,26 @@ jobs:
         working-directory: ios
         run: xcodegen generate
 
-      - name: Boot simulator with a clean status bar
+      - name: Build the app and its tests
+        working-directory: ios
         run: |
-          # Runner images pre-create only some device types.
-          if ! xcrun simctl list devices available | grep -q "$DEVICE ("; then
-            xcrun simctl create "$DEVICE" "$DEVICE"
-          fi
-          xcrun simctl boot "$DEVICE"
-          xcrun simctl bootstatus "$DEVICE" -b
-          xcrun simctl status_bar "$DEVICE" override \
+          xcodebuild build-for-testing \
+            -project PaperBalloon.xcodeproj \
+            -scheme PaperBalloon \
+            -destination "id=$UDID" \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Prepare the simulator with a clean status bar
+        run: |
+          xcrun simctl bootstatus "$UDID"
+          xcrun simctl status_bar "$UDID" override \
             --time "9:41" --batteryState charged --batteryLevel 100 \
             --cellularMode active --cellularBars 4 --operatorName " " --wifiBars 3
           # A fresh simulator shows first-use keyboard tutorials (QuickPath education
           # pane) over the typing screenshots — mark them as already seen.
-          xcrun simctl spawn "$DEVICE" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
-          xcrun simctl spawn "$DEVICE" defaults write com.apple.keyboard.preferences KeyboardDidShowProductivityTutorial -bool true
-          xcrun simctl spawn "$DEVICE" defaults write com.apple.keyboard.preferences DidShowGestureKeyboardIntroduction -bool true
+          xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowContinuousPathIntroduction -bool true
+          xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences KeyboardDidShowProductivityTutorial -bool true
+          xcrun simctl spawn "$UDID" defaults write com.apple.keyboard.preferences DidShowGestureKeyboardIntroduction -bool true
 
       - name: Run unit + screenshot UI tests
         working-directory: ios
@@ -85,15 +110,16 @@ jobs:
           # retry-tests-on-failure absorbs simulator-infrastructure flakes
           # (kAXErrorIPCTimeout etc.) that hit cold, freshly-created simulators on
           # slow runners — the retry runs against a warmed-up simulator.
-          xcodebuild test \
+          xcodebuild test-without-building \
             -project PaperBalloon.xcodeproj \
             -scheme PaperBalloon \
-            -destination "platform=iOS Simulator,name=$DEVICE" \
+            -destination "id=$UDID" \
+            ${{ matrix.tests }} \
             -resultBundlePath TestResults.xcresult \
-            -retry-tests-on-failure -test-iterations 3 \
-            CODE_SIGNING_ALLOWED=NO
+            -retry-tests-on-failure -test-iterations 3
 
       - name: Export screenshots from the result bundle
+        if: matrix.part == 'app'
         run: |
           xcrun xcresulttool export attachments --path ios/TestResults.xcresult --output-path out
           # Exported files are UUID-named; manifest.json carries the attachment names.
@@ -115,6 +141,7 @@ jobs:
           ls -la out
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: matrix.part == 'app'
         with:
           name: games.paperballoon.controller-screenshots-ios
           path: out
@@ -124,6 +151,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: ios-test-results
+          name: ios-test-results-${{ matrix.part }}
           path: ios/TestResults.xcresult
           if-no-files-found: ignore
