@@ -19,9 +19,10 @@ extension XCUIApplication {
         XCTAssertTrue(title.waitForExistence(timeout: 5))
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         XCTAssertTrue(keyboards.firstMatch.waitForExistence(timeout: 5))
-        let original = field.value as? String
+        let original = field.value as? String ?? ""
         field.typeText("x")
-        XCTAssertNotEqual(field.value as? String, original)
+        let edited = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value != %@", original), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [edited], timeout: 30), .completed)
         waitForKeyboard(below: title)
         return title
     }
@@ -31,10 +32,13 @@ extension XCUIApplication {
         // screen. Wait until it has lifted the sheet before aiming the drag.
         let keyboard = keyboards.firstMatch
         let visible = NSPredicate { _, _ in
-            keyboard.exists && self.frame.contains(keyboard.frame) && title.frame.maxY < keyboard.frame.minY
+            guard keyboard.exists else { return false }
+            let keys = keyboard.frame
+            return self.frame.contains(keys) && title.frame.maxY < keys.minY
         }
         let ready = XCTNSPredicateExpectation(predicate: visible, object: nil)
-        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 5), .completed)
+        // One look at the frames can take over 4 s on a CI simulator that has just booted.
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 30), .completed)
     }
 
     func dismissWithOneDrag(from title: XCUIElement) {

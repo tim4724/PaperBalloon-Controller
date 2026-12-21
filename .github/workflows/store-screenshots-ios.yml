@@ -61,18 +61,7 @@ jobs:
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
 
-      # A new simulator takes minutes to boot, so it boots while the app builds. The
-      # prepare step below waits for it.
-      - name: Start booting the simulator
-        run: |
-          # Runner images pre-create only some device types.
-          UDID="$(xcrun simctl list devices available --json \
-            | jq -r --arg name "$DEVICE" '[.devices[][] | select(.name == $name)] | last | .udid // empty')"
-          [ -n "$UDID" ] || UDID="$(xcrun simctl create "$DEVICE" "$DEVICE")"
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl boot "$UDID"
-
-      # Not brew, which takes minutes while the simulator boots beside it.
+      # A pinned download: brew takes longer.
       - name: Install XcodeGen
         env:
           VERSION: 2.49.1
@@ -87,6 +76,17 @@ jobs:
       - name: Generate Xcode project
         working-directory: ios
         run: xcodegen generate
+
+      # A new simulator takes minutes to boot, so it boots while the app builds, and only
+      # then: it slows down everything beside it. The prepare step below waits for it.
+      - name: Start booting the simulator
+        run: |
+          # Runner images pre-create only some device types.
+          UDID="$(xcrun simctl list devices available --json \
+            | jq -r --arg name "$DEVICE" '[.devices[][] | select(.name == $name)] | last | .udid // empty')"
+          [ -n "$UDID" ] || UDID="$(xcrun simctl create "$DEVICE" "$DEVICE")"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$UDID"
 
       - name: Build the app and its tests
         working-directory: ios
