@@ -22,6 +22,7 @@
     <string name="trailer_mute">Выключить звук</string>
     <string name="trailer_fullscreen">Смотреть на весь экран</string>
     <string name="trailer_close">Закрыть видео</string>
+    <string name="trailer_position">Позиция воспроизведения</string>
 
     <string name="nearby_title">Поблизости</string>
     <string name="games_title">Игры</string>

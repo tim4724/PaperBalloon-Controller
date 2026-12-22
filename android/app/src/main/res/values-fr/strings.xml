@@ -22,6 +22,7 @@
     <string name="trailer_mute">Couper le son</string>
     <string name="trailer_fullscreen">Lire en plein écran</string>
     <string name="trailer_close">Fermer la vidéo</string>
+    <string name="trailer_position">Position dans la vidéo</string>
 
     <string name="nearby_title">À proximité</string>
     <string name="games_title">Jeux</string>

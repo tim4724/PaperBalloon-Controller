@@ -22,6 +22,7 @@
     <string name="trailer_mute">静音</string>
     <string name="trailer_fullscreen">全屏播放</string>
     <string name="trailer_close">关闭视频</string>
+    <string name="trailer_position">视频播放位置</string>
 
     <string name="nearby_title">附近</string>
     <string name="games_title">游戏</string>

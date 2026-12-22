@@ -46,16 +46,20 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,7 +75,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -96,7 +102,9 @@ import games.paperballoon.controller.ui.components.GameArt
 import games.paperballoon.controller.ui.components.JoinButtons
 import games.paperballoon.controller.ui.components.PlaySteps
 import java.io.File
+import java.text.NumberFormat
 import java.util.concurrent.Executors
+import kotlin.math.abs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -707,9 +715,81 @@ private fun TrailerFullscreen(file: File, source: Rect, onClose: (positionMs: In
         ) {
           Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.trailer_close), tint = Color.White)
         }
+        player?.let {
+          TrailerSeekBar(
+            durationMs = remember(it) { it.duration },
+            player = { player.takeIf { !closing } },
+            Modifier
+              .align(Alignment.BottomCenter)
+              .padding(12.dp)
+              .graphicsLayer { alpha = progress.value },
+          )
+        }
       }
     }
   }
+}
+
+// Holds the clip while it is dragged. The picture follows by keyframe, which is instant,
+// and lands on the exact frame on release. Stops just short of the end: a player started
+// at the very end begins again instead of completing. `player` is asked at each use: null
+// once the clip is closing or its player is on the way to release, where any call throws.
+@Composable
+private fun TrailerSeekBar(durationMs: Int, player: () -> MediaPlayer?, modifier: Modifier) {
+  val label = stringResource(R.string.trailer_position)
+  val percent = remember { NumberFormat.getPercentInstance() }
+  val end = (durationMs - 200).coerceAtLeast(1).toFloat()
+  var position by remember { mutableFloatStateOf(0f) }
+  var dragging by remember { mutableStateOf(false) }
+  LaunchedEffect(dragging) {
+    // The player's own position jitters, even backwards, and stands still after a seek. So
+    // the thumb runs on the frame clock, sped up or slowed down toward the player's.
+    var last = withFrameMillis { it }
+    while (!dragging) {
+      withFrameMillis { now ->
+        val elapsed = (now - last).toFloat()
+        last = now
+        val drift = (player() ?: return@withFrameMillis).currentPosition - (position + elapsed)
+        position += if (abs(drift) > 1000) {
+          elapsed + drift
+        } else {
+          (elapsed + drift * (elapsed / 200).coerceAtMost(1f)).coerceAtLeast(0f)
+        }
+      }
+    }
+  }
+  Slider(
+    value = position,
+    onValueChange = {
+      position = it
+      player()?.run {
+        if (!dragging) pause()
+        seekToNearestKeyframe(it.toInt())
+      }
+      dragging = true
+    },
+    onValueChangeFinished = {
+      dragging = false
+      player()?.run {
+        seekToExact(position.toInt())
+        start()
+      }
+    },
+    modifier = modifier
+      .background(Color.Black.copy(alpha = 0.35f), CircleShape)
+      .padding(horizontal = 16.dp)
+      .semantics {
+        contentDescription = label
+        // Material's own is the bare value, in milliseconds here.
+        stateDescription = percent.format(position / end)
+      },
+    valueRange = 0f..end,
+    colors = SliderDefaults.colors(
+      thumbColor = Color.White,
+      activeTrackColor = Color.White,
+      inactiveTrackColor = Color.White.copy(alpha = 0.35f),
+    ),
+  )
 }
 
 // A MediaPlayer's setup and release are chains of blocking calls into the media server,
@@ -768,6 +848,15 @@ private class TrailerPlayer(
 private fun MediaPlayer.seekToNearestKeyframe(positionMs: Int) {
   if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
     seekTo(positionMs.toLong(), MediaPlayer.SEEK_CLOSEST_SYNC)
+  } else {
+    seekTo(positionMs)
+  }
+}
+
+// Below API 26, the previous keyframe.
+private fun MediaPlayer.seekToExact(positionMs: Int) {
+  if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+    seekTo(positionMs.toLong(), MediaPlayer.SEEK_CLOSEST)
   } else {
     seekTo(positionMs)
   }

@@ -22,6 +22,7 @@
     <string name="trailer_mute">Sesi kapat</string>
     <string name="trailer_fullscreen">Tam ekranda oynat</string>
     <string name="trailer_close">Videoyu kapat</string>
+    <string name="trailer_position">Video konumu</string>
 
     <string name="nearby_title">Yakınlarda</string>
     <string name="games_title">Oyunlar</string>

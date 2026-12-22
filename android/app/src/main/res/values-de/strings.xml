@@ -22,6 +22,7 @@
     <string name="trailer_mute">Ton ausschalten</string>
     <string name="trailer_fullscreen">Im Vollbild abspielen</string>
     <string name="trailer_close">Video schließen</string>
+    <string name="trailer_position">Videoposition</string>
 
     <string name="nearby_title">In der Nähe</string>
     <string name="games_title">Spiele</string>

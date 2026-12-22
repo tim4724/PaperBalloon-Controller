@@ -499,12 +499,16 @@ private struct TrailerFullscreenView: View {
             self.player = player
             await GameAudioSession.beginFullscreenTrailer()
             // Unless it was closed while the session was still queued.
-            if sessionEnded == nil { player.play() }
+            play()
         }
         // The system pauses video in the background and leaves it paused.
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
-            if sessionEnded == nil { player?.play() }
+            play()
         }
+    }
+
+    private func play() {
+        if sessionEnded == nil { player?.play() }
     }
 
     /// The hand-back runs alongside the shrink, and the cover — on whose dismissal
@@ -540,6 +544,69 @@ private struct TrailerFullscreenView: View {
                         .padding(12)
                         .opacity(expanded ? 1 : 0)
                     }
+                    .overlay(alignment: .bottom) {
+                        TrailerSeekBar(player: player, resume: play)
+                            .padding(12)
+                            .opacity(expanded ? 1 : 0)
+                    }
+            }
+        }
+    }
+}
+
+/// Holds the clip while it is dragged. The picture follows by keyframe, which is
+/// instant, and lands on the exact frame on release. Stops just short of the end, so
+/// the clip always plays into it and closes as usual.
+private struct TrailerSeekBar: View {
+    let player: AVPlayer
+    let resume: () -> Void
+
+    /// A fraction of `end`, so VoiceOver reads a percentage.
+    @State private var position = 0.0
+    /// Seconds; zero until the duration is known.
+    @State private var end = 0.0
+    /// From the touch down until the release's seek has landed.
+    @State private var seeking = false
+    /// Counts drags, so a seek landing after the next one began doesn't end it.
+    @State private var drag = 0
+
+    var body: some View {
+        Slider(value: Binding { position } set: { value in
+            position = value
+            player.seek(to: CMTime(seconds: value * end, preferredTimescale: 600),
+                        toleranceBefore: .positiveInfinity, toleranceAfter: .positiveInfinity)
+        }, in: 0...1) {
+            Text(String(localized: "Video position"))
+        } onEditingChanged: { editing in
+            if editing {
+                seeking = true
+                drag += 1
+                player.pause()
+            } else {
+                let released = drag
+                Task {
+                    await player.seek(to: CMTime(seconds: position * end, preferredTimescale: 600),
+                                      toleranceBefore: .zero, toleranceAfter: .zero)
+                    guard drag == released else { return }
+                    seeking = false
+                    resume()
+                }
+            }
+        }
+        .disabled(end == 0)
+        .tint(.white)
+        // The empty track is a dark grey in light mode, lost on the capsule.
+        .environment(\.colorScheme, .dark)
+        .padding(.horizontal, 16)
+        .frame(height: 44)
+        .background(Color.black.opacity(0.35), in: Capsule())
+        .task {
+            while !Task.isCancelled {
+                if !seeking, let duration = player.currentItem?.duration, duration.isNumeric {
+                    end = max(duration.seconds - 0.2, 0.1)
+                    position = min(player.currentTime().seconds / end, 1)
+                }
+                try? await Task.sleep(for: .milliseconds(50))
             }
         }
     }

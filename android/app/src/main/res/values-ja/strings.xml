@@ -23,6 +23,7 @@
     <string name="trailer_mute">ミュート</string>
     <string name="trailer_fullscreen">全画面で再生</string>
     <string name="trailer_close">動画を閉じる</string>
+    <string name="trailer_position">動画の再生位置</string>
 
     <string name="nearby_title">近くのルーム</string>
     <string name="games_title">ゲーム</string>

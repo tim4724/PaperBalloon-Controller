@@ -23,6 +23,7 @@
     <string name="trailer_mute">Mute</string>
     <string name="trailer_fullscreen">Play fullscreen</string>
     <string name="trailer_close">Close video</string>
+    <string name="trailer_position">Video position</string>
 
     <!-- Games + the join dock -->
     <string name="nearby_title">Nearby</string>

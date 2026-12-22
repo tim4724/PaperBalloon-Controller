@@ -23,6 +23,7 @@
     <string name="trailer_mute">음소거</string>
     <string name="trailer_fullscreen">전체 화면으로 재생</string>
     <string name="trailer_close">동영상 닫기</string>
+    <string name="trailer_position">동영상 재생 위치</string>
 
     <string name="nearby_title">근처</string>
     <string name="games_title">게임</string>
