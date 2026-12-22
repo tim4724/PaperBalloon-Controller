@@ -73,6 +73,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -182,17 +183,18 @@ internal val TV_PLATFORMS = listOf(
 private const val OWN_STORE_PLATFORM = "androidtv"
 
 /**
- * Where the game runs, as a row of equal chips (or, [stacked], a column of rows): one per
- * declared TV app plus one for the browser path. A chip with somewhere to go is itself
- * the button, marked by a corner glyph: this app's own store once that TV app is live
- * (manifest tvStores), the share sheet for the game's address. A not-yet-live TV app is a
- * dimmed chip tagged "Soon". This row is the sheet's only mention of platforms and host, so the play
- * steps stay path-free (PlaySteps).
+ * Where the game runs, as a row of equal chips: one per declared TV app plus one for the
+ * browser path, whose address drops to a full-width row of its own when it doesn't fit its
+ * share on one line. [stacked], every chip is a full-width row. A chip with somewhere to go
+ * is itself the button, marked by a corner glyph: this app's own store once that TV app is
+ * live (manifest tvStores), the share sheet for the game's address. A not-yet-live TV app
+ * is a dimmed chip tagged "Soon". This is the sheet's only mention of platforms and host,
+ * so the play steps stay path-free (PlaySteps). iOS matches.
  */
 @Composable
 private fun PlatformChips(game: Game, stacked: Boolean) {
   val context = LocalContext.current
-  val chips = @Composable { chip: Modifier ->
+  val tvChips = @Composable { chip: Modifier ->
     TV_PLATFORMS.forEach { (id, nameRes) ->
       val status = game.tvApps[id] ?: return@forEach
       val soon = status != "live"
@@ -211,16 +213,18 @@ private fun PlatformChips(game: Game, stacked: Boolean) {
         PlatformChip(R.drawable.ic_tv, stringResource(nameRes), chip, stacked, soon = soon)
       }
     }
+  }
+  val host = game.displayHost
+  val webChip = @Composable { chip: Modifier, asRow: Boolean ->
     val url = game.controllerBaseUrl
-    val host = game.displayHost
     if (url != null && host != null) {
-      // The zero-width space before each dot is an invisible break hint: a
-      // narrow chip wraps to "hexstacker" / ".com" instead of ellipsizing.
+      // The zero-width space before each dot is an invisible break hint for
+      // a row too narrow for the whole address.
       PlatformChip(
         R.drawable.ic_globe,
         host.replace(".", "\u200B."),
         chip,
-        stacked,
+        asRow,
         corner = R.drawable.ic_share,
         onClickLabel = stringResource(R.string.share_link, host),
         onClick = { context.shareUrl(url) },
@@ -229,17 +233,36 @@ private fun PlatformChips(game: Game, stacked: Boolean) {
   }
   if (stacked) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-      chips(Modifier.fillMaxWidth())
+      tvChips(Modifier.fillMaxWidth())
+      webChip(Modifier.fillMaxWidth(), true)
     }
-  } else {
-    Row(
-      Modifier.fillMaxWidth().height(IntrinsicSize.Min),
-      horizontalArrangement = Arrangement.spacedBy(9.dp),
-    ) {
-      chips(Modifier.weight(1f))
+    return
+  }
+  val gap = 9.dp
+  val measurer = rememberTextMeasurer()
+  val style = MaterialTheme.typography.labelMedium
+  BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val count = TV_PLATFORMS.count { (id, _) -> id in game.tvApps } + 1
+    // In pixels, each gap and padding rounded on its own, as the row lays them out.
+    val share = with(LocalDensity.current) {
+      (constraints.maxWidth - gap.roundToPx() * (count - 1)) / count - CHIP_PADDING.roundToPx() * 2
+    }
+    val hostFits = host == null || measurer.measure(host, style, maxLines = 1).size.width <= share
+    Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+      Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(gap),
+      ) {
+        tvChips(Modifier.weight(1f))
+        if (hostFits) webChip(Modifier.weight(1f), false)
+      }
+      if (!hostFits) webChip(Modifier.fillMaxWidth(), true)
     }
   }
 }
+
+// A chip's side padding with its glyph over its name.
+private val CHIP_PADDING = 6.dp
 
 /**
  * One chip: glyph over name, top-aligned so they line up across chips when one name
@@ -289,13 +312,11 @@ private fun PlatformChip(
           label,
           style = MaterialTheme.typography.labelMedium,
           color = content,
-          maxLines = if (usesLargeText()) Int.MAX_VALUE else 1,
-          overflow = TextOverflow.Ellipsis,
         )
       }
     } else {
       Column(
-        Modifier.fillMaxSize().then(surface).padding(vertical = 12.dp, horizontal = 6.dp),
+        Modifier.fillMaxSize().then(surface).padding(vertical = 12.dp, horizontal = CHIP_PADDING),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {

@@ -133,13 +133,13 @@ let tvPlatforms: [(String, LocalizedStringResource)] = [
 /// androidtv.
 private let ownStorePlatform = "appletv"
 
-/// Where the game runs, as a row of equal chips (or, `stacked`, a column of rows): one per
-/// declared TV app plus one for the browser path. A chip with somewhere to go is itself the
-/// button, marked by a corner glyph: this app's own store once that TV app is live
-/// (manifest tvStores), the share sheet for the game's address. A not-yet-live TV app is a
-/// dimmed chip tagged "Soon".
-/// This row is the sheet's only mention of platforms and host, so the play steps stay
-/// path-free.
+/// Where the game runs, as a row of equal chips: one per declared TV app plus one for the
+/// browser path, whose address drops to a full-width row of its own when it doesn't fit its
+/// share on one line. `stacked`, every chip is a full-width row. A chip with somewhere to go
+/// is itself the button, marked by a corner glyph: this app's own store once that TV app is
+/// live (manifest tvStores), the share sheet for the game's address. A not-yet-live TV app
+/// is a dimmed chip tagged "Soon".
+/// This is the sheet's only mention of platforms and host, so the play steps stay path-free.
 ///
 /// Deliberately no brand logos: Apple licenses only its word marks to third
 /// parties, and Google's Android TV guidance excludes the robot — the neutral
@@ -153,43 +153,88 @@ private struct PlatformChips: View {
     @Environment(\.openURL) private var openURL
 
     var body: some View {
-        let layout = stacked ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 9))
-        layout {
-            ForEach(tvPlatforms, id: \.0) { id, name in
-                if let status = game.tvApps[id] {
-                    tvChip(id: id, label: String(localized: name), live: status == "live")
+        Group {
+            if stacked {
+                VStack(spacing: 8) {
+                    tvChips(asRow: true)
+                    webChip(asRow: true)
                 }
-            }
-            if let url = game.controllerBaseUrl.flatMap(URL.init(string:)), let host = game.displayHost {
-                // The zero-width space before each dot is an invisible break hint:
-                // a narrow chip wraps to "hexstacker" / ".com" instead of truncating.
-                ShareLink(item: url) {
-                    chip(icon: "globe", label: host.replacingOccurrences(of: ".", with: "\u{200B}."))
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    ZStack {
+                        shareProbe
+                        HStack(spacing: gap) {
+                            tvChips(asRow: false)
+                            webChip(asRow: false)
+                        }
+                    }
+                    VStack(spacing: gap) {
+                        HStack(spacing: gap) { tvChips(asRow: false) }
+                        webChip(asRow: true)
+                    }
                 }
-                .buttonStyle(.plain)
-                .modifier(ChipSurface(interactive: true))
-                .overlay(alignment: markCorner) { cornerGlyph("square.and.arrow.up") }
-                .accessibilityLabel(String(format: String(localized: "Share %@"), host))
             }
         }
         .fixedSize(horizontal: false, vertical: true)
     }
 
+    private let gap: CGFloat = 9
+    /// A chip's side padding with its glyph over its name.
+    private let chipPadding: CGFloat = 6
+
+    /// The address once per chip, invisible: as wide as a row whose equal shares each hold
+    /// it on one line, which is what ViewThatFits then tests.
+    private var shareProbe: some View {
+        HStack(spacing: gap) {
+            ForEach(0...tvPlatforms.count { game.tvApps[$0.0] != nil }, id: \.self) { _ in
+                Text(game.displayHost ?? "")
+                    .font(.pbLabelMedium)
+                    .lineLimit(1)
+                    .padding(.horizontal, chipPadding)
+            }
+        }
+        .frame(height: 0)
+        .hidden()
+    }
+
+    private func tvChips(asRow: Bool) -> some View {
+        ForEach(tvPlatforms, id: \.0) { id, name in
+            if let status = game.tvApps[id] {
+                tvChip(id: id, label: String(localized: name), live: status == "live", asRow: asRow)
+            }
+        }
+    }
+
     @ViewBuilder
-    private func tvChip(id: String, label: String, live: Bool) -> some View {
+    private func webChip(asRow: Bool) -> some View {
+        if let url = game.controllerBaseUrl.flatMap(URL.init(string:)), let host = game.displayHost {
+            // The zero-width space before each dot is an invisible break hint for
+            // a row too narrow for the whole address.
+            ShareLink(item: url) {
+                chip(icon: "globe", label: host.replacingOccurrences(of: ".", with: "\u{200B}."), asRow: asRow)
+            }
+            .buttonStyle(.plain)
+            .modifier(ChipSurface(interactive: true))
+            .overlay(alignment: markCorner(asRow)) { cornerGlyph("square.and.arrow.up", asRow: asRow) }
+            .accessibilityLabel(String(format: String(localized: "Share %@"), host))
+        }
+    }
+
+    @ViewBuilder
+    private func tvChip(id: String, label: String, live: Bool, asRow: Bool) -> some View {
         if !live {
-            chip(icon: "tv", label: label, dimmed: true)
+            chip(icon: "tv", label: label, asRow: asRow, dimmed: true)
                 .modifier(ChipSurface(interactive: false))
-                .overlay(alignment: markCorner) { soonTag }
+                .overlay(alignment: markCorner(asRow)) { soonTag(asRow: asRow) }
                 .accessibilityElement(children: .combine)
         } else if id == ownStorePlatform, let store = game.tvStores[id].flatMap(URL.init(string:)) {
-            Button { openURL(store) } label: { chip(icon: "tv", label: label) }
+            Button { openURL(store) } label: { chip(icon: "tv", label: label, asRow: asRow) }
                 .buttonStyle(.plain)
                 .modifier(ChipSurface(interactive: true))
-                .overlay(alignment: markCorner) { cornerGlyph("arrow.up.right") }
+                .overlay(alignment: markCorner(asRow)) { cornerGlyph("arrow.up.right", asRow: asRow) }
                 .accessibilityHint(String(localized: "Get the TV app"))
         } else {
-            chip(icon: "tv", label: label)
+            chip(icon: "tv", label: label, asRow: asRow)
                 .modifier(ChipSurface(interactive: false))
         }
     }
@@ -197,7 +242,7 @@ private struct PlatformChips: View {
     // `dimmed`: icon and label at 45% — the not-yet-live state the poster's "Coming
     // soon" chip marks.
     @ViewBuilder
-    private func chip(icon: String, label: String, dimmed: Bool = false) -> some View {
+    private func chip(icon: String, label: String, asRow: Bool, dimmed: Bool = false) -> some View {
         let content = dimmed ? palette.onSurface.opacity(0.45) : palette.onSurface
         let glyph = Image(systemName: icon)
             .accessibilityHidden(true)
@@ -207,7 +252,7 @@ private struct PlatformChips: View {
             .font(.pbLabelMedium)
             .foregroundStyle(content)
         Group {
-            if stacked {
+            if asRow {
                 // The end of the row is kept for the mark.
                 HStack(spacing: 10) {
                     glyph
@@ -225,7 +270,7 @@ private struct PlatformChips: View {
                 // Top-aligned so icons and names line up across chips when one name wraps.
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 .padding(.vertical, 12)
-                .padding(.horizontal, 6)
+                .padding(.horizontal, chipPadding)
             }
         }
         // The whole chip takes the tap, not just its glyph and text.
@@ -233,27 +278,27 @@ private struct PlatformChips: View {
     }
 
     /// Where a chip's mark sits: its top corner, or a row's end.
-    private var markCorner: Alignment { stacked ? .trailing : .topTrailing }
+    private func markCorner(_ asRow: Bool) -> Alignment { asRow ? .trailing : .topTrailing }
 
     // Marks a chip as a button. Taps pass through to the chip under it.
-    private func cornerGlyph(_ symbol: String) -> some View {
+    private func cornerGlyph(_ symbol: String, asRow: Bool) -> some View {
         Image(systemName: symbol)
             .font(.system(size: 12, weight: .semibold))
             .foregroundStyle(palette.onSurfaceVariant)
-            .padding(stacked ? 16 : 9)
+            .padding(asRow ? 16 : 9)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 
     // Across a chip's top edge (inside the chip it covered the TV glyph); at a row's end.
-    private var soonTag: some View {
+    private func soonTag(asRow: Bool) -> some View {
         Text(String(localized: "Soon"))
             .font(.caption2.weight(.semibold))
             .foregroundStyle(palette.onSurfaceVariant)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
             .background(Capsule().fill(palette.surfaceVariant))
-            .offset(x: stacked ? -12 : 4, y: stacked ? 0 : -6)
+            .offset(x: asRow ? -12 : 4, y: asRow ? 0 : -6)
     }
 }
 
