@@ -2,10 +2,11 @@
 # waits for the TestFlight build to process, sets up that version (renaming one still being
 # prepared, as for a superseded tag, else creating it: its listing copies over from the live
 # version), attaches the build, writes What's New, and gives the App Clip the version's own
-# default experience. Submitting for review stays a separate, deliberate step.
+# default experience with this repo's card. Submitting for review stays a separate, deliberate
+# step.
 #   python3 prepare_release.py <version> <build number>   (needs pyjwt, cryptography, requests)
 # DRY_RUN=1 only reads, printing the writes it would make.
-import sys, os, time, json; sys.path.insert(0, os.path.dirname(__file__))
+import sys, os, time, json, hashlib; sys.path.insert(0, os.path.dirname(__file__))
 from asc import *
 
 version, build_number = sys.argv[1], sys.argv[2]
@@ -15,6 +16,7 @@ WHATS_NEW = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'play
 def whats_new(locale):
     path = WHATS_NEW + locale if os.path.exists(WHATS_NEW + locale) else WHATS_NEW + 'en-US'
     return open(path).read().strip()
+CARD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'paperballoon-appclip-gamenight-3000x2000.jpg')
 EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED'}
 
 def write(method, path, body):
@@ -56,23 +58,38 @@ if vid != 'DRY_RUN':
             'type': 'appStoreVersionLocalizations', 'id': loc['id'], 'attributes': {'whatsNew': text}}})
 
 # Each version needs its own App Clip default experience; copy the newest version's
-# (subtitle, card image and review invocation come with it).
+# (subtitle and review invocation come with it, and its card image, replaced below).
 experiences = call('GET', f'/v1/appClips/{CLIP}/appClipDefaultExperiences'
                           '?include=releaseWithAppStoreVersion&limit=50')['data']
 of_version = {(e['relationships']['releaseWithAppStoreVersion'].get('data') or {}).get('id'): e['id']
               for e in experiences}
 if vid in of_version:
     print('App Clip experience already set')
+    experience = of_version[vid]
 else:
     numbers = lambda s: tuple(int(p) for p in s.split('.'))
     newest = max((v for v in versions if v['id'] in of_version and v['id'] != vid),
                  key=lambda v: numbers(v['attributes']['versionString']), default=None)
     if newest is None: raise SystemExit('no App Clip default experience to copy')
     print('copying the App Clip experience of', newest['attributes']['versionString'])
-    write('POST', '/v1/appClipDefaultExperiences', {'data': {'type': 'appClipDefaultExperiences',
+    experience = write('POST', '/v1/appClipDefaultExperiences', {'data': {'type': 'appClipDefaultExperiences',
         'relationships': {
             'appClip': {'data': {'type': 'appClips', 'id': CLIP}},
             'releaseWithAppStoreVersion': {'data': {'type': 'appStoreVersions', 'id': vid}},
             'appClipDefaultExperienceTemplate': {'data': {'type': 'appClipDefaultExperiences',
-                                                          'id': of_version[newest['id']]}}}}})
+                                                          'id': of_version[newest['id']]}}}}})['data']['id']
+
+if experience != 'DRY_RUN':
+    checksum = hashlib.md5(open(CARD, 'rb').read()).hexdigest()
+    locs = call('GET', f'/v1/appClipDefaultExperiences/{experience}/appClipDefaultExperienceLocalizations'
+                       '?include=appClipHeaderImage')
+    images = {i['id']: i['attributes'] for i in locs.get('included', []) if i['type'] == 'appClipHeaderImages'}
+    for loc in locs['data']:
+        old = (loc['relationships']['appClipHeaderImage'].get('data') or {}).get('id')
+        if old and images[old]['sourceFileChecksum'] == checksum: continue
+        print('uploading the App Clip card for', loc['attributes']['locale'])
+        if os.environ.get('DRY_RUN'): continue
+        if old: call('DELETE', f'/v1/appClipHeaderImages/{old}')
+        upload('appClipHeaderImages', CARD, {'appClipDefaultExperienceLocalization': {
+            'data': {'type': 'appClipDefaultExperienceLocalizations', 'id': loc['id']}}})
 print('ready to submit:', version, 'build', build_number)

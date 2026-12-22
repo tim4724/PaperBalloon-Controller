@@ -3,11 +3,11 @@
 
     python3 tools/appclip_card.py
 
-Run it after either cover changes, commit what it writes and upload it to App Store Connect: a
-release copies the previous version's card, not this file. It adds no text to the covers, as
-Apple advises. Needs Google Chrome and ImageMagick (macOS paths). The other cards in store/appclip/
-are each game's own render, copied here: HexStacker-Party's artwork/generate-appclip.js and
-Tiny-Track-Party's scripts/bake-appclip.mjs.
+Run it after either cover changes and commit what it writes; the next release uploads it
+(store/appclip/prepare_release.py). It adds no text to the covers, as Apple advises. Needs
+Google Chrome and ImageMagick (macOS paths). The other cards in store/appclip/ are each game's
+own render, copied here: HexStacker-Party's artwork/generate-appclip.js and Tiny-Track-Party's
+scripts/bake-appclip.mjs.
 """
 import json, random, re, subprocess, tempfile
 from pathlib import Path
