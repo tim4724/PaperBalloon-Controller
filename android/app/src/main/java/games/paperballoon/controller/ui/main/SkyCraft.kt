@@ -56,14 +56,14 @@ internal enum class SkyCraft(
   /** Where the rope ties on, as fractions of its size. It tilts about this point, so the rope stays on. */
   val towX: Float,
   val towY: Float,
-  /** The balloon whose colour it wears (Fleet). */
-  val color: Int,
+  /** A balloon's colour; by day its deep tone, as the paper tone is about as bright as the sky. */
+  val color: Color,
   val night: Boolean,
 ) {
-  Blimp(20f, 64f, 40f, 0.14f, 16.5f / 40, 2, night = false),
-  Plane(34f, 60f, 42f, 0.16f, 18f / 42, 0, night = false),
-  Rocket(44f, 66f, 40f, 0.28f, 0.5f, 1, night = true),
-  Saucer(26f, 54f, 46f, 0.03f, 24f / 46, 2, night = true);
+  Blimp(20f, 64f, 40f, 0.14f, 16.5f / 40, FleetDeep[2], night = false),
+  Plane(34f, 60f, 42f, 0.16f, 18f / 42, FleetDeep[0], night = false),
+  Rocket(44f, 66f, 40f, 0.28f, 0.5f, Fleet[1], night = true),
+  Saucer(26f, 54f, 46f, 0.03f, 24f / 46, Fleet[2], night = true);
 
   val height: Float get() = width * unitHeight / 100
 
@@ -144,7 +144,7 @@ private fun DrawScope.drawCraft(craft: SkyCraft, t: Float) {
   val s = size.width / 100
   val art = CRAFT_ART.getValue(craft)
   scale(s, s, pivot = Offset.Zero) {
-    val body = Fleet[craft.color]
+    val body = craft.color
     art.parts.forEach { drawPath(it, body) }
     drawPath(art.seams, Color.Black, style = Stroke(GAP), blendMode = BlendMode.Clear)
     art.holes.forEach { drawPath(it, Color.Black, blendMode = BlendMode.Clear) }

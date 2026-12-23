@@ -51,12 +51,13 @@ enum SkyCraft: CaseIterable {
     /// Whether it flies in the night sky, rather than by day.
     var night: Bool { self == .rocket || self == .saucer }
 
-    /// The balloon whose colour it wears (`PBPalette.fleet`).
-    fileprivate var color: Int {
+    /// A balloon's colour; by day its deep tone, as the paper tone is about as bright as the sky.
+    fileprivate var color: Color {
         switch self {
-        case .plane: 0
-        case .rocket: 1
-        case .blimp, .saucer: 2
+        case .blimp: PBPalette.fleetDeep[2]
+        case .plane: PBPalette.fleetDeep[0]
+        case .rocket: PBPalette.fleet[1]
+        case .saucer: PBPalette.fleet[2]
         }
     }
 
@@ -128,7 +129,7 @@ private struct SkyCraftArt: View {
     let t: TimeInterval
 
     var body: some View {
-        let color = PBPalette.fleet[craft.color]
+        let color = craft.color
         ZStack {
             switch craft {
             case .plane:
