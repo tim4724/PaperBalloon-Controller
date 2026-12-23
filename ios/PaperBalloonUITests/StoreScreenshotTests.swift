@@ -139,8 +139,10 @@ final class StoreScreenshotTests: XCTestCase {
         if landscape {
             let window = app.windows.firstMatch
             let turned = NSPredicate { _, _ in window.frame.width > window.frame.height }
+            // The page asks for the turn once it has loaded, so this waits as long as the
+            // cover below may.
             XCTAssertEqual(
-                XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: turned, object: nil)], timeout: 15),
+                XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: turned, object: nil)], timeout: 30),
                 .completed
             )
         }
