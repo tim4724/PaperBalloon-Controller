@@ -364,7 +364,7 @@ private fun ScanButton(onScan: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * An ink pill beside a game's name: Beta or Coming soon. A live game has no tag at all. Used by the home cards.
+ * A quiet pill beside a game's name: Beta or Coming soon. A live game has no tag at all. Used by the home cards.
  */
 @Composable
 fun StatusTag(game: Game) {
@@ -374,7 +374,7 @@ fun StatusTag(game: Game) {
     stringResource(if (game.isBeta) R.string.status_beta else R.string.status_coming_soon),
     style = MaterialTheme.typography.labelLarge,
     fontWeight = FontWeight.SemiBold,
-    color = scheme.onPrimary,
-    modifier = Modifier.clip(CircleShape).background(scheme.primary).padding(horizontal = 10.dp, vertical = 4.dp),
+    color = scheme.onSurface,
+    modifier = Modifier.clip(CircleShape).background(scheme.surfaceVariant).padding(horizontal = 10.dp, vertical = 4.dp),
   )
 }

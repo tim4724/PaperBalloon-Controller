@@ -421,7 +421,7 @@ struct SecondaryButton<Label: View>: View {
 
 // MARK: - StatusTag
 
-/// An ink pill beside a game's name: Beta or Coming soon. A live game has no tag at all.
+/// A quiet pill beside a game's name: Beta or Coming soon. A live game has no tag at all.
 /// Used by the home cards.
 struct StatusTag: View {
     let game: Game
@@ -432,10 +432,10 @@ struct StatusTag: View {
         if !game.isPlayable || game.isBeta {
             Text(game.isBeta ? LocalizedStringKey("Beta") : "Coming soon")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(palette.onPrimary)
+                .foregroundStyle(palette.onSurface)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(Capsule().fill(palette.primary))
+                .background(Capsule().fill(palette.surfaceVariant))
         }
     }
 }
