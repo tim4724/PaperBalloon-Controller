@@ -37,14 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
@@ -52,24 +50,23 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import games.paperballoon.controller.R
-import games.paperballoon.controller.theme.FleetDusk
-import games.paperballoon.controller.theme.FleetDuskNight
-import games.paperballoon.controller.theme.FleetGold
-import games.paperballoon.controller.theme.FleetSea
-import games.paperballoon.controller.theme.FleetSunset
-import games.paperballoon.controller.theme.FleetSunsetNight
-import games.paperballoon.controller.theme.SkyLight
-import games.paperballoon.controller.theme.SkyNight
+import games.paperballoon.controller.theme.Fleet
+import games.paperballoon.controller.theme.FleetDeep
+import games.paperballoon.controller.theme.hills
 import games.paperballoon.controller.theme.isDark
+import games.paperballoon.controller.theme.orb
+import games.paperballoon.controller.theme.sky
 import games.paperballoon.controller.ui.components.stableScreenInsets
 import games.paperballoon.controller.ui.game.GameHaptics
 import kotlin.math.PI
@@ -80,13 +77,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
-// The home sky behind the catalog, scrolling with it. One dusk: lilac at the zenith, peach
-// at the horizon, fading into the paper by the first card — with flat white clouds by day;
-// by night its afterglow, a faint rose low and wide at the horizon, with the clouds gone
-// and the stars out. The fleet flies beside the large title: the sunset
-// balloon leads, sea, gold and dusk follow. Placed in dp from the top of the screen (sky)
-// or the bottom of the status bar (the fleet, which keeps station with the title) and
-// from the right edge; iOS's SkyBackdrop draws the same sky around its own title.
+// The home sky behind the catalog, scrolling with it: a landscape cut from paper. The sun
+// stands behind three hills by day, a crescent moon and the stars over them by night; the
+// front hill is the page itself, which the first section stands on. Three balloons fly
+// beside the large title. Placed in dp from the bottom of the status bar, keeping station
+// with the title (the stars from the top of the screen), and from the right edge; iOS's
+// SkyBackdrop draws the same sky around its own title.
 // It is alive while it's [moving] and on screen: the balloons bob on their strings, some stars
 // twinkle, and once a launch a shooting star may cross the night. A tapped balloon
 // swings; tap one five times running and it slips away, and a new one inflates in its
@@ -99,6 +95,9 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
   val dark = scheme.isDark
   val density = LocalDensity.current
   val statusTop = with(density) { stableScreenInsets.getTop(this).toDp() }
+  // Not where the title, on a narrow screen or in large text, would reach the first balloon.
+  val titleEnd = 16.dp + with(density) { MaterialTheme.typography.headlineLarge.fontSize.toDp() } * TITLE_ASPECT
+  val showFleet = titleEnd <= LocalWindowInfo.current.containerDpSize.width - SKY_FLEET_REACH_IN
   // The insets arrive after the first frame; the long-lived collectors must see them.
   val fleetTop by rememberUpdatedState(statusTop)
   val context = LocalContext.current
@@ -120,7 +119,7 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
   // It ticks only while something that moves is on screen: the fleet, and at night the
   // stars. Scrolled past them, a tick would redraw the whole window to show nothing new.
   val fleetReach = statusTop + SKY_FLEET_REACH
-  val reach = with(density) { (if (dark) maxOf(fleetReach, SKY_STARS_REACH) else fleetReach).toPx() }
+  val reach = with(density) { maxOf(if (showFleet) fleetReach else 0.dp, if (dark) SKY_STARS_REACH else 0.dp).toPx() }
   val inView by remember(reach) { derivedStateOf { scrolled() < reach } }
   val reduceMotion = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f
   val alive = moving && inView && !reduceMotion
@@ -150,7 +149,8 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
   var widthPx by remember { mutableIntStateOf(0) }
   val haptics = LocalHapticFeedback.current
   val slipHaptics = remember { GameHaptics(context, touch = true) }
-  LaunchedEffect(taps) {
+  LaunchedEffect(taps, showFleet) {
+    if (!showFleet) return@LaunchedEffect
     // The run of taps on one balloon; a tap on another starts a new one.
     var runBalloon = -1
     var runTaps = 0
@@ -203,37 +203,17 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
       .onSizeChanged { widthPx = it.width }
       .graphicsLayer { translationY = -scrolled() },
   ) {
+    val hillsBottom = statusTop + HILLS_TOP + HILLS_HEIGHT
     Canvas(Modifier.fillMaxSize()) {
-      val paperAt = SKY_PAPER_DP.dp.toPx()
       // Past the top of the screen, as far as a pull can reach.
       val above = SKY_ABOVE.toPx()
-      drawRect(if (dark) SkyNight[0] else SkyLight[0], Offset(0f, -above), Size(size.width, above))
+      drawRect(scheme.sky[0], Offset(0f, -above), Size(size.width, above))
+      // Below the hills' foot the activity's Surface already supplies the paper colour.
+      val foot = hillsBottom.toPx()
       drawRect(
-        if (dark) {
-          Brush.verticalGradient(
-            0f to SkyNight[0], SKY_NIGHT_MID_DP / SKY_PAPER_DP to SkyNight[1],
-            SKY_NIGHT_HORIZON_DP / SKY_PAPER_DP to SkyNight[2], 1f to scheme.background, endY = paperAt,
-          )
-        } else {
-          Brush.verticalGradient(
-            0f to SkyLight[0], SKY_HORIZON_DP / SKY_PAPER_DP to SkyLight[1], 1f to scheme.background, endY = paperAt,
-          )
-        },
-        // Below the last stop the activity's Surface already supplies the paper colour.
-        size = Size(size.width, minOf(size.height, paperAt)),
+        Brush.verticalGradient(0f to scheme.sky[0], 0.5f to scheme.sky[1], 0.82f to scheme.sky[2], endY = foot),
+        size = Size(size.width, foot),
       )
-      if (!dark) {
-        for (cloud in SKY_CLOUDS) {
-          // A puff: a rounded bar with three circles rising from it, on a 200×90 grid.
-          val s = cloud.width.dp.toPx() / 200f
-          val left = if (cloud.fromRight) size.width + cloud.x.dp.toPx() - cloud.width.dp.toPx() else cloud.x.dp.toPx()
-          val top = cloud.y.dp.toPx()
-          drawRoundRect(Color.White, Offset(left + 16 * s, top + 52 * s), Size(168 * s, 34 * s), CornerRadius(17 * s))
-          drawCircle(Color.White, 30 * s, Offset(left + 62 * s, top + 54 * s))
-          drawCircle(Color.White, 38 * s, Offset(left + 106 * s, top + 44 * s))
-          drawCircle(Color.White, 24 * s, Offset(left + 150 * s, top + 58 * s))
-        }
-      }
     }
     if (dark) {
       // On a layer of their own: the twinkle redraws them every tick, and the sky under
@@ -243,6 +223,11 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
           // Every third star twinkles, each on its own slow beat.
           val alpha = if (i % 3 == 0) 0.45f + 0.3f * sin(time * TWO_PI / (2.4f + i % 4 * 0.6f) + i) else 0.75f
           drawCircle(scheme.onSurface.copy(alpha = alpha), r.dp.toPx(), Offset(x * size.width, y.dp.toPx()))
+        }
+        for ((x, y, height) in SKY_SPARKLES) {
+          translate(x * size.width, y.dp.toPx()) {
+            scale(height.dp.toPx() / 20, pivot = Offset.Zero) { drawPath(SPARKLE, scheme.orb) }
+          }
         }
         val p = shootingStar.value
         if (p > 0f && p < 1f) {
@@ -260,15 +245,35 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
         }
       }
     }
-    val fleet = listOf(
-      if (dark) FleetSunsetNight else FleetSunset,
-      FleetSea,
-      FleetGold,
-      if (dark) FleetDuskNight else FleetDusk,
-    )
-    SKY_FLEET.forEachIndexed { i, (width, end, top) ->
-      val brush = Brush.verticalGradient(fleet[i])
+    // The sun or the moon, and the hills in front of it.
+    val hills = scheme.hills + scheme.background
+    Canvas(Modifier.fillMaxWidth().height(hillsBottom)) {
+      val (x, top, diameter) = if (dark) SKY_MOON else SKY_SUN
+      val r = (diameter / 2).dp.toPx()
+      val middle = Offset(x * size.width, (statusTop + top.dp).toPx() + r)
+      if (dark) {
+        // A crescent: a disc with another cut out of its upper right.
+        val moon = Path.combine(
+          PathOperation.Difference,
+          Path().apply { addOval(Rect(middle, r)) },
+          Path().apply { addOval(Rect(middle + Offset(0.4f * r, -0.42f * r), 0.92f * r)) },
+        )
+        drawPath(moon, scheme.orb)
+      } else {
+        drawCircle(scheme.orb, r, middle)
+      }
+      translate(top = (statusTop + HILLS_TOP).toPx()) {
+        scale(size.width / 1440, HILLS_HEIGHT.toPx() / 320, pivot = Offset.Zero) {
+          HILLS.forEachIndexed { i, hill -> drawPath(hill, hills[i]) }
+        }
+      }
+      // The foot rarely lands on a whole pixel: cover the seam where the layers show through.
+      drawRect(scheme.background, Offset(0f, size.height - 2), Size(size.width, 4f))
+    }
+    if (showFleet) SKY_FLEET.forEachIndexed { i, (width, end, top) ->
       val period = SKY_FLEET_BOB_S[i]
+      val paper = painterResource(R.drawable.sky_balloon_paper)
+      val folds = painterResource(R.drawable.sky_balloon_folds)
       Image(
         painterResource(R.drawable.sky_balloon),
         contentDescription = null,
@@ -293,14 +298,10 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
               rotate(3f * sin(time * TWO_PI / (period * 1.4f) + i) + swing[i].value, knot)
               scale(inflate[i].value, inflate[i].value, knot)
             }) {
+              with(paper) { draw(size, colorFilter = FLEET_PAPER[i]) }
+              with(folds) { draw(size, colorFilter = FLEET_FOLDS[i]) }
               this@drawWithContent.drawContent()
             }
-          }
-          // The silhouette becomes a mask for the balloon's gradient.
-          .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-          .drawWithContent {
-            drawContent()
-            drawRect(brush, blendMode = BlendMode.SrcIn)
           },
       )
     }
@@ -315,10 +316,9 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
 }
 
 // Above the top of the screen, for a pull-down to find: a craft towing a banner just out
-// of sight, flying right a little further with each pull, and above it, for a firmer
-// pull, the sun by day or a crescent moon among a few more stars by night. Both start at
-// the left: the chips a pull draws them past sit at the right, and the name chip grows
-// with the name. Laid out from its own top, HIDDEN_SKY_ABOVE over the top of the screen
+// of sight, flying right a little further with each pull, among a few more stars by night.
+// It starts at the left: the chips a pull draws it past sit at the right, and the name chip
+// grows with the name. Laid out from its own top, HIDDEN_SKY_ABOVE over the top of the screen
 // and [lift] further. iOS: SkyBackdrop.swift's HiddenSky.
 @Composable
 private fun HiddenSky(dark: Boolean, craft: SkyCraft, flight: () -> Float, width: () -> Int, lift: Dp) {
@@ -329,24 +329,9 @@ private fun HiddenSky(dark: Boolean, craft: SkyCraft, flight: () -> Float, width
       .height(HIDDEN_SKY_ABOVE - HIDDEN_SKY_BELOW)
       .offset(y = -HIDDEN_SKY_ABOVE - lift),
   ) {
-    Canvas(Modifier.fillMaxSize()) {
-      if (dark) {
+    if (dark) {
+      Canvas(Modifier.fillMaxSize()) {
         for ((x, y, r) in HIDDEN_SKY_STARS) drawCircle(onSurface.copy(alpha = 0.75f), r.dp.toPx(), Offset(x * size.width, y.dp.toPx()))
-      }
-      val orb = Offset(size.width * 0.13f, HIDDEN_SKY_ORB.toPx())
-      if (dark) {
-        // The moon: a crescent cut from a full disc.
-        val r = 19.dp.toPx()
-        val moon = Path.combine(
-          PathOperation.Difference,
-          Path().apply { addOval(Rect(orb, r)) },
-          Path().apply { addOval(Rect(orb + Offset(12.dp.toPx(), -9.dp.toPx()), r)) },
-        )
-        drawPath(moon, onSurface)
-      } else {
-        drawCircle(FleetGold[1].copy(alpha = 0.25f), 33.dp.toPx(), orb)
-        val r = 22.dp.toPx()
-        drawCircle(Brush.verticalGradient(FleetGold.reversed(), startY = orb.y - r, endY = orb.y + r), r, orb)
       }
     }
     TowedBanner(
@@ -370,10 +355,8 @@ private fun HiddenSky(dark: Boolean, craft: SkyCraft, flight: () -> Float, width
 private val HIDDEN_SKY_ABOVE = 200.dp
 private val HIDDEN_SKY_BELOW = 10.dp
 private val HIDDEN_SKY_LIFT = 24.dp
-// From the hidden sky's top: the craft's top edge, 26dp above its bottom, and the sun or
-// moon's middle, 70 above it.
+// From the hidden sky's top: the craft's top edge, 26dp above its bottom.
 private val CRAFT_TOP = 164.dp
-private val HIDDEN_SKY_ORB = 120.dp
 // Where the first pull finds the craft; it flies right from there, wrapping round once it
 // has left on the right, with room past the edge for any craft and its banner.
 private val CRAFT_START = 18.dp
@@ -389,42 +372,53 @@ private val NIGHT_CRAFT = SkyCraft.entries.filter { it.night }.random()
 
 // How far the sky reaches past the top of the screen, for a pull to show.
 private val SKY_ABOVE = 1000.dp
-// The sky's stops, in dp from the top of the screen: the horizon (peach), the night's
-// halfway colour and its rose horizon, and where either sky has become the paper.
-private const val SKY_HORIZON_DP = 220f
-private const val SKY_NIGHT_MID_DP = 150f
-private const val SKY_NIGHT_HORIZON_DP = 330f
-private const val SKY_PAPER_DP = 520f
+// The hills, from the bottom of the status bar.
+private val HILLS_TOP = 98.dp
+private val HILLS_HEIGHT = 72.dp
+// The room the home list leaves under the header, so its first section clears the hills.
+internal val SKY_BELOW_HEADER = 56.dp
+// The sun and the moon: the middle as a fraction of the width, top dp below the status bar,
+// diameter dp.
+private val SKY_SUN = Triple(0.52f, 96f, 68f)
+private val SKY_MOON = Triple(0.57f, 98f, 26f)
+// The hills, back to front, each a curve across the site's 1440×320 landscape, stretched to
+// fit (iOS: SkyBackdrop.swift `Hill`).
+private val HILLS = listOf(
+  "M0 130C170 40 330 40 520 120S900 170 1090 70s280-40 350 0V320H0Z",
+  "M0 190C220 230 330 110 560 150s360 110 560 40 260-50 320-20V320H0Z",
+  "M0 250c180-60 390-50 610 0s560 30 830-30V320H0Z",
+).map { PathParser().parsePathString(it).toPath() }
+// A four-pointed star, 20 units tall about its middle.
+private val SPARKLE = PathParser().parsePathString("M0-10Q1-1 8 0Q1 1 0 10Q-1 1-8 0Q-1-1 0-10").toPath()
+// x as a fraction of the width, y in dp from the top of the screen, height dp.
+private val SKY_SPARKLES = listOf(Triple(0.155f, 80f, 12f), Triple(0.385f, 74f, 9f))
 // x as a fraction of the width, y in dp from the top of the screen, radius dp.
 private val SKY_STARS = listOf(
   Triple(0.08f, 40f, 1.2f), Triple(0.31f, 90f, 1f), Triple(0.51f, 30f, 1.3f), Triple(0.77f, 70f, 1f),
-  Triple(0.92f, 150f, 1.2f), Triple(0.18f, 190f, 1f), Triple(0.64f, 210f, 1.1f), Triple(0.85f, 300f, 1f),
-  Triple(0.10f, 330f, 1.2f), Triple(0.46f, 390f, 1f), Triple(0.15f, 20f, 0.8f), Triple(0.41f, 60f, 1.2f),
-  Triple(0.62f, 120f, 0.9f), Triple(0.87f, 30f, 1f), Triple(0.05f, 110f, 1.3f), Triple(0.28f, 150f, 0.8f),
-  Triple(0.74f, 160f, 1.1f), Triple(0.95f, 210f, 0.9f), Triple(0.38f, 230f, 1f), Triple(0.21f, 260f, 1.2f),
-  Triple(0.56f, 280f, 0.8f), Triple(0.77f, 250f, 1.3f), Triple(0.08f, 370f, 0.9f), Triple(0.33f, 340f, 1.1f),
-  Triple(0.67f, 350f, 0.8f), Triple(0.90f, 380f, 1.2f), Triple(0.49f, 410f, 0.9f), Triple(0.95f, 100f, 0.8f),
+  Triple(0.92f, 150f, 1.2f), Triple(0.15f, 20f, 0.8f), Triple(0.41f, 60f, 1.2f), Triple(0.62f, 120f, 0.9f),
+  Triple(0.87f, 30f, 1f), Triple(0.05f, 110f, 1.3f), Triple(0.74f, 160f, 1.1f),
+  Triple(0.95f, 100f, 0.8f),
 )
 private val SKY_STARS_REACH = SKY_STARS.maxOf { (_, y, r) -> y + r }.dp
-// Clouds: left dp (from the screen's right edge when fromRight), top dp from the top of
-// the screen, width dp. One overflows the left edge, one drifts behind the fleet at the
-// right — never behind the chips or over the status line below the title.
-private class Cloud(val x: Float, val y: Float, val width: Float, val fromRight: Boolean)
-private val SKY_CLOUDS = listOf(
-  Cloud(-12f, 46f, 118f, fromRight = false), Cloud(-10f, 96f, 150f, fromRight = true), Cloud(118f, 24f, 54f, fromRight = false),
-)
-// The fleet in colour order (sunset, sea, gold, dusk): width dp, end margin dp, top dp
-// below the status bar. The sunset is the biggest; the rest fly smaller and further off.
+// The fleet in colour order (Fleet): width dp, end margin dp, top dp below the
+// status bar. The coral leads; the rest fly smaller and further off.
 private val SKY_FLEET = listOf(
-  Triple(40f, 48f, 62f), Triple(24f, 104f, 94f), Triple(15f, 20f, 56f), Triple(17f, 5f, 92f),
+  Triple(50f, 66f, 58f), Triple(28f, 31f, 59f), Triple(17f, 8f, 71f),
 )
-private const val SKY_BALLOON_ASPECT = 58f / 82.43f // res/drawable/sky_balloon.xml's viewport
+// How far in from the right edge the fleet reaches.
+private val SKY_FLEET_REACH_IN = SKY_FLEET.maxOf { (width, end, _) -> width + end }.dp
+// "Paper Balloon" in the display face: its width over its font size.
+private const val TITLE_ASPECT = 6.375f
+// Made once: the fleet is drawn every frame.
+private val FLEET_PAPER = Fleet.map { ColorFilter.tint(it) }
+private val FLEET_FOLDS = FleetDeep.map { ColorFilter.tint(it) }
+private const val SKY_BALLOON_ASPECT = 60f / 87.45f // res/drawable/sky_balloon.xml's viewport
 // How far a balloon bobs either way, as a share of its width.
 private const val SKY_FLEET_BOB = 0.06f
 // How far below the status bar the fleet reaches at the bottom of its bob.
 private val SKY_FLEET_REACH = SKY_FLEET.maxOf { (width, _, top) -> top + width / SKY_BALLOON_ASPECT + width * SKY_FLEET_BOB }.dp
 // Each balloon's bob, in seconds per cycle — no two alike, so the fleet never moves as one.
-private val SKY_FLEET_BOB_S = listOf(6.2f, 5.1f, 7.3f, 5.7f)
+private val SKY_FLEET_BOB_S = listOf(6.2f, 5.1f, 7.3f)
 // The smallest target a balloon gets: the small ones are far narrower than a finger.
 private val SKY_BALLOON_TARGET = 48.dp
 private const val TAPS_TO_SLIP = 5

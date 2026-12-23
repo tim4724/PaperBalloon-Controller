@@ -20,7 +20,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.rememberBottomSheetState
@@ -28,13 +27,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.ViewCompat
-import games.paperballoon.controller.theme.sheetGlass
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -61,9 +58,7 @@ fun AppSheet(
     sheetState = sheetState,
     sheetMaxWidth = maxWidth ?: BottomSheetDefaults.SheetMaxWidth,
     dragHandle = null,
-    // The glass is drawn by the content, which takes the insets inside it so the glass
-    // reaches under the nav bar.
-    containerColor = Color.Transparent,
+    // The content takes the insets inside its own scrolling (below).
     contentWindowInsets = { WindowInsets(0) },
   ) {
     // The sheet's window covers the screen until its slide-away settles, swallowing taps
@@ -82,7 +77,6 @@ fun AppSheet(
     // large font scale) — ModalBottomSheet clips a plain Column otherwise.
     Column(
       Modifier
-        .background(MaterialTheme.colorScheme.sheetGlass)
         .windowInsetsPadding(BottomSheetDefaults.modalWindowInsets)
         .verticalScroll(rememberScrollState()),
       content = content,

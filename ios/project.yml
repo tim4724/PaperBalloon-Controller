@@ -133,6 +133,8 @@ targets:
           NSCameraUsageDescription: "Paper Balloon uses the camera to scan the room QR code shown on your TV."
           UILaunchScreen:
             UIColorName: LaunchBackground
+          UIAppFonts:
+            - outfit_semibold.ttf
           # The app-wide SUPERSET, not what any screen allows: landscape is listed only so
           # a controller page can ask for it (CONTRACT.md §10). The window's root view
           # controller narrows this per screen (RootHostingController.supportedInterface-

@@ -3,15 +3,13 @@ import UIKit
 
 // MARK: - SkyBackdrop
 
-/// The home sky behind the catalog, scrolling with it. One dusk: lilac at the zenith,
-/// peach at the horizon, fading into the paper by the first card — with flat white
-/// clouds by day; by night its afterglow, a faint rose low and wide at the horizon, with
-/// the clouds gone and the stars out.
-/// The fleet flies beside the large title: the sunset balloon leads, sea, gold and dusk
-/// follow. The background of the scroll content, so it travels with the title; placed in
-/// points from the top of the content (just under the large title; negative is above
-/// it) and from the screen's edges. Android's SkyBackdrop (SkyBackdrop.kt) draws the
-/// same sky around its own title.
+/// The home sky behind the catalog, scrolling with it: a landscape cut from paper. The sun
+/// stands behind three hills by day, a crescent moon and the stars over them by night; the
+/// front hill is the page itself, which the first section stands on. Three balloons fly
+/// beside the large title. The background of the scroll content, so it travels with the
+/// title; placed in points from the top of the content (just under the large title;
+/// negative is above it) and from the screen's edges. Android's SkyBackdrop
+/// (SkyBackdrop.kt) draws the same sky around its own title.
 ///
 /// It is alive while it's `moving`: the balloons bob on their strings, some stars
 /// twinkle, and once a launch a shooting star may cross the night. A tapped balloon
@@ -60,38 +58,32 @@ struct SkyBackdrop: View {
     // How far the sky reaches above the content: past the top of the screen, with room to
     // spare for a pull-down bounce.
     private static let above: CGFloat = 1000
-    // The sky's stops, from the content top: where the screen's top sits on the phone
-    // the language was drawn for, the horizon (peach), the night's halfway colour and its
-    // rose horizon, lower and wider than the day's, and where either sky has become the
-    // paper.
+    // From the content top: where the screen's top sits on the phone the sky was drawn for,
+    // and the hills, whose foot is the end of the sky.
     private static let screenTop: CGFloat = -193
-    private static let horizon: CGFloat = 27
-    private static let nightMid: CGFloat = -43
-    private static let nightHorizon: CGFloat = 137
-    private static let paper: CGFloat = 327
+    private static let hillsTop: CGFloat = -26
+    static let hillsBottom: CGFloat = 46
+    // The sun and the moon: the middle as a fraction of the width, top, diameter.
+    private static let sun: (x: CGFloat, top: CGFloat, size: CGFloat) = (0.52, -28, 68)
+    private static let moon: (x: CGFloat, top: CGFloat, size: CGFloat) = (0.53, -26, 26)
     // x as a fraction of the width, y, radius.
     private static let stars: [(x: CGFloat, y: CGFloat, r: CGFloat)] = [
         (0.08, -153, 1.2), (0.31, -103, 1), (0.51, -163, 1.3), (0.77, -123, 1), (0.92, -43, 1.2),
-        (0.18, -3, 1), (0.64, 17, 1.1), (0.85, 107, 1), (0.10, 137, 1.2), (0.46, 197, 1),
         (0.15, -173, 0.8), (0.41, -133, 1.2), (0.62, -73, 0.9), (0.87, -163, 1), (0.05, -83, 1.3),
-        (0.28, -43, 0.8), (0.74, -33, 1.1), (0.95, 17, 0.9), (0.38, 37, 1), (0.21, 67, 1.2),
-        (0.56, 87, 0.8), (0.77, 57, 1.3), (0.08, 177, 0.9), (0.33, 147, 1.1), (0.67, 157, 0.8),
-        (0.90, 187, 1.2), (0.49, 217, 0.9), (0.95, -93, 0.8),
+        (0.74, -33, 1.1), (0.95, -93, 0.8),
     ]
-    // Clouds: left (from the screen's right edge when `fromRight`), top, width. One
-    // overflows the left edge, one drifts behind the fleet at the right — never behind
-    // the toolbar pills or over the status line below.
-    private static let clouds: [(x: CGFloat, y: CGFloat, width: CGFloat, fromRight: Bool)] = [
-        (-12, -140, 118, false), (-10, -100, 150, true), (118, -162, 54, false),
+    // The bigger, four-pointed ones: x as a fraction of the width, y, height.
+    private static let sparkles: [(x: CGFloat, y: CGFloat, height: CGFloat)] = [
+        (0.155, -113, 12), (0.385, -98, 9),
     ]
-    // The fleet in colour order (sunset, sea, gold, dusk): width, end margin, top. The
-    // sunset is the biggest; the rest fly smaller and further off.
+    // The fleet in colour order (`PBPalette.fleet`): width, end margin, top. The coral leads;
+    // the rest fly smaller and further off.
     private static let fleet: [(width: CGFloat, end: CGFloat, top: CGFloat)] = [
-        (40, 48, -75), (24, 104, -43), (15, 20, -81), (17, 5, -45),
+        (50, 66, -75), (28, 31, -74), (17, 8, -62),
     ]
-    private static let balloonAspect: CGFloat = 58 / 82.43  // SkyBalloon's viewBox
+    private static let balloonAspect: CGFloat = 60 / 87.45  // SkyBalloon's viewBox
     /// Each balloon's bob, in seconds per cycle — no two alike, so the fleet never moves as one.
-    private static let bobPeriods: [Double] = [6.2, 5.1, 7.3, 5.7]
+    private static let bobPeriods: [Double] = [6.2, 5.1, 7.3]
     /// How far a balloon bobs either way, as a share of its width.
     private static let bobDepth: CGFloat = 0.06
     /// How far below the content top the fleet reaches at the bottom of its bob, and the
@@ -99,7 +91,7 @@ struct SkyBackdrop: View {
     private static let fleetReach = fleet.map { $0.top + $0.width / balloonAspect + $0.width * bobDepth }.max()!
     private static let starsReach = stars.map { $0.y + $0.r }.max()!
     /// The band the stars and the shooting star use, from the top of the content.
-    private static let starBand: (top: CGFloat, height: CGFloat) = (-200, 430)
+    private static let starBand: (top: CGFloat, height: CGFloat) = (-200, 200)
     /// The smallest target a balloon gets: the small ones are far narrower than a finger.
     private static let target: CGFloat = 48
     /// A slipped balloon's rise, slow off the knot and quickening (Android: SkyBackdrop.kt
@@ -118,8 +110,14 @@ struct SkyBackdrop: View {
     // Where it starts: x as a fraction of the width, y below the top of the screen.
     @State private var shootingFrom = CGPoint(x: .random(in: 0.05...0.45), y: .random(in: 20...120))
 
-    // The enlarged navigation title occupies the fleet's usual space.
-    private var showFleet: Bool { !typeSize.isAccessibilitySize }
+    /// How wide the large title is: "Paper Balloon" at 34 points in the display face.
+    @ScaledMetric(relativeTo: .largeTitle) private var titleWidth: CGFloat = 217
+    @State private var width: CGFloat = 0
+    /// How far in from the right edge the fleet reaches.
+    private static let fleetReachIn = fleet.map { $0.width + $0.end }.max()!
+
+    /// Not where the title, on a narrow screen or in large text, would reach the first balloon.
+    private var showFleet: Bool { !typeSize.isAccessibilitySize && 16 + titleWidth <= width - Self.fleetReachIn }
 
     /// Only run while moving elements are visible.
     private var ticking: Bool {
@@ -129,47 +127,35 @@ struct SkyBackdrop: View {
 
     var body: some View {
         let dark = scheme == .dark
-        let fleetColors = [
-            dark ? PBPalette.fleetSunsetNight : PBPalette.fleetSunset,
-            PBPalette.fleetSea,
-            PBPalette.fleetGold,
-            dark ? PBPalette.fleetDuskNight : PBPalette.fleetDusk,
-        ]
-        let height = Self.above + Self.paper
+        let height = Self.above + Self.hillsBottom
         GeometryReader { geo in
             let width = geo.size.width
             ZStack(alignment: .topLeading) {
                 LinearGradient(
-                    stops: dark ? [
-                        .init(color: PBPalette.skyNight[0], location: (Self.above + Self.screenTop) / height),
-                        .init(color: PBPalette.skyNight[1], location: (Self.above + Self.nightMid) / height),
-                        .init(color: PBPalette.skyNight[2], location: (Self.above + Self.nightHorizon) / height),
-                        .init(color: palette.background, location: 1),
-                    ] : [
-                        .init(color: PBPalette.skyLight[0], location: (Self.above + Self.screenTop) / height),
-                        .init(color: PBPalette.skyLight[1], location: (Self.above + Self.horizon) / height),
-                        .init(color: palette.background, location: 1),
-                    ],
+                    stops: zip(palette.sky, [0, 0.5, 0.82]).map { color, share in
+                        .init(color: color, location: (Self.above + Self.screenTop
+                              + (Self.hillsBottom - Self.screenTop) * share) / height)
+                    },
                     startPoint: .top,
                     endPoint: .bottom
                 )
                 .frame(width: width, height: height)
-                if dark {
-                    starField(width: width)
-                } else {
-                    ForEach(Self.clouds.indices, id: \.self) { i in
-                        let cloud = Self.clouds[i]
-                        Puff()
-                            .fill(.white)
-                            .frame(width: cloud.width, height: cloud.width * 0.45)
-                            .offset(x: cloud.fromRight ? width + cloud.x - cloud.width : cloud.x,
-                                    y: Self.above + cloud.y)
-                    }
+                if dark { starField(width: width) }
+                let orb = dark ? Self.moon : Self.sun
+                Group {
+                    if dark { Crescent().fill(palette.orb) } else { Circle().fill(palette.orb) }
+                }
+                .frame(width: orb.size, height: orb.size)
+                .offset(x: orb.x * width - orb.size / 2, y: Self.above + orb.top)
+                ForEach(Hill.allCases, id: \.self) { hill in
+                    hill.fill((palette.hills + [palette.background])[hill.rawValue])
+                        .frame(width: width, height: Self.hillsBottom - Self.hillsTop)
+                        .offset(y: Self.above + Self.hillsTop)
                 }
                 ForEach(showFleet ? Self.fleet.indices : 0..<0, id: \.self) { i in
                     let balloon = Self.fleet[i]
                     let balloonHeight = balloon.width / Self.balloonAspect
-                    BalloonBob(art: balloonArt(i, colors: fleetColors[i], dark: dark), index: i,
+                    BalloonBob(art: balloonArt(i, dark: dark), index: i,
                                moving: ticking && fleetInView)
                         .frame(width: balloon.width, height: balloonHeight)
                         .keyframeAnimator(initialValue: Swing(), trigger: swings[i]) { content, swing in
@@ -250,6 +236,7 @@ struct SkyBackdrop: View {
         }
         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY + Self.fleetReach > 0 } action: { fleetInView = $0 }
         .onGeometryChange(for: Bool.self) { $0.frame(in: .global).minY + Self.starsReach > 0 } action: { starsInView = $0 }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
         .accessibilityHidden(true)
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -275,16 +262,19 @@ struct SkyBackdrop: View {
         }
     }
 
-    /// A balloon's gradient through its silhouette, as a bitmap drawn once per look:
-    /// masked in place, the vector asset was drawn again on every frame of the bob.
-    private func balloonArt(_ i: Int, colors: [Color], dark: Bool) -> UIImage? {
+    /// A balloon in its colour, as a bitmap drawn once per look:
+    /// drawn in place, the vector assets were drawn again on every frame of the bob.
+    private func balloonArt(_ i: Int, dark: Bool) -> UIImage? {
         let key = "\(i) \(dark) \(displayScale)"
         if let art = Self.balloonArt[key] { return art }
         let width = Self.fleet[i].width
         let renderer = ImageRenderer(content:
-            LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom)
-                .mask(Image("SkyBalloon").resizable())
-                .frame(width: width, height: width / Self.balloonAspect))
+            PBPalette.fleet[i]
+                .mask(Image("SkyBalloonPaper").resizable())
+                .overlay { PBPalette.fleetDeep[i].mask(Image("SkyBalloonFolds").resizable()) }
+                .overlay { Image("SkyBalloon").resizable() }
+                .frame(width: width, height: width / Self.balloonAspect)
+                .environment(\.colorScheme, dark ? .dark : .light))
         renderer.scale = displayScale
         let art = renderer.uiImage
         Self.balloonArt[key] = art
@@ -298,6 +288,15 @@ struct SkyBackdrop: View {
         let ink = palette.onSurface
         return StarField(stars: Self.stars, width: width, top: Self.starBand.top, ink: UIColor(ink),
                          moving: ticking && starsInView)
+            .overlay(alignment: .topLeading) {
+                ForEach(Self.sparkles.indices, id: \.self) { i in
+                    let sparkle = Self.sparkles[i]
+                    Sparkle()
+                        .fill(palette.orb)
+                        .frame(width: sparkle.height * 0.8, height: sparkle.height)
+                        .position(x: sparkle.x * width, y: sparkle.y - Self.starBand.top)
+                }
+            }
             .overlay {
                 if let at = shootingStarAt {
                     TimelineView(.animation(paused: !ticking)) { timeline in
@@ -541,10 +540,9 @@ private struct WindowTaps: UIViewRepresentable {
 }
 
 /// Above the top of the screen, for a pull-down to find: a craft towing a banner just out
-/// of sight, flying right a little further with each pull, and above it, for a firmer
-/// pull, the sun by day or a crescent moon among a few more stars by night. Both start at
-/// the left: the toolbar pills a pull draws them past sit at the right, and the name pill
-/// grows with the name. Laid out around its own middle, `center` points above the top of
+/// of sight, flying right a little further with each pull, among a few more stars by night.
+/// It starts at the left: the toolbar pills a pull draws it past sit at the right, and the
+/// name pill grows with the name. Laid out around its own middle, `center` points above the top of
 /// the screen. Android: SkyBackdrop.kt's HiddenSky, which its RubberBand lets a pull show.
 private struct HiddenSky: View {
     let dark: Bool
@@ -554,10 +552,8 @@ private struct HiddenSky: View {
 
     static let center: CGFloat = -105
     static let height: CGFloat = 190
-    // From the top of this view: the craft's top edge 36 points above the screen's top,
-    // the sun or moon's middle 80.
+    // From the top of this view: 36 points above the screen's top.
     private static let craftTop: CGFloat = 164
-    private static let orbMiddle: CGFloat = 120
     /// Where the first pull finds the craft; it flies right from there, wrapping round once
     /// it has left on the right.
     private static let craftStart: CGFloat = 18
@@ -573,7 +569,7 @@ private struct HiddenSky: View {
             let width = geo.size.width
             ZStack(alignment: .topLeading) {
                 // Its own view, so the craft's every frame passes it by.
-                Lights(dark: dark, width: width)
+                if dark { Stars(width: width) }
                 let flown = (Self.craftStart + Self.craftRoom + craft.speed * flight)
                     .truncatingRemainder(dividingBy: width + Self.craftRoom)
                 TowedBanner(craft: craft, t: flight)
@@ -583,38 +579,18 @@ private struct HiddenSky: View {
         .frame(height: Self.height)
     }
 
-    /// The stars and the sun, or the moon: a crescent cut from a full disc.
-    private struct Lights: View {
-        let dark: Bool
+    private struct Stars: View {
         let width: CGFloat
 
         @Environment(\.pbPalette) private var palette
 
         var body: some View {
-            ZStack(alignment: .topLeading) {
-                if dark {
-                    ForEach(HiddenSky.stars.indices, id: \.self) { i in
-                        let star = HiddenSky.stars[i]
-                        Circle()
-                            .fill(palette.onSurface.opacity(0.75))
-                            .frame(width: star.r * 2, height: star.r * 2)
-                            .position(x: star.x * width, y: star.y)
-                    }
-                    Circle()
-                        .subtracting(Circle().offset(x: 12, y: -9))
-                        .fill(palette.onSurface)
-                        .frame(width: 38, height: 38)
-                        .position(x: width * 0.13, y: HiddenSky.orbMiddle)
-                } else {
-                    ZStack {
-                        Circle().fill(PBPalette.fleetGold[1].opacity(0.25)).frame(width: 66, height: 66)
-                        Circle()
-                            .fill(LinearGradient(colors: [PBPalette.fleetGold[1], PBPalette.fleetGold[0]],
-                                                 startPoint: .top, endPoint: .bottom))
-                            .frame(width: 44, height: 44)
-                    }
-                    .position(x: width * 0.13, y: HiddenSky.orbMiddle)
-                }
+            ForEach(HiddenSky.stars.indices, id: \.self) { i in
+                let star = HiddenSky.stars[i]
+                Circle()
+                    .fill(palette.onSurface.opacity(0.75))
+                    .frame(width: star.r * 2, height: star.r * 2)
+                    .position(x: star.x * width, y: star.y)
             }
         }
     }
@@ -639,17 +615,59 @@ private struct Slip {
 @MainActor private let launcherHaptics = GameHaptics(idleShutdown: true)
 private let slipHaptic = [HapticStep(primitive: .slowRise, scale: 0.5, delay: 0)]
 
-/// A flat cloud: a rounded bar with three circles rising from it, on a 200×90 grid.
-private struct Puff: Shape {
-    func path(in rect: CGRect) -> Path {
-        let s = rect.width / 200
-        var path = Path()
-        path.addRoundedRect(in: CGRect(x: rect.minX + 16 * s, y: rect.minY + 52 * s, width: 168 * s, height: 34 * s),
-                            cornerSize: CGSize(width: 17 * s, height: 17 * s))
-        for (cx, cy, r) in [(62.0, 54.0, 30.0), (106.0, 44.0, 38.0), (150.0, 58.0, 24.0)] {
-            path.addEllipse(in: CGRect(x: rect.minX + (cx - r) * s, y: rect.minY + (cy - r) * s,
-                                       width: 2 * r * s, height: 2 * r * s))
+/// The hills, back to front, each a curve across the site's 1440×320 landscape, stretched to
+/// fit (Android: SkyBackdrop.kt `HILLS`).
+private enum Hill: Int, CaseIterable, Shape {
+    case back, middle, front
+
+    /// Where it starts at the left edge, then the control points and end of each curve.
+    private var curve: (start: CGFloat, bends: [[CGFloat]]) {
+        switch self {
+        case .back: (130, [[170, 40, 330, 40, 520, 120], [710, 200, 900, 170, 1090, 70], [1280, -30, 1370, 30, 1440, 70]])
+        case .middle: (190, [[220, 230, 330, 110, 560, 150], [790, 190, 920, 260, 1120, 190], [1320, 120, 1380, 140, 1440, 170]])
+        case .front: (250, [[180, 190, 390, 200, 610, 250], [830, 300, 1170, 280, 1440, 220]])
         }
+    }
+
+    func path(in rect: CGRect) -> Path {
+        let point = { (x: CGFloat, y: CGFloat) in
+            CGPoint(x: rect.minX + x / 1440 * rect.width, y: rect.minY + y / 320 * rect.height)
+        }
+        var path = Path()
+        path.move(to: point(0, curve.start))
+        for b in curve.bends {
+            path.addCurve(to: point(b[4], b[5]), control1: point(b[0], b[1]), control2: point(b[2], b[3]))
+        }
+        path.addLine(to: point(1440, 320))
+        path.addLine(to: point(0, 320))
+        path.closeSubpath()
+        return path
+    }
+}
+
+/// The moon: a disc with another cut out of its upper right.
+private struct Crescent: Shape {
+    func path(in rect: CGRect) -> Path {
+        let cut = rect.insetBy(dx: rect.width * 0.04, dy: rect.height * 0.04)
+            .offsetBy(dx: rect.width * 0.2, dy: -rect.height * 0.21)
+        return Path(ellipseIn: rect).subtracting(Path(ellipseIn: cut))
+    }
+}
+
+/// A four-pointed star.
+private struct Sparkle: Shape {
+    func path(in rect: CGRect) -> Path {
+        let middle = CGPoint(x: rect.midX, y: rect.midY)
+        let near = { (dx: CGFloat, dy: CGFloat) in
+            CGPoint(x: middle.x + dx * rect.width / 16, y: middle.y + dy * rect.height / 20)
+        }
+        var path = Path()
+        path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+        path.addQuadCurve(to: CGPoint(x: rect.maxX, y: rect.midY), control: near(1, -1))
+        path.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.maxY), control: near(1, 1))
+        path.addQuadCurve(to: CGPoint(x: rect.minX, y: rect.midY), control: near(-1, 1))
+        path.addQuadCurve(to: CGPoint(x: rect.midX, y: rect.minY), control: near(-1, -1))
+        path.closeSubpath()
         return path
     }
 }

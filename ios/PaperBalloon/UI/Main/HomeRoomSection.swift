@@ -21,7 +21,7 @@ struct HomeRoomSection: View {
                 .transition(.opacity)
         }
         if let rejoin {
-            RejoinCard(room: rejoin, advert: home.rejoinAdvert, primary: true) {
+            RejoinCard(room: rejoin, advert: home.rejoinAdvert) {
                 onRejoin(rejoin)
             }
             .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -42,7 +42,7 @@ struct HomeRoomSection: View {
             .transition(.opacity)
         }
         ForEach(home.nearby) { room in
-            NearbyCard(room: room, primary: rejoin == nil && room.id == home.nearby.first?.id) {
+            NearbyCard(room: room) {
                 onJoin(room.target)
             }
             .transition(.opacity.combined(with: .scale(scale: 0.96)))
@@ -98,12 +98,8 @@ private struct GameEndBanner: View {
 /// advertising. The two are the same object to a player, so they are one card; only where
 /// the pieces come from differs, which is what `RejoinCard` and `NearbyCard` supply.
 ///
-/// Glass like the game cards (`CardGlass`). Play under the row carries the sunset on the
-/// `primary` room only — the first one — so a second room doesn't put a second primary on screen; the
-/// rest get the secondary button. The game's colour lives on the icon and nowhere else:
-/// routing it through the card's edge or fill made every HexStacker card near-CTA red
-/// (its accent is #FF6B6B beside the sunset), which both read as an alert and spent the
-/// one colour that's supposed to mean "this is how you play".
+/// Flat and neutral, like the game's card in the catalog, with Play in ink: coral
+/// stays Scan's alone, however many rooms there are.
 private struct RoomCard: View {
     let game: Game
     let title: String
@@ -112,7 +108,6 @@ private struct RoomCard: View {
     let label: String
     /// `pbp` — which box the room is on (§6). Nil when the URL declared nothing.
     let platform: String?
-    let primary: Bool
     let onTap: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -129,24 +124,19 @@ private struct RoomCard: View {
                 row.contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            if primary {
-                Button(action: onTap) {
-                    Text("Play")
-                        .font(.pbTitleMedium)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, minHeight: 48)
-                        // Flat, unlike the dock's sunset over glass: the card under it is
-                        // glass already.
-                        .background(sunsetGradient, in: Capsule())
-                }
-                .buttonStyle(PressableCardButtonStyle())
-            } else {
-                SecondaryButton(action: onTap) { Text("Play") }
+            Button(action: onTap) {
+                Text("Play")
+                    .font(.pbTitleMedium)
+                    .foregroundStyle(palette.onPrimary)
+                    .frame(maxWidth: .infinity, minHeight: 48)
+                    .background(palette.primary, in: Capsule())
             }
+            .buttonStyle(PressableCardButtonStyle())
         }
         .padding(14)
         .frame(maxWidth: .infinity)
-        .modifier(CardGlass())
+        .background(palette.sheet, in: cardShape)
+        .overlay(cardShape.strokeBorder(palette.line))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([String(localized: "Play"), title, roomCode.map(String.init).joined(separator: " "), locator]
             .filter { !$0.isEmpty }.joined(separator: ", "))
@@ -188,7 +178,6 @@ private struct RoomCard: View {
 private struct RejoinCard: View {
     let room: RecentRoom
     var advert: NearbyRoom? = nil
-    let primary: Bool
     let onTap: () -> Void
 
     var body: some View {
@@ -197,7 +186,6 @@ private struct RejoinCard: View {
                  roomCode: room.roomCode,
                  label: advert?.label ?? "",
                  platform: advert?.platform ?? room.platform,
-                 primary: primary,
                  onTap: onTap)
     }
 }
@@ -205,7 +193,6 @@ private struct RejoinCard: View {
 /// A room a display on this network is advertising (contract §8).
 private struct NearbyCard: View {
     let room: NearbyRoom
-    let primary: Bool
     let onTap: () -> Void
 
     var body: some View {
@@ -214,7 +201,6 @@ private struct NearbyCard: View {
                  roomCode: room.roomCode,
                  label: room.label,
                  platform: room.platform,
-                 primary: primary,
                  onTap: onTap)
     }
 }
@@ -251,7 +237,7 @@ enum NearbyStatus {
 /// the verb — ask the system, or open Settings once that's the one place that can still
 /// answer. The info line reuses the muted-status row, so every state of the slot is one
 /// icon-plus-line; the button stays bare-verb tonal like the info sheet's "Enter code
-/// manually", at the same size. Tonal, not the sunset: this is one-time setup that
+/// manually", at the same size. Tonal, not coral: this is one-time setup that
 /// vanishes for good once granted, and it must not outshout the scan CTA you use every
 /// session.
 ///
@@ -346,13 +332,13 @@ private struct PreviewStrip<Content: View>: View {
         NearbyStatusCard(state: .none, onAsk: {}, onOpenSettings: {})
         NearbyStatusCard(state: .noWifi, onAsk: {}, onOpenSettings: {})
         NearbyStatusCard(state: .denied, onAsk: {}, onOpenSettings: {})
-        NearbyCard(room: CardSamples.nearbyFull, primary: true) {}
-        NearbyCard(room: CardSamples.nearbyDeviceOnly, primary: false) {}
-        NearbyCard(room: CardSamples.nearbyLabelOnly, primary: false) {}
-        NearbyCard(room: CardSamples.nearbyBare, primary: false) {}
-        NearbyCard(room: CardSamples.nearbyAndroidTv, primary: false) {}
-        NearbyCard(room: CardSamples.nearbyIconless, primary: false) {}
-        NearbyCard(room: CardSamples.nearbyLongName, primary: false) {}
+        NearbyCard(room: CardSamples.nearbyFull) {}
+        NearbyCard(room: CardSamples.nearbyDeviceOnly) {}
+        NearbyCard(room: CardSamples.nearbyLabelOnly) {}
+        NearbyCard(room: CardSamples.nearbyBare) {}
+        NearbyCard(room: CardSamples.nearbyAndroidTv) {}
+        NearbyCard(room: CardSamples.nearbyIconless) {}
+        NearbyCard(room: CardSamples.nearbyLongName) {}
     }
 }
 
@@ -363,32 +349,32 @@ private struct PreviewStrip<Content: View>: View {
         NearbyStatusCard(state: .none, onAsk: {}, onOpenSettings: {})
         NearbyStatusCard(state: .noWifi, onAsk: {}, onOpenSettings: {})
         NearbyStatusCard(state: .denied, onAsk: {}, onOpenSettings: {})
-        NearbyCard(room: CardSamples.nearbyFull, primary: true) {}
-        NearbyCard(room: CardSamples.nearbyAndroidTv, primary: false) {}
-        NearbyCard(room: CardSamples.nearbyIconless, primary: false) {}
-        NearbyCard(room: CardSamples.nearbyLongName, primary: false) {}
+        NearbyCard(room: CardSamples.nearbyFull) {}
+        NearbyCard(room: CardSamples.nearbyAndroidTv) {}
+        NearbyCard(room: CardSamples.nearbyIconless) {}
+        NearbyCard(room: CardSamples.nearbyLongName) {}
     }
     .preferredColorScheme(.dark)
 }
 
 #Preview("Rejoin — light") {
     PreviewStrip {
-        RejoinCard(room: CardSamples.rejoinPlain, primary: true) {}
-        RejoinCard(room: CardSamples.rejoinIconless, primary: false) {}
-        RejoinCard(room: CardSamples.rejoinPageTitle, primary: false) {}
-        RejoinCard(room: CardSamples.rejoinNoCode, primary: false) {}
-        RejoinCard(room: CardSamples.rejoinWithDevice, primary: false) {}
+        RejoinCard(room: CardSamples.rejoinPlain) {}
+        RejoinCard(room: CardSamples.rejoinIconless) {}
+        RejoinCard(room: CardSamples.rejoinPageTitle) {}
+        RejoinCard(room: CardSamples.rejoinNoCode) {}
+        RejoinCard(room: CardSamples.rejoinWithDevice) {}
         // The room's display is still advertising: its name joins the locator, and its
         // relay-declared platform stands in for a remembered URL that named no box.
-        RejoinCard(room: CardSamples.rejoinPlain, advert: CardSamples.nearbyFull, primary: false) {}
-        RejoinCard(room: CardSamples.rejoinWeb, primary: false) {}
+        RejoinCard(room: CardSamples.rejoinPlain, advert: CardSamples.nearbyFull) {}
+        RejoinCard(room: CardSamples.rejoinWeb) {}
     }
 }
 
 #Preview("Rejoin — dark") {
     PreviewStrip {
-        RejoinCard(room: CardSamples.rejoinPlain, primary: true) {}
-        RejoinCard(room: CardSamples.rejoinIconless, primary: false) {}
+        RejoinCard(room: CardSamples.rejoinPlain) {}
+        RejoinCard(room: CardSamples.rejoinIconless) {}
     }
     .preferredColorScheme(.dark)
 }

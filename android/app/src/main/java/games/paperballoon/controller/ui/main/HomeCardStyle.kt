@@ -15,6 +15,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import games.paperballoon.controller.theme.DisplayFont
 
 internal val CARD_PRESS_SPRING = spring<Float>(stiffness = Spring.StiffnessMediumLow)
 
@@ -34,5 +35,11 @@ internal fun rememberPressScale(interaction: MutableInteractionSource, pressedSc
 // The heading each home section opens under.
 @Composable
 internal fun HomeSectionTitle(text: String) {
-  Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+  Text(
+    text,
+    Modifier.semantics { heading() },
+    style = MaterialTheme.typography.titleLarge,
+    fontWeight = FontWeight.SemiBold,
+    fontFamily = DisplayFont,
+  )
 }

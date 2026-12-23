@@ -9,18 +9,17 @@ Google Chrome and ImageMagick (macOS paths). The other cards in store/appclip/ a
 own render, copied here: HexStacker-Party's artwork/generate-appclip.js and Tiny-Track-Party's
 scripts/bake-appclip.mjs.
 """
-import json, random, re, subprocess, tempfile
+import json, random, subprocess, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CHROME = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'
 OUT = ROOT / 'store/appclip/paperballoon-appclip-gamenight-3000x2000.jpg'
 W, H = 1500, 1000  # rendered at 2x
-SKY = ('radial-gradient(120% 60% at 50% 112%,rgba(255,79,134,.5),rgba(255,150,64,.1) 45%,rgba(28,23,37,0) 70%),'
-       'radial-gradient(55% 50% at 50% 56%,rgba(160,124,255,.14),rgba(28,23,37,0) 70%),#1C1725')
-SVG = (ROOT / 'ios/PaperBalloon/Assets.xcassets/SkyBalloon.imageset/sky-balloon.svg').read_text()
-VIEWBOX = re.search(r'viewBox="([^"]+)"', SVG).group(1)
-PATH = re.search(r' d="([^"]+)"', SVG).group(1)
+SKY = 'linear-gradient(#08111C,#102A40 57%,#1C4458)'
+BALLOON = [(ROOT / 'ios/PaperBalloon/Assets.xcassets' / name).read_text().split('?>', 1)[1] for name in (
+    'SkyBalloonPaper.imageset/sky-balloon-paper.svg', 'SkyBalloonFolds.imageset/sky-balloon-folds.svg',
+    'SkyBalloon.imageset/sky-balloon-dark.svg')]
 
 
 def cover(game_id):
@@ -32,15 +31,13 @@ def cover(game_id):
 
 def poster(game_id, x, y, rot):
     return (f'<img src="{cover(game_id)}" style="left:{x}px;top:{y}px;width:800px;height:450px;border-radius:30px;'
-            f'transform:rotate({rot}deg);box-shadow:0 34px 80px rgba(0,0,0,.55),0 0 0 2px rgba(255,255,255,.14),'
-            f'0 0 70px rgba(160,124,255,.14)">')
+            f'transform:rotate({rot}deg);box-shadow:0 0 0 8px #0B1826">')
 
 
-def balloon(top, bottom, x, y, h, rot, opacity):
-    gid = f'g{x}'
-    return (f'<svg viewBox="{VIEWBOX}" style="left:{x}px;top:{y}px;height:{h}px;transform:rotate({rot}deg);opacity:{opacity}">'
-            f'<linearGradient id="{gid}" x2="0" y2="1"><stop stop-color="{top}"/><stop offset="1" stop-color="{bottom}"/>'
-            f'</linearGradient><path fill="url(#{gid})" d="{PATH}"/></svg>')
+def balloon(paper, fold, x, y, h, rot):
+    """The app's sky balloon: its paper and folds in the player's colour, then the rigging and keys."""
+    layers = (BALLOON[0].replace('#000000', paper), BALLOON[1].replace('#000000', fold), BALLOON[2])
+    return f'<div class="balloon" style="left:{x}px;top:{y}px;height:{h}px;transform:rotate({rot}deg)">{"".join(layers)}</div>'
 
 
 def stars():
@@ -50,10 +47,11 @@ def stars():
 
 
 html = (f'<!doctype html><meta charset="utf-8"><style>body{{margin:0;width:{W}px;height:{H}px;overflow:hidden;background:{SKY}}}'
-        'body>*{position:absolute}i{border-radius:50%;background:#fff}</style>'
+        'body>*{position:absolute}i{border-radius:50%;background:#FFFAF0}.balloon{aspect-ratio:60/87.45}'
+        '.balloon svg{position:absolute;width:100%;height:100%}</style>'
         + stars()
-        + balloon('#FF4F86', '#FF9640', 1210, 56, 180, 5, .95) + balloon('#F07A00', '#FFC23D', 1080, 176, 64, 8, .9)
-        + balloon('#A07CFF', '#E48BF7', 150, 736, 124, -4, .9) + balloon('#0F8F9E', '#3CC29A', 352, 818, 66, -7, .85)
+        + balloon('#FF7A59', '#D94C2E', 1210, 46, 200, 5) + balloon('#FFC247', '#E2961A', 1080, 150, 92, 8)
+        + balloon('#4CC790', '#239463', 150, 746, 150, -4) + balloon('#58B4F0', '#2A83C4', 330, 800, 92, -7)
         + poster('hexstacker', 110, 180, -3) + poster('tinytrack', 590, 420, 3))
 
 with tempfile.TemporaryDirectory() as tmp:

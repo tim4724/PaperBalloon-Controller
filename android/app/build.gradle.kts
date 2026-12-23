@@ -196,7 +196,8 @@ aboutLibraries {
         filterVariants.addAll("release")
         // zxing-cpp is compiled from source, so it is not on the dependency graph the plugin
         // scans — without this it would ship Apache-2.0 code with no attribution. The entry
-        // in config/libraries/ puts it back on the About screen. Path is relative to this module.
+        // in config/libraries/ puts it back on the About screen, as another does for the bundled
+        // Outfit font. Path is relative to this module.
         configPath = file("../config")
     }
     library {

@@ -13,7 +13,6 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -26,7 +25,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -34,7 +33,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -71,13 +69,9 @@ import games.paperballoon.controller.data.HomeRooms
 import games.paperballoon.controller.data.JoinOutcome
 import games.paperballoon.controller.data.NearbyRoom
 import games.paperballoon.controller.data.RecentRoom
+import games.paperballoon.controller.theme.CardShape
 import games.paperballoon.controller.theme.PaperBalloonTheme
-import games.paperballoon.controller.theme.ghost
-import games.paperballoon.controller.theme.ghostLine
-import games.paperballoon.controller.theme.glass
-import games.paperballoon.controller.theme.glassRim
 import games.paperballoon.controller.ui.components.GameIcon
-import games.paperballoon.controller.ui.components.SunsetButton
 import games.paperballoon.controller.ui.components.deviceName
 import games.paperballoon.controller.ui.preview.CardSamples
 
@@ -130,11 +124,11 @@ internal fun HomeRoomSection(
       // heading over "No rooms found" would announce a section with nothing in it.
       if (s.hasRooms) HomeSectionTitle(stringResource(R.string.nearby_title))
       s.rejoin?.let { room ->
-        RejoinCard(room, s.rejoinAdvert, primary = true) { onRejoin(room) }
+        RejoinCard(room, s.rejoinAdvert) { onRejoin(room) }
       }
       s.status?.let { NearbyStatusCard(it, onAsk, onOpenSettings) }
-      s.nearby.forEachIndexed { i, room ->
-        NearbyCard(room, primary = s.rejoin == null && i == 0) { onJoin(room.target) }
+      s.nearby.forEach { room ->
+        NearbyCard(room) { onJoin(room.target) }
       }
     }
   }
@@ -210,12 +204,8 @@ private class RoomSlot(
  * advertising. The two are the same object to a player, so they are one card; only where
  * the pieces come from differs, which is what [RejoinCard] and [NearbyCard] supply.
  *
- * The game cards' container, so the two sections read as one family. Play under the row
- * carries the sunset on the [primary] room only — the first one — so a second room doesn't
- * put a second primary on screen; the rest get the ghost button. The game's colour lives
- * on the icon and nowhere else: routing it through the card's edge or fill made every
- * HexStacker card near-CTA red (its accent is #FF6B6B beside the sunset), which both read
- * as an alert and spent the one colour that's supposed to mean "this is how you play".
+ * Flat and neutral, like the game's card in the catalog, with Play in ink: coral stays
+ * Scan's alone, however many rooms there are.
  */
 @Composable
 private fun RoomCard(
@@ -226,7 +216,6 @@ private fun RoomCard(
   label: String,
   /** `pbp` — which box the room is on (§6). Null when the URL declared nothing. */
   platform: String?,
-  primary: Boolean,
   onClick: () -> Unit,
 ) {
   val interaction = remember { MutableInteractionSource() }
@@ -241,15 +230,14 @@ private fun RoomCard(
     modifier = Modifier
       .fillMaxWidth()
       .semantics { onClick(label = play, action = null) }
-      .graphicsLayer { scaleX = scale; scaleY = scale }
-      .background(MaterialTheme.colorScheme.glass, MaterialTheme.shapes.large),
+      .graphicsLayer { scaleX = scale; scaleY = scale },
     interactionSource = interaction,
-    shape = MaterialTheme.shapes.large,
+    shape = CardShape,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     colors = CardDefaults.cardColors(
-      containerColor = Color.Transparent,
+      containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
       contentColor = onCard,
     ),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.glassRim),
   ) {
     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       Row(
@@ -275,29 +263,10 @@ private fun RoomCard(
           }
         }
       }
-      PlayButton(primary, onClick)
+      Button(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { }) {
+        Text(stringResource(R.string.join), style = MaterialTheme.typography.titleMedium)
+      }
     }
-  }
-}
-
-// The room card's Play: the sunset on the primary room, the ghost button on the rest.
-@Composable
-private fun PlayButton(primary: Boolean, onClick: () -> Unit) {
-  val label = @Composable { Text(stringResource(R.string.join), style = MaterialTheme.typography.titleMedium) }
-  val modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { }
-  if (primary) {
-    SunsetButton(onClick, modifier) { label() }
-  } else {
-    OutlinedButton(
-      onClick = onClick,
-      modifier = modifier,
-      colors = ButtonDefaults.outlinedButtonColors(
-        containerColor = MaterialTheme.colorScheme.ghost,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-      ),
-      border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.ghostLine),
-      content = { label() },
-    )
   }
 }
 
@@ -312,25 +281,23 @@ private fun PlayButton(primary: Boolean, onClick: () -> Unit) {
  * its box moments after this one leaves — so the platform lives on the room itself.
  */
 @Composable
-private fun RejoinCard(room: RecentRoom, advert: NearbyRoom? = null, primary: Boolean, onClick: () -> Unit) = RoomCard(
+private fun RejoinCard(room: RecentRoom, advert: NearbyRoom? = null, onClick: () -> Unit) = RoomCard(
   game = room.game,
   title = room.title ?: room.game.name,
   roomCode = room.roomCode,
   label = advert?.label.orEmpty(),
   platform = advert?.platform ?: room.platform,
-  primary = primary,
   onClick = onClick,
 )
 
 /** A room a display on this network is advertising (contract §8). */
 @Composable
-private fun NearbyCard(room: NearbyRoom, primary: Boolean, onClick: () -> Unit) = RoomCard(
+private fun NearbyCard(room: NearbyRoom, onClick: () -> Unit) = RoomCard(
   game = room.game,
   title = room.game.name,
   roomCode = room.roomCode,
   label = room.label,
   platform = room.platform,
-  primary = primary,
   onClick = onClick,
 )
 
@@ -369,7 +336,7 @@ internal enum class NearbyStatus {
 // the verb changes between the two. The info line wears the toggle's own system icon —
 // the mark the system dialog and the Settings row show — in the muted-status layout, so
 // every state of the slot is one icon-plus-line; the button stays bare-verb tonal (56dp,
-// like the scan pill). Tonal, not the sunset: this is one-time setup that vanishes for
+// like the scan pill). Tonal, not coral: this is one-time setup that vanishes for
 // good once granted, and it must not outshout the scan CTA you use every session.
 //
 // Once granted, searching, not-found and the off-Wi-Fi hint collapse to a muted line — an
@@ -469,13 +436,13 @@ private fun NearbyCardsPreview() {
     NearbyStatusCard(NearbyStatus.Searching, onAsk = {}, onOpenSettings = {})
     NearbyStatusCard(NearbyStatus.None, onAsk = {}, onOpenSettings = {})
     NearbyStatusCard(NearbyStatus.Denied, onAsk = {}, onOpenSettings = {})
-    NearbyCard(CardSamples.nearbyFull, primary = true) {}
-    NearbyCard(CardSamples.nearbyDeviceOnly, primary = false) {}
-    NearbyCard(CardSamples.nearbyLabelOnly, primary = false) {}
-    NearbyCard(CardSamples.nearbyBare, primary = false) {}
-    NearbyCard(CardSamples.nearbyAndroidTv, primary = false) {}
-    NearbyCard(CardSamples.nearbyIconless, primary = false) {}
-    NearbyCard(CardSamples.nearbyLongName, primary = false) {}
+    NearbyCard(CardSamples.nearbyFull) {}
+    NearbyCard(CardSamples.nearbyDeviceOnly) {}
+    NearbyCard(CardSamples.nearbyLabelOnly) {}
+    NearbyCard(CardSamples.nearbyBare) {}
+    NearbyCard(CardSamples.nearbyAndroidTv) {}
+    NearbyCard(CardSamples.nearbyIconless) {}
+    NearbyCard(CardSamples.nearbyLongName) {}
   }
 }
 
@@ -484,15 +451,15 @@ private fun NearbyCardsPreview() {
 @Composable
 private fun RejoinCardsPreview() {
   PreviewStrip {
-    RejoinCard(CardSamples.rejoinPlain, primary = true) {}
-    RejoinCard(CardSamples.rejoinIconless, primary = false) {}
-    RejoinCard(CardSamples.rejoinPageTitle, primary = false) {}
-    RejoinCard(CardSamples.rejoinNoCode, primary = false) {}
-    RejoinCard(CardSamples.rejoinWithDevice, primary = false) {}
+    RejoinCard(CardSamples.rejoinPlain) {}
+    RejoinCard(CardSamples.rejoinIconless) {}
+    RejoinCard(CardSamples.rejoinPageTitle) {}
+    RejoinCard(CardSamples.rejoinNoCode) {}
+    RejoinCard(CardSamples.rejoinWithDevice) {}
     // The room's display is still advertising: its name joins the locator, and its
     // relay-declared platform stands in for a remembered URL that named no box.
-    RejoinCard(CardSamples.rejoinPlain, CardSamples.nearbyFull, primary = false) {}
-    RejoinCard(CardSamples.rejoinWeb, primary = false) {}
+    RejoinCard(CardSamples.rejoinPlain, CardSamples.nearbyFull) {}
+    RejoinCard(CardSamples.rejoinWeb) {}
   }
 }
 

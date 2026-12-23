@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// What tows the hidden sky's "Made with ♥" banner, picked at random once a launch: the
-/// blimp or the plane by day, the rocket or the saucer by night. Drawn like the fleet: one
-/// silhouette over a fleet gradient, its panels parted by thin gaps.
+/// blimp or the plane by day, the rocket or the saucer by night. One
+/// silhouette in a balloon's colour, its panels parted by thin gaps.
 enum SkyCraft: CaseIterable {
     case blimp, plane, rocket, saucer
 
@@ -51,12 +51,12 @@ enum SkyCraft: CaseIterable {
     /// Whether it flies in the night sky, rather than by day.
     var night: Bool { self == .rocket || self == .saucer }
 
-    var colors: [Color] {
+    /// The balloon whose colour it wears (`PBPalette.fleet`).
+    fileprivate var color: Int {
         switch self {
-        case .blimp: PBPalette.fleetDusk
-        case .plane: PBPalette.fleetSunset
-        case .saucer: PBPalette.fleetSea
-        case .rocket: PBPalette.fleetGold
+        case .plane: 0
+        case .rocket: 1
+        case .blimp, .saucer: 2
         }
     }
 
@@ -103,7 +103,7 @@ struct TowedBanner: View {
         HStack(alignment: .tow, spacing: 0) {
             Text("Made with ♥")
                 .font(.system(size: 10, weight: .semibold, design: .rounded))
-                .foregroundStyle(PBPalette.fleetSunset[0])
+                .foregroundStyle(PBPalette.fleetDeep[0])
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
                 .background(.white, in: RoundedRectangle(cornerRadius: 4, style: .continuous))
@@ -121,33 +121,32 @@ struct TowedBanner: View {
     }
 }
 
-/// The craft alone: its silhouette over its gradient, and what moves on it — the
+/// The craft alone: its silhouette, and what moves on it — the
 /// plane's propeller, the rocket's flames.
 private struct SkyCraftArt: View {
     let craft: SkyCraft
     let t: TimeInterval
 
     var body: some View {
-        let colors = craft.colors
+        let color = PBPalette.fleet[craft.color]
         ZStack {
             switch craft {
             case .plane:
                 // A blade seen edge-on as it turns: tall, then thin.
                 UnitShape(height: craft.unitHeight, path: Path(ellipseIn: CGRect(x: 95, y: 4, width: 4, height: 34)))
-                    .fill(colors[0].opacity(0.6))
+                    .fill(color.opacity(0.6))
                     .scaleEffect(x: 1, y: max(0.15, abs(cos(t * 2 * .pi * 4))), anchor: .center)
             case .rocket:
                 // One flame for each engine, above and below the rope.
                 UnitShape(height: craft.unitHeight, path: SkyCraft.rocketFlames)
-                    .fill(LinearGradient(colors: [PBPalette.fleetGold[1], PBPalette.fleetSunset[1]],
-                                         startPoint: .trailing, endPoint: .leading))
+                    .fill(PBPalette.fleet[0])
                     .scaleEffect(x: 0.8 + 0.12 * sin(t * 2 * .pi * 6) + 0.08 * sin(t * 2 * .pi * 11),
                                  y: 1, anchor: UnitPoint(x: 0.21, y: 0.5))
             default:
                 EmptyView()
             }
             UnitShape(height: craft.unitHeight, path: craft.silhouette)
-                .fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
+                .fill(color)
         }
     }
 }
@@ -164,7 +163,7 @@ private struct UnitShape: Shape {
 }
 
 private extension SkyCraft {
-    /// The gaps between panels, in units: about the fleet's.
+    /// The gaps between panels, in units.
     static let gap: CGFloat = 2.4
 
     /// Cut once: path operations are costly, and a craft in view draws every frame.

@@ -8,63 +8,70 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import games.paperballoon.controller.R
 
 private val DarkColors = darkColorScheme(
-  primary = PrimaryDark,
-  onPrimary = OnPrimaryDark,
+  primary = Cream,
+  onPrimary = Ink,
   primaryContainer = PrimaryContainerDark,
-  onPrimaryContainer = OnPrimaryContainerDark,
+  onPrimaryContainer = Cream,
   secondaryContainer = SecondaryContainerDark,
-  onSecondaryContainer = OnSecondaryContainerDark,
+  onSecondaryContainer = Cream,
+  // The Scan button.
+  tertiary = Coral,
+  onTertiary = Ink,
   surfaceVariant = SurfaceVariantDark,
   onSurfaceVariant = OnSurfaceVariantDark,
   outline = OutlineDark,
   outlineVariant = OutlineVariantDark,
   background = SurfaceDarkBase,
-  onBackground = OnSurfaceDark,
+  onBackground = Cream,
   surface = SurfaceDarkBase,
-  onSurface = OnSurfaceDark,
+  onSurface = Cream,
+  inverseSurface = Cream,
+  inverseOnSurface = Ink,
   surfaceDim = SurfaceDarkBase,
-  surfaceBright = lerp(SurfaceDarkBase, Color.White, 0.20f),
-  // Night steps: the TV black, then the violet; dialogs (High) are the cards' glass, and
-  // the tiles on sheets (Highest) a step above the sheets' lilac glass.
-  surfaceContainerLowest = Color(0xFF0D0B11),
-  surfaceContainerLow = Color(0xFF201A2A),
-  surfaceContainer = Color(0xFF251F30),
-  surfaceContainerHigh = GlassDark[0],
-  surfaceContainerHighest = Color(0xFF42404C),
+  // The ghost button and the chips over the sky.
+  surfaceBright = Color(0xFF1D3042),
+  // Night steps: under the ground, then the sheets (Low), dialogs, and the tiles on sheets.
+  surfaceContainerLowest = Color(0xFF08111C),
+  surfaceContainerLow = Color(0xFF152331),
+  surfaceContainer = Color(0xFF152331),
+  surfaceContainerHigh = Color(0xFF1D3042),
+  surfaceContainerHighest = Color(0xFF2E4459),
 )
 
 private val LightColors = lightColorScheme(
-  primary = PrimaryLight,
-  onPrimary = OnPrimaryLight,
+  primary = Ink,
+  onPrimary = Color.White,
   primaryContainer = PrimaryContainerLight,
-  onPrimaryContainer = OnPrimaryContainerLight,
+  onPrimaryContainer = Ink,
   secondaryContainer = SecondaryContainerLight,
-  onSecondaryContainer = OnSecondaryContainerLight,
+  onSecondaryContainer = Ink,
+  tertiary = Coral,
+  onTertiary = Ink,
   surfaceVariant = SurfaceVariantLight,
   onSurfaceVariant = OnSurfaceVariantLight,
   outline = OutlineLight,
   outlineVariant = OutlineVariantLight,
   background = SurfaceLightBase,
-  onBackground = OnSurfaceLight,
+  onBackground = Ink,
   surface = SurfaceLightBase,
-  onSurface = OnSurfaceLight,
-  // Explicit: the M3 default is lavender-white #FEF7FF, which clashes with paper
-  // (and iOS mirrors this value).
-  surfaceBright = SurfaceLightBase,
-  // Day steps: white, then paper through the panel up to the chip.
+  onSurface = Ink,
+  inverseSurface = Ink,
+  inverseOnSurface = Cream,
+  surfaceBright = Color.White,
   surfaceContainerLowest = Color.White,
-  surfaceContainerLow = Color(0xFFFCF3EE),
-  surfaceContainer = Color(0xFFF8ECE6),
-  // Dialogs are the cards' glass; the tiles on sheets take the panel tint.
-  surfaceContainerHigh = GlassLight[0],
-  surfaceContainerHighest = Color(0xFFF8ECE6),
+  surfaceContainerLow = Color.White,
+  surfaceContainer = Color(0xFFEFF6F4),
+  surfaceContainerHigh = Color.White,
+  surfaceContainerHighest = Color(0xFFE2EDEF),
 )
 
 /**
@@ -74,34 +81,22 @@ private val LightColors = lightColorScheme(
 val ColorScheme.isDark: Boolean
   get() = background.luminance() < 0.5f
 
-/** The cards' glass (site theme.css --glass): a faint sheen, and a rim lit along the top in place of a hairline. */
-val ColorScheme.glass: Brush
-  get() = Brush.verticalGradient(if (isDark) GlassDark else GlassLight)
-val ColorScheme.glassRim: Brush
-  get() = (if (isDark) GlassRimDark else GlassRimLight).let { Brush.verticalGradient(0f to it[0], 0.3f to it[1], 1f to it[2]) }
+val ColorScheme.sky: List<Color>
+  get() = if (isDark) SkyNight else SkyLight
+val ColorScheme.hills: List<Color>
+  get() = if (isDark) HillsNight else HillsLight
+val ColorScheme.orb: Color
+  get() = if (isDark) Moon else Sun
 
-/** The sheets' fill: the cards' glass, with a faint lilac by night. */
-val ColorScheme.sheetGlass: Brush
-  get() = Brush.verticalGradient(if (isDark) SheetGlassDark else GlassLight)
+/**
+ * The display face, for the app's title, headings and game names only: Outfit, the site's,
+ * cut to one weight. Scripts it lacks fall back to the system's.
+ */
+val DisplayFont = FontFamily(Font(R.font.outfit_semibold, FontWeight.SemiBold))
 
-/** Frosted white behind the chips that sit over the home sky. */
-val ColorScheme.frosted: Color
-  get() = if (isDark) FrostedDark else FrostedLight
-
-/** The ghost button's fill and 1.5dp line. */
-val ColorScheme.ghost: Color
-  get() = if (isDark) GhostDark else GhostLight
-val ColorScheme.ghostLine: Color
-  get() = if (isDark) GhostLineDark else GhostLineLight
-
-/** The Beta tag's amber tint and the ink on it. */
-val ColorScheme.betaTag: Color
-  get() = if (isDark) BetaTagDark else BetaTagLight
-val ColorScheme.onBetaTag: Color
-  get() = if (isDark) OnBetaTagDark else OnBetaTagLight
-
-// The language's radii: 20 for cards, tiles and media, 28 for panels and sheets; buttons
-// and fields are pills (M3's default button shape already).
+// The language's radii: 20 for tiles and media, 24 for cards, 28 for sheets; buttons and
+// fields are pills (M3's default button shape already).
+val CardShape = RoundedCornerShape(24.dp)
 private val AppShapes = Shapes(
   large = RoundedCornerShape(20.dp),
   extraLarge = RoundedCornerShape(28.dp),
@@ -109,9 +104,8 @@ private val AppShapes = Shapes(
 
 /**
  * Standard Material 3 theming: follows the system light/dark setting; both
- * schemes are the brand palette (see Color.kt). The type scale is stock Material 3,
- * with no display face: the brand voice lives in the app icon and the games' own art,
- * not the launcher chrome.
+ * schemes are the brand palette (see Color.kt). The type scale is stock Material 3; only
+ * titles and names take the [DisplayFont].
  */
 @Composable
 fun PaperBalloonTheme(

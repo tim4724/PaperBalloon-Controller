@@ -35,6 +35,10 @@
 	<string>Paper Balloon uses the camera to scan the room QR code shown on your TV.</string>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Paper Balloon uses your local network to find nearby rooms, so you can join without scanning a code.</string>
+	<key>UIAppFonts</key>
+	<array>
+		<string>outfit_semibold.ttf</string>
+	</array>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

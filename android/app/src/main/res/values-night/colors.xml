@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- SurfaceDarkBase in Color.kt — keep in sync. -->
-    <color name="pb_surface">#141119</color>
+    <color name="pb_surface">#0D1722</color>
     <!-- SkyNight[1] in Color.kt — keep in sync. -->
-    <color name="pb_splash">#16111E</color>
+    <color name="pb_splash">#102A40</color>
 </resources>

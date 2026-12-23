@@ -1,7 +1,5 @@
 package games.paperballoon.controller.ui.main
 
-import android.app.ActivityManager
-import android.os.Build
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -32,12 +30,10 @@ import androidx.compose.runtime.snapshots.SnapshotStateMap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
@@ -50,8 +46,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import games.paperballoon.controller.R
 import games.paperballoon.controller.data.Game
-import games.paperballoon.controller.theme.glass
-import games.paperballoon.controller.theme.glassRim
+import games.paperballoon.controller.theme.CardShape
+import games.paperballoon.controller.theme.DisplayFont
 import games.paperballoon.controller.ui.components.ART_LUMINANCE_ROWS
 import games.paperballoon.controller.ui.components.Art
 import games.paperballoon.controller.ui.components.GameArt
@@ -73,16 +69,6 @@ internal fun GameCatalog(
   modifier: Modifier = Modifier,
   onOpen: (Game) -> Unit,
 ) {
-  val context = LocalContext.current
-  val posterCompositing = remember(context) {
-    // Reuse the rasterized card in both the catalog and the blurred dock. Keep the
-    // texture out of the budget on low-RAM devices and where the dock is opaque.
-    if (Build.VERSION.SDK_INT >= 31 && !context.getSystemService(ActivityManager::class.java).isLowRamDevice) {
-      CompositingStrategy.Offscreen
-    } else {
-      CompositingStrategy.Auto
-    }
-  }
   Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
     Column(Modifier.padding(bottom = 2.dp)) {
       HomeSectionTitle(stringResource(R.string.games_title))
@@ -96,12 +82,12 @@ internal fun GameCatalog(
     if (grid) {
       games.chunked(2).forEach { pair ->
         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-          pair.forEach { game -> GameCard(game, underBar, posterCompositing, slowList, Modifier.weight(1f), onOpen) }
+          pair.forEach { game -> GameCard(game, underBar, slowList, Modifier.weight(1f), onOpen) }
           if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
       }
     } else {
-      games.forEach { game -> GameCard(game, underBar, posterCompositing, slowList, Modifier, onOpen) }
+      games.forEach { game -> GameCard(game, underBar, slowList, Modifier, onOpen) }
     }
   }
 }
@@ -115,7 +101,6 @@ private const val ICON_FLIP_LUMINANCE = 0.4f
 private fun GameCard(
   game: Game,
   underBar: SnapshotStateMap<String, Boolean>,
-  posterCompositing: CompositingStrategy,
   slowList: SlowList,
   modifier: Modifier,
   onOpen: (Game) -> Unit,
@@ -127,7 +112,7 @@ private fun GameCard(
   val haptics = LocalHapticFeedback.current
   val art = rememberArt(game.art)
   // Whether the art is light where the status bar's icon row crosses this poster; null
-  // while the bar is elsewhere (the card body is the theme's own tone) or the art hasn't
+  // while the bar is elsewhere or the art hasn't
   // decoded. Decided in the positioned callback so the card only recomposes on a flip,
   // not on every scroll frame. Root coordinates are window coordinates (edge to edge),
   // so root y = 0 is the top of the screen.
@@ -162,16 +147,15 @@ private fun GameCard(
         val cardScale = minOf(scale, tapScale.value)
         scaleX = cardScale
         scaleY = cardScale
-        compositingStrategy = posterCompositing
-      }
-      .background(MaterialTheme.colorScheme.glass, MaterialTheme.shapes.large),
+      },
     interactionSource = interaction,
-    shape = MaterialTheme.shapes.large,
+    shape = CardShape,
+    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     colors = CardDefaults.cardColors(
+      // The body carries the colour, not the card, whose corners it would fringe the art's with.
       containerColor = Color.Transparent,
       contentColor = MaterialTheme.colorScheme.onSurface,
     ),
-    border = BorderStroke(1.dp, MaterialTheme.colorScheme.glassRim),
   ) {
     // 16:9 matches the screenshots — a shorter crop would slice the per-player
     // HUD chips in the corners of each quadrant.
@@ -190,7 +174,12 @@ private fun GameCard(
           lightUnderBar = latestArt?.let { a -> crossing?.let { posterLuminance(a, it) > ICON_FLIP_LUMINANCE } }
         },
     )
-    Column(Modifier.padding(start = 14.dp, top = 12.dp, end = 14.dp, bottom = 14.dp)) {
+    Column(
+      Modifier
+        .fillMaxWidth()
+        .background(MaterialTheme.colorScheme.surfaceContainerLow)
+        .padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 15.dp),
+    ) {
       Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(
           Modifier.weight(1f),
@@ -201,6 +190,7 @@ private fun GameCard(
             game.name,
             style = MaterialTheme.typography.titleLarge,
             fontWeight = FontWeight.SemiBold,
+            fontFamily = DisplayFont,
             maxLines = if (usesLargeText()) Int.MAX_VALUE else 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),

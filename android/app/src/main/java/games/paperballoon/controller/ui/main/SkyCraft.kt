@@ -17,7 +17,6 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
@@ -34,10 +33,8 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import games.paperballoon.controller.R
-import games.paperballoon.controller.theme.FleetDusk
-import games.paperballoon.controller.theme.FleetGold
-import games.paperballoon.controller.theme.FleetSea
-import games.paperballoon.controller.theme.FleetSunset
+import games.paperballoon.controller.theme.Fleet
+import games.paperballoon.controller.theme.FleetDeep
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -47,8 +44,8 @@ import kotlin.math.sin
 
 /**
  * What tows the hidden sky's "Made with ♥" banner, picked at random once a launch: the
- * blimp or the plane by day, the rocket or the saucer by night. Drawn like the fleet: one
- * silhouette over a fleet gradient, its panels parted by thin gaps. iOS: SkyCraft.swift.
+ * blimp or the plane by day, the rocket or the saucer by night. One
+ * silhouette in a balloon's colour, its panels parted by thin gaps. iOS: SkyCraft.swift.
  */
 internal enum class SkyCraft(
   /** How fast it flies right, in dp a second. */
@@ -59,13 +56,14 @@ internal enum class SkyCraft(
   /** Where the rope ties on, as fractions of its size. It tilts about this point, so the rope stays on. */
   val towX: Float,
   val towY: Float,
-  val colors: List<Color>,
+  /** The balloon whose colour it wears (Fleet). */
+  val color: Int,
   val night: Boolean,
 ) {
-  Blimp(20f, 64f, 40f, 0.14f, 16.5f / 40, FleetDusk, night = false),
-  Plane(34f, 60f, 42f, 0.16f, 18f / 42, FleetSunset, night = false),
-  Rocket(44f, 66f, 40f, 0.28f, 0.5f, FleetGold, night = true),
-  Saucer(26f, 54f, 46f, 0.03f, 24f / 46, FleetSea, night = true);
+  Blimp(20f, 64f, 40f, 0.14f, 16.5f / 40, 2, night = false),
+  Plane(34f, 60f, 42f, 0.16f, 18f / 42, 0, night = false),
+  Rocket(44f, 66f, 40f, 0.28f, 0.5f, 1, night = true),
+  Saucer(26f, 54f, 46f, 0.03f, 24f / 46, 2, night = true);
 
   val height: Float get() = width * unitHeight / 100
 
@@ -94,7 +92,7 @@ internal fun TowedBanner(craft: SkyCraft, flight: () -> Float, modifier: Modifie
     content = {
       Text(
         stringResource(R.string.made_with_love),
-        color = FleetSunset[0],
+        color = FleetDeep[0],
         fontSize = 10.sp,
         lineHeight = 12.sp,
         fontWeight = FontWeight.SemiBold,
@@ -136,7 +134,7 @@ internal fun TowedBanner(craft: SkyCraft, flight: () -> Float, modifier: Modifie
   }
 }
 
-// The gaps between panels, in units: about the fleet's.
+// The gaps between panels, in units.
 private const val GAP = 2.4f
 private const val TWO_PI = 2 * PI.toFloat()
 private const val HALF_PI = PI.toFloat() / 2
@@ -146,18 +144,18 @@ private fun DrawScope.drawCraft(craft: SkyCraft, t: Float) {
   val s = size.width / 100
   val art = CRAFT_ART.getValue(craft)
   scale(s, s, pivot = Offset.Zero) {
-    val body = Brush.verticalGradient(craft.colors, startY = 0f, endY = craft.unitHeight)
+    val body = Fleet[craft.color]
     art.parts.forEach { drawPath(it, body) }
     drawPath(art.seams, Color.Black, style = Stroke(GAP), blendMode = BlendMode.Clear)
     art.holes.forEach { drawPath(it, Color.Black, blendMode = BlendMode.Clear) }
     when (craft) {
       // A blade seen edge-on as it turns: tall, then thin.
       SkyCraft.Plane -> scale(1f, max(0.15f, abs(cos(t * TWO_PI * 4))), pivot = Offset(97f, 21f)) {
-        drawOval(craft.colors[0].copy(alpha = 0.6f), Offset(95f, 4f), Size(4f, 34f))
+        drawOval(body.copy(alpha = 0.6f), Offset(95f, 4f), Size(4f, 34f))
       }
       // One flame for each engine, above and below the rope.
       SkyCraft.Rocket -> scale(0.8f + 0.12f * sin(t * TWO_PI * 6) + 0.08f * sin(t * TWO_PI * 11), 1f, pivot = Offset(21f, 20f)) {
-        drawPath(ROCKET_FLAMES, Brush.horizontalGradient(listOf(FleetSunset[1], FleetGold[1]), startX = 0f, endX = 100f))
+        drawPath(ROCKET_FLAMES, Fleet[0])
       }
       else -> {}
     }

@@ -98,7 +98,7 @@ struct MainScreen: View {
                     .padding(.top, 20)
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, 20)
+                .padding(.top, SkyBackdrop.hillsBottom + 4)
                 .padding(.bottom, 16)
                 // Still while anything covers it: the camera above all, and a sheet's trailer.
                 .background(alignment: .top) {
@@ -390,9 +390,21 @@ struct MainScreen: View {
 
 /// Adds the "Controller" navigation subtitle where the OS supports it (iOS 26+).
 private struct HomeNavigationSubtitle: ViewModifier {
+    @Environment(\.pbPalette) private var palette
+
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
-            content.navigationSubtitle(Text("Controller"))
+            content
+                .navigationSubtitle(Text("Controller"))
+                // The system's grey is too faint on the sky.
+                .toolbar {
+                    ToolbarItem(placement: .largeSubtitle) {
+                        Text("Controller")
+                            .font(.footnote.weight(.medium))
+                            .foregroundStyle(palette.onSurface)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
         } else {
             content
         }
@@ -446,8 +458,7 @@ private struct DockBar<Bar: View>: ViewModifier {
 }
 
 /// iOS 26's stand-in for the soft scroll edge: the list blurred under a half veil of the
-/// page, the recipe of Android's `DockPanel` (blur alone reads as out-of-focus posters, not
-/// frost), but faded in over the top half rather than hard-edged.
+/// page (blur alone reads as out-of-focus posters, not frost), faded in over the top half.
 private struct DockFrost: View {
     @Environment(\.pbPalette) private var palette
 

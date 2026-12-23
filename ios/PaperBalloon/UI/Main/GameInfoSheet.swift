@@ -53,7 +53,7 @@ struct GameInfoSheet: View {
     private var header: some View {
         HStack {
             Text(game.name)
-                .font(.title3.weight(.bold))
+                .font(.pbDisplay(28, relativeTo: .title2))
                 .foregroundStyle(palette.onSurface)
             Spacer()
             if let range = game.playersRange {
@@ -212,10 +212,9 @@ private struct PlatformChips: View {
             // a row too narrow for the whole address.
             ShareLink(item: url) {
                 chip(icon: "globe", label: host.replacingOccurrences(of: ".", with: "\u{200B}."), asRow: asRow)
+                    .overlay(alignment: markCorner(asRow)) { cornerGlyph("square.and.arrow.up", asRow: asRow) }
             }
-            .buttonStyle(.plain)
-            .modifier(ChipSurface(interactive: true))
-            .overlay(alignment: markCorner(asRow)) { cornerGlyph("square.and.arrow.up", asRow: asRow) }
+            .buttonStyle(PressableCardButtonStyle())
             .accessibilityLabel(String(format: String(localized: "Share %@"), host))
         }
     }
@@ -224,18 +223,17 @@ private struct PlatformChips: View {
     private func tvChip(id: String, label: String, live: Bool, asRow: Bool) -> some View {
         if !live {
             chip(icon: "tv", label: label, asRow: asRow, dimmed: true)
-                .modifier(ChipSurface(interactive: false))
                 .overlay(alignment: markCorner(asRow)) { soonTag(asRow: asRow) }
                 .accessibilityElement(children: .combine)
         } else if id == ownStorePlatform, let store = game.tvStores[id].flatMap(URL.init(string:)) {
-            Button { openURL(store) } label: { chip(icon: "tv", label: label, asRow: asRow) }
-                .buttonStyle(.plain)
-                .modifier(ChipSurface(interactive: true))
-                .overlay(alignment: markCorner(asRow)) { cornerGlyph("arrow.up.right", asRow: asRow) }
+            Button { openURL(store) } label: {
+                chip(icon: "tv", label: label, asRow: asRow)
+                    .overlay(alignment: markCorner(asRow)) { cornerGlyph("arrow.up.right", asRow: asRow) }
+            }
+                .buttonStyle(PressableCardButtonStyle())
                 .accessibilityHint(String(localized: "Get the TV app"))
         } else {
             chip(icon: "tv", label: label, asRow: asRow)
-                .modifier(ChipSurface(interactive: false))
         }
     }
 
@@ -273,8 +271,7 @@ private struct PlatformChips: View {
                 .padding(.horizontal, chipPadding)
             }
         }
-        // The whole chip takes the tap, not just its glyph and text.
-        .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+        .background(palette.surfaceContainerHighest, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     /// Where a chip's mark sits: its top corner, or a row's end.
@@ -294,30 +291,11 @@ private struct PlatformChips: View {
     private func soonTag(asRow: Bool) -> some View {
         Text(String(localized: "Soon"))
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(palette.onSurfaceVariant)
+            .foregroundStyle(palette.onPrimary)
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(Capsule().fill(palette.surfaceVariant))
+            .background(Capsule().fill(palette.primary))
             .offset(x: asRow ? -12 : 4, y: asRow ? 0 : -6)
-    }
-}
-
-/// A chip's ground: Liquid Glass on iOS 26, reacting to touch only on a chip that is a
-/// button; the sheet's highest fill below iOS 26. Glass goes on the chip itself rather than
-/// through `.buttonStyle(.glass)`, whose padding wrapped the address onto two lines.
-private struct ChipSurface: ViewModifier {
-    let interactive: Bool
-
-    @Environment(\.pbPalette) private var palette
-
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 20, style: .continuous)
-        if #available(iOS 26.0, *) {
-            content.glassEffect(interactive ? .regular.interactive() : .regular, in: shape)
-        } else {
-            // Highest: the step that shows on the sheet's glass (SheetBackground).
-            content.background(shape.fill(palette.surfaceContainerHighest))
-        }
     }
 }
 

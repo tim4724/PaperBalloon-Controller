@@ -18,101 +18,84 @@ extension Color {
 
 // MARK: - Palette
 
-/// The Paper Balloon design language (Couch-Games assets/theme.css ⇄ Android
-/// theme/Color.kt + Theme.kt ⇄ this file) mapped onto Material 3 roles, plus the tokens
-/// that have no M3 role; must stay value-identical to the Android theme, minus the
-/// roles only Android's Material components read. The app icon sets the
-/// palette: a sunset on a sky. Warm paper by day, near-black with a hint of the night
-/// sky's violet by night; ink and paper carry the structure and the game posters carry
-/// the colour. From the language's rules: the sunset fills a screen's one primary button and nothing
-/// else, cards are glass (Liquid Glass on iOS 26), tags are quiet tints. Interactive controls
-/// stay the platform's own. Members are `var` only so the copy helpers can mutate a
-/// copy; `.light`/`.dark` are the sole instances handed out.
+/// The Paper Balloon design language (site assets/theme.css ⇄ Android theme/Color.kt +
+/// Theme.kt ⇄ this file) mapped onto Material 3 roles, plus the tokens that have no M3
+/// role; must stay value-identical to the Android theme, minus the roles only Android's
+/// Material components read. A landscape cut from paper: a sky with a sun over hills by
+/// day, a moon by night, every shape one flat colour. Cards and sheets are neutral, so the
+/// games' own art brings the colour. Coral fills Scan and nothing else. Interactive controls stay the platform's own. Members
+/// are `var` only so the copy helpers can mutate a copy.
 struct PBPalette: Equatable {
     var primary, onPrimary: Color
     var background, onBackground, surface, onSurface: Color
     var surfaceVariant, onSurfaceVariant, surfaceContainerHighest: Color
     var error, inverseSurface, inverseOnSurface: Color
-    /// The room and game cards' glass tint on iOS 26: none by day; by night a lilac wash
-    /// that lifts them off the sky (untinted glass sinks below it).
-    var cardGlassTint: Color?
-    /// The room and game cards' drawn glass before iOS 26 (`CardGlass`), top to bottom:
-    /// white easing into the paper by day, white mixed into the ground by night; and its
-    /// rim, lit along the top (stops at 0, 30% and 100%).
-    var glass, glassRim: [Color]
-    /// The sheets' drawn glass before iOS 26: the cards', with a faint lilac by night.
-    var sheetGlass: [Color]
+    /// The Scan button.
+    var action, onAction: Color
+    /// The fill of the cards and sheets, and the cards' hairline.
+    var sheet, line: Color
     /// The ghost button's fill and 1.5pt line.
     var ghost, ghostLine: Color
-    /// The Beta tag's amber tint and the ink on it.
-    var betaTag, onBetaTag: Color
+    /// The home sky (SkyBackdrop), zenith to horizon.
+    var sky: [Color]
+    /// The two hills behind the front one, which is the background's own colour.
+    var hills: [Color]
+    /// The sun, or the moon.
+    var orb: Color
+    /// The balloons, biggest first, in the players' colours, each with the deep tone its far
+    /// folds take.
+    static let fleet = [Color(pbHex: 0xFF7A59), Color(pbHex: 0xFFC247), Color(pbHex: 0x4CC790)]
+    static let fleetDeep = [Color(pbHex: 0xD94C2E), Color(pbHex: 0xE2961A), Color(pbHex: 0x239463)]
+
+    private static let ink = Color(pbHex: 0x10263B)
 
     static let light = PBPalette(
-        primary: Color(pbHex: 0x2A2030),
+        primary: ink,
         onPrimary: Color(pbHex: 0xFFFFFF),
-        background: Color(pbHex: 0xFFF8F3),
-        onBackground: Color(pbHex: 0x2A2030),
-        surface: Color(pbHex: 0xFFF8F3),
-        onSurface: Color(pbHex: 0x2A2030),
-        surfaceVariant: Color(pbHex: 0xF0DED4),
-        onSurfaceVariant: Color(pbHex: 0x5E4F66),
-        surfaceContainerHighest: Color(pbHex: 0xF8ECE6),
+        background: Color(pbHex: 0xFBFAF4),
+        onBackground: ink,
+        surface: Color(pbHex: 0xFBFAF4),
+        onSurface: ink,
+        surfaceVariant: Color(pbHex: 0xE2EDEF),
+        onSurfaceVariant: Color(pbHex: 0x40566A),
+        surfaceContainerHighest: Color(pbHex: 0xE2EDEF),
         error: Color(pbHex: 0xB3261E),
-        inverseSurface: Color(pbHex: 0x313033),
-        inverseOnSurface: Color(pbHex: 0xF4EFF4),
-        cardGlassTint: nil,
-        glass: [Color(pbHex: 0xFFFFFF), Color(pbHex: 0xFFFCFA)],
-        glassRim: [Color(pbHex: 0xFFFFFF), Color(pbHex: 0xEEDDD3), Color(pbHex: 0xD9C3B7)],
-        sheetGlass: [Color(pbHex: 0xFFFFFF), Color(pbHex: 0xFFFCFA)],
+        inverseSurface: ink,
+        inverseOnSurface: Color(pbHex: 0xFFFAF0),
+        action: Color(pbHex: 0xFF7A59),
+        onAction: ink,
+        sheet: Color(pbHex: 0xFFFFFF),
+        line: Color(pbHex: 0xDAE3E3),
         ghost: Color(pbHex: 0xFFFFFF),
-        ghostLine: Color(pbHex: 0xDCC7BE),
-        betaTag: Color(pbHex: 0xFCE3CC),
-        onBetaTag: Color(pbHex: 0x7A3E00)
+        ghostLine: Color(pbHex: 0xC3D2D8),
+        sky: [Color(pbHex: 0x69BDEB), Color(pbHex: 0xA5DAF3), Color(pbHex: 0xE6F4F3)],
+        hills: [Color(pbHex: 0xBFE2E8), Color(pbHex: 0xDCEFEC)],
+        orb: Color(pbHex: 0xFFE08A)
     )
 
     static let dark = PBPalette(
-        primary: Color(pbHex: 0xF1EFEC),
-        onPrimary: Color(pbHex: 0x2A2030),
-        background: Color(pbHex: 0x141119),
-        onBackground: Color(pbHex: 0xF1EFEC),
-        surface: Color(pbHex: 0x141119),
-        onSurface: Color(pbHex: 0xF1EFEC),
-        surfaceVariant: Color(pbHex: 0x2C2635),
-        onSurfaceVariant: Color(pbHex: 0xABA9B0),
-        surfaceContainerHighest: Color(pbHex: 0x42404C),
+        primary: Color(pbHex: 0xFFFAF0),
+        onPrimary: ink,
+        background: Color(pbHex: 0x0D1722),
+        onBackground: Color(pbHex: 0xFFFAF0),
+        surface: Color(pbHex: 0x0D1722),
+        onSurface: Color(pbHex: 0xFFFAF0),
+        surfaceVariant: Color(pbHex: 0x26384A),
+        onSurfaceVariant: Color(pbHex: 0xCBD5DE),
+        surfaceContainerHighest: Color(pbHex: 0x2E4459),
         error: Color(pbHex: 0xF2B8B5),
-        inverseSurface: Color(pbHex: 0xE6E1E5),
-        inverseOnSurface: Color(pbHex: 0x313033),
-        cardGlassTint: Color(pbHex: 0xB4A3E6).opacity(0.16),
-        glass: [Color(pbHex: 0x242229), Color(pbHex: 0x1C1921)],
-        glassRim: [Color(pbHex: 0x353239), Color(pbHex: 0x242229), Color(pbHex: 0x1D1B22)],
-        sheetGlass: [Color(pbHex: 0x322F3C), Color(pbHex: 0x2B2735)],
-        ghost: Color.white.opacity(0.12),
-        ghostLine: Color.white.opacity(0.22),
-        betaTag: Color(pbHex: 0xFFC14D).opacity(0.14),
-        onBetaTag: Color(pbHex: 0xFFC14D)
+        inverseSurface: Color(pbHex: 0xFFFAF0),
+        inverseOnSurface: ink,
+        action: Color(pbHex: 0xFF7A59),
+        onAction: ink,
+        sheet: Color(pbHex: 0x152331),
+        line: Color(pbHex: 0x26384A),
+        ghost: Color(pbHex: 0x1D3042),
+        ghostLine: Color(pbHex: 0x3D5870),
+        sky: [Color(pbHex: 0x08111C), Color(pbHex: 0x102A40), Color(pbHex: 0x1C4458)],
+        hills: [Color(pbHex: 0x173346), Color(pbHex: 0x112534)],
+        orb: Color(pbHex: 0xFFE8A0)
     )
-
-    /// The fill of a screen's one primary button, top to bottom: white text holds
-    /// 4.6:1 at both ends. Nothing else wears it.
-    static let actionSunset = [Color(pbHex: 0xE0185F), Color(pbHex: 0xD83A1A)]
-
-    /// The home sky (MainScreen's SkyBackdrop), fading into the background below: zenith
-    /// then horizon, lilac over peach, by day; by night the afterglow in the ground's own
-    /// hue, darker up high, then a faint rose at the horizon only a touch lighter than the
-    /// ground.
-    static let skyLight = [Color(pbHex: 0xE6DAF2), Color(pbHex: 0xFFE0CC)]
-    static let skyNight = [Color(pbHex: 0x0C0A12), Color(pbHex: 0x16111E), Color(pbHex: 0x21141F)]
-
-    /// The fleet flying in the sky: the icon's balloon in four colours, top to bottom of
-    /// the envelope. Sunset leads and is always the biggest; sea, gold and dusk follow.
-    /// By night the sunset and the dusk brighten so they lift off the dark.
-    static let fleetSunset = [Color(pbHex: 0xF2216A), Color(pbHex: 0xFA6A2C)]
-    static let fleetSunsetNight = [Color(pbHex: 0xFF4F86), Color(pbHex: 0xFF9640)]
-    static let fleetSea = [Color(pbHex: 0x0F8F9E), Color(pbHex: 0x3CC29A)]
-    static let fleetGold = [Color(pbHex: 0xF07A00), Color(pbHex: 0xFFC23D)]
-    static let fleetDusk = [Color(pbHex: 0x6A4CF0), Color(pbHex: 0xC062E8)]
-    static let fleetDuskNight = [Color(pbHex: 0xA07CFF), Color(pbHex: 0xE48BF7)]
 
     /// Copy with primary = accent, onPrimary = contentColorOn(accent). (Game-host accent remap.)
     func withAccent(_ accent: Color) -> PBPalette {
@@ -179,7 +162,7 @@ private struct PBThemedModifier: ViewModifier {
         content
             .environment(\.pbPalette, palette)
             // Ink chrome accent for every system control (buttons, alerts, cursors);
-            // the sunset is applied per-CTA, never as the global tint.
+            // coral is applied per-CTA, never as the global tint.
             .tint(palette.primary)
     }
 }
@@ -193,7 +176,16 @@ extension View {
 
 // MARK: - Typography (Dynamic Type text styles; M3-role names kept at call sites)
 
+/// Outfit, the site's display face, cut to one weight (Resources/outfit_semibold.ttf).
+let pbDisplayFace = "Outfit-SemiBold"
+
 extension Font {
+    /// The display face, for the app's title, headings and game names only. Scripts it
+    /// lacks fall back to the system's.
+    static func pbDisplay(_ size: CGFloat, relativeTo style: TextStyle) -> Font {
+        .custom(pbDisplayFace, size: size, relativeTo: style)
+    }
+
     static let pbTitleMedium = Font.headline
     static let pbBodyLarge = Font.body
     static let pbBodyMedium = Font.subheadline

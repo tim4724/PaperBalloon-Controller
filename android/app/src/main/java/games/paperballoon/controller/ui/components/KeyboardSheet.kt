@@ -64,7 +64,6 @@ import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import games.paperballoon.controller.R
-import games.paperballoon.controller.theme.sheetGlass
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -93,7 +92,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun KeyboardSheet(
   fullHeight: Boolean,
-  /** The sheet's fill; null for the house glass (AppSheet's). */
+  /** The sheet's fill; null for the house one (AppSheet's). */
   color: Color?,
   onClosed: () -> Unit,
   onClosing: () -> Unit = {},
@@ -190,15 +189,14 @@ fun KeyboardSheet(
             translationY = size.height * (1 - progress.value) - lift
           },
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        color = color ?: Color.Transparent,
+        color = color ?: MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
       ) {
         // In a short window the controls sit at the top, below any visible system
         // bars and camera cutout. Bottom sheets reserve the navigation bar even
         // when hidden so the keyboard revealing it does not shift the sheet.
         Box(
-          (if (color == null) Modifier.background(MaterialTheme.colorScheme.sheetGlass) else Modifier)
-            .windowInsetsPadding(if (fullHeight) WindowInsets.safeDrawing.only(WindowInsetsSides.Top) else nav),
+          Modifier.windowInsetsPadding(if (fullHeight) WindowInsets.safeDrawing.only(WindowInsetsSides.Top) else nav),
         ) { content(close, focus) }
       }
     }

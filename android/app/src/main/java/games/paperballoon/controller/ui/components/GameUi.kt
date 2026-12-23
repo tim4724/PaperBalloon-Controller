@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -56,26 +55,20 @@ import games.paperballoon.controller.data.PLATFORM_ANDROID_TV
 import games.paperballoon.controller.data.PLATFORM_TVOS
 import games.paperballoon.controller.data.PLATFORM_WEB
 import games.paperballoon.controller.data.remoteArtUrl
-import games.paperballoon.controller.theme.ActionSunset
-import games.paperballoon.controller.theme.betaTag
-import games.paperballoon.controller.theme.frosted
-import games.paperballoon.controller.theme.ghost
-import games.paperballoon.controller.theme.ghostLine
-import games.paperballoon.controller.theme.onBetaTag
 import java.io.InputStream
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// The tappable player identity in the home header: a frosted pill over the sky, like
-// iOS's glass toolbar chip.
+// The tappable player identity in the home header: a pill over the sky, where iOS has its
+// glass toolbar chip.
 @Composable
 fun PlayerChip(name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
   Surface(
     onClick = onClick,
     modifier = modifier,
     shape = CircleShape,
-    color = MaterialTheme.colorScheme.frosted,
+    color = MaterialTheme.colorScheme.surfaceBright,
     contentColor = MaterialTheme.colorScheme.onSurface,
   ) {
     Row(
@@ -293,15 +286,14 @@ private fun StepRow(n: Int, text: String) {
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Box(
-      // Solid primary, not primaryContainer — the pale container tint is nearly
-      // invisible against the sheet's surface in light mode.
-      Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+      // Quiet, so Scan is the sheet's one solid button.
+      Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
       contentAlignment = Alignment.Center,
     ) {
       Text(
         "$n",
         style = MaterialTheme.typography.labelLarge,
-        color = MaterialTheme.colorScheme.onPrimary,
+        color = MaterialTheme.colorScheme.onSurface,
       )
     }
     Text(text, style = MaterialTheme.typography.bodyLarge)
@@ -335,15 +327,15 @@ fun JoinButtons(onScan: () -> Unit, onEnterCode: () -> Unit, modifier: Modifier 
     horizontalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     ScanButton(onScan, Modifier.weight(1f))
-    // The ghost button: the card fill with a 1.5dp line, as a circle.
+    // The ghost button: a pale fill with a 1.5dp line, as a circle.
     OutlinedIconButton(
       onClick = onEnterCode,
       modifier = Modifier.size(56.dp),
       colors = IconButtonDefaults.outlinedIconButtonColors(
-        containerColor = MaterialTheme.colorScheme.ghost,
+        containerColor = MaterialTheme.colorScheme.surfaceBright,
         contentColor = MaterialTheme.colorScheme.onSurface,
       ),
-      border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.ghostLine),
+      border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outline),
     ) {
       Icon(
         painterResource(R.drawable.ic_keyboard),
@@ -357,7 +349,14 @@ fun JoinButtons(onScan: () -> Unit, onEnterCode: () -> Unit, modifier: Modifier 
 /** The one primary action: scan. The lead of JoinButtons. */
 @Composable
 private fun ScanButton(onScan: () -> Unit, modifier: Modifier = Modifier) {
-  SunsetButton(onScan, modifier.heightIn(min = 56.dp)) {
+  Button(
+    onClick = onScan,
+    modifier = modifier.heightIn(min = 56.dp),
+    colors = ButtonDefaults.buttonColors(
+      containerColor = MaterialTheme.colorScheme.tertiary,
+      contentColor = MaterialTheme.colorScheme.onTertiary,
+    ),
+  ) {
     Icon(painterResource(R.drawable.ic_qr_scan), contentDescription = null, Modifier.size(22.dp))
     Spacer(Modifier.width(10.dp))
     Text(stringResource(R.string.scan_code), style = MaterialTheme.typography.titleMedium)
@@ -365,34 +364,17 @@ private fun ScanButton(onScan: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 /**
- * The sunset pill. It fills a screen's one primary button and nothing else. M3 buttons take
- * only a solid container, so the gradient is painted under a transparent one.
- */
-@Composable
-fun SunsetButton(onClick: () -> Unit, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-  Button(
-    onClick = onClick,
-    modifier = modifier.background(Brush.verticalGradient(ActionSunset), CircleShape),
-    colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
-    content = content,
-  )
-}
-
-/**
- * A quiet tint beside a game's name: amber for Beta, the chip grey for Coming soon. A live
- * game has no tag at all. Used by the home cards.
+ * An ink pill beside a game's name: Beta or Coming soon. A live game has no tag at all. Used by the home cards.
  */
 @Composable
 fun StatusTag(game: Game) {
   if (game.isPlayable && !game.isBeta) return
   val scheme = MaterialTheme.colorScheme
-  val bg = if (game.isBeta) scheme.betaTag else scheme.surfaceVariant
-  val ink = if (game.isBeta) scheme.onBetaTag else scheme.onSurfaceVariant
   Text(
     stringResource(if (game.isBeta) R.string.status_beta else R.string.status_coming_soon),
     style = MaterialTheme.typography.labelLarge,
     fontWeight = FontWeight.SemiBold,
-    color = ink,
-    modifier = Modifier.clip(CircleShape).background(bg).padding(horizontal = 10.dp, vertical = 4.dp),
+    color = scheme.onPrimary,
+    modifier = Modifier.clip(CircleShape).background(scheme.primary).padding(horizontal = 10.dp, vertical = 4.dp),
   )
 }

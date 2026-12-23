@@ -325,7 +325,7 @@ struct GameIcon: View {
 
 // MARK: - StepRow
 
-/// Numbered instruction row: 28pt solid-primary circle + attributed body text.
+/// Numbered instruction row: 28pt circle + attributed body text.
 struct StepRow: View {
     let number: Int
     let text: AttributedString
@@ -335,14 +335,13 @@ struct StepRow: View {
     var body: some View {
         HStack(spacing: 12) {
             ZStack {
-                // Solid primary, not primaryContainer — the pale container tint is
-                // nearly invisible against the sheet's surface in light mode.
+                // Quiet, so Scan is the sheet's one solid button.
                 Circle()
-                    .fill(palette.primary)
+                    .fill(palette.surfaceContainerHighest)
                     .frame(width: 28, height: 28)
                 Text("\(number)")
                     .font(.pbLabelLarge)
-                    .foregroundStyle(palette.onPrimary)
+                    .foregroundStyle(palette.onSurface)
             }
             Text(text)
                 .font(.pbBodyLarge)
@@ -368,82 +367,42 @@ struct JoinButtons: View {
                 Image(systemName: "keyboard")
                     .font(.system(size: 20, weight: .medium))
                     .foregroundStyle(palette.onSurface)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 56, height: 56)
+                    .background(palette.ghost, in: Circle())
+                    .overlay(Circle().strokeBorder(palette.ghostLine, lineWidth: 1.5))
             }
-            .modifier(GhostCircleButton())
+            .buttonStyle(PressableCardButtonStyle())
             .accessibilityLabel("Enter code manually")
-        }
-    }
-}
-
-/// A round glass button on iOS 26; the ghost button (the card fill with a 1.5pt line)
-/// before. 56pt around the 30pt glyph, like the scan pill beside it.
-private struct GhostCircleButton: ViewModifier {
-    @Environment(\.pbPalette) private var palette
-
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content
-                .buttonStyle(.glass)
-                .buttonBorderShape(.circle)
-                .controlSize(.large)
-        } else {
-            content
-                .buttonStyle(.plain)
-                .padding(13)
-                .background(palette.ghost, in: Circle())
-                .overlay(Circle().strokeBorder(palette.ghostLine, lineWidth: 1.5))
         }
     }
 }
 
 // MARK: - ScanButton
 
-/// The one primary action: scan. The lead of JoinButtons. The sunset
-/// fills a screen's one primary button and nothing else; a 56pt pill, like Android's.
+/// The one primary action: scan. The lead of JoinButtons. A flat 56pt pill, like Android's:
+/// solid, so the cards scrolling behind the dock can't change its colour.
 struct ScanButton: View {
     let action: () -> Void
+
+    @Environment(\.pbPalette) private var palette
 
     var body: some View {
         Button(action: action) {
             Label("Scan code", systemImage: "qrcode.viewfinder")
                 .font(.pbTitleMedium)
-                .foregroundStyle(.white)
-                .frame(maxWidth: .infinity)
+                .foregroundStyle(palette.onAction)
                 .multilineTextAlignment(.center)
-                .frame(minHeight: 30)
+                .padding(.vertical, 13)
+                .frame(maxWidth: .infinity, minHeight: 56)
+                .background(palette.action, in: Capsule())
         }
-        .modifier(SunsetButton())
-    }
-}
-
-/// The primary action's fill, top to bottom.
-let sunsetGradient = LinearGradient(colors: PBPalette.actionSunset, startPoint: .top, endPoint: .bottom)
-
-/// The sunset laid over Liquid Glass where the OS has it (iOS 26): the gradient at 85%
-/// over regular glass, so the glass still catches the light at the rim and the posters
-/// move faintly through it; the filled pill painted with the gradient before. 56pt, like
-/// Android's.
-private struct SunsetButton: ViewModifier {
-    private let sunset = sunsetGradient
-
-    func body(content: Content) -> some View {
-        let pill = content
-            .buttonStyle(.plain)
-            .padding(.vertical, 13)
-        if #available(iOS 26.0, *) {
-            pill
-                .background(sunset.opacity(0.85), in: Capsule())
-                .glassEffect(.regular.interactive(), in: Capsule())
-        } else {
-            pill.background(sunset, in: Capsule())
-        }
+        .buttonStyle(PressableCardButtonStyle())
     }
 }
 
 // MARK: - SecondaryButton
 
-/// The secondary action beside the one sunset primary: the system bordered button,
+/// The secondary action beside the one coral primary: the system bordered button,
 /// which inherits the global ink tint, sized to match the primary.
 struct SecondaryButton<Label: View>: View {
     let action: () -> Void
@@ -462,8 +421,8 @@ struct SecondaryButton<Label: View>: View {
 
 // MARK: - StatusTag
 
-/// A quiet tint beside a game's name: amber for Beta, the chip grey for Coming soon. A
-/// live game has no tag at all. Used by the home cards.
+/// An ink pill beside a game's name: Beta or Coming soon. A live game has no tag at all.
+/// Used by the home cards.
 struct StatusTag: View {
     let game: Game
 
@@ -471,13 +430,12 @@ struct StatusTag: View {
 
     var body: some View {
         if !game.isPlayable || game.isBeta {
-            let ink = game.isBeta ? palette.onBetaTag : palette.onSurfaceVariant
             Text(game.isBeta ? LocalizedStringKey("Beta") : "Coming soon")
                 .font(.footnote.weight(.semibold))
-                .foregroundStyle(ink)
+                .foregroundStyle(palette.onPrimary)
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(Capsule().fill(game.isBeta ? palette.betaTag : palette.surfaceVariant))
+                .background(Capsule().fill(palette.primary))
         }
     }
 }
@@ -486,24 +444,28 @@ struct StatusTag: View {
 
 /// Card press micro-interaction: spring scale to 0.97 while pressed.
 struct PressableCardButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .scaleEffect(configuration.isPressed ? 0.97 : 1.0)
-            .animation(.spring(response: 0.35, dampingFraction: 0.7), value: configuration.isPressed)
+            .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 0.7), value: configuration.isPressed)
     }
 }
 
 // MARK: - AppSheetContainer
 
 /// House-style sheet: opens fully expanded at its content height, no grabber,
-/// 28pt corners, the cards' glass (`SheetBackground`).
+/// 28pt corners, one flat colour.
 struct AppSheetContainer<Content: View>: View {
     @State private var measuredHeight: CGFloat = 0
     /// A game's theme-color, used as the sheet surface so an in-game sheet reads as
-    /// part of the game. Nil (the default) keeps the glass. Callers pick the
+    /// part of the game. Nil (the default) keeps the launcher's. Callers pick the
     /// light or dark palette to match it, so the sheet's text stays legible.
     private let surfaceTint: Color?
     private let content: () -> Content
+
+    @Environment(\.pbPalette) private var palette
 
     init(surfaceTint: Color? = nil, @ViewBuilder content: @escaping () -> Content) {
         self.surfaceTint = surfaceTint
@@ -536,7 +498,7 @@ struct AppSheetContainer<Content: View>: View {
         .presentationDetents([measuredHeight > 0 ? .height(fittedHeight) : .custom(PlaceholderDetent.self)])
         .presentationDragIndicator(.hidden)
         .presentationCornerRadius(28)
-        .modifier(SheetBackground(surfaceTint: surfaceTint))
+        .presentationBackground(surfaceTint ?? palette.sheet)
         // Each presentation decides its own bars.
         .modifier(HorizontalBars())
     }
@@ -590,7 +552,6 @@ private struct WideSheetCard<Content: View>: View {
 
     /// How far a swipe has pulled the card down.
     @State private var pull: CGFloat = 0
-
     @Environment(\.pbPalette) private var palette
 
     var body: some View {
@@ -601,7 +562,7 @@ private struct WideSheetCard<Content: View>: View {
                 .accessibilityHidden(true)
             content
                 .frame(width: width)
-                .background { glass }
+                .background(palette.sheet, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
                 .offset(y: pull)
                 .gesture(DragGesture()
                     .onChanged { pull = max($0.translation.height, 0) }
@@ -618,36 +579,6 @@ private struct WideSheetCard<Content: View>: View {
                 .accessibilityAction(.escape, close)
         }
         .ignoresSafeArea(edges: .bottom)
-    }
-
-    @ViewBuilder private var glass: some View {
-        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
-        if #available(iOS 26.0, *) {
-            Color.clear.glassEffect(.regular.tint(palette.sheetGlass[0].opacity(0.85)), in: shape)
-        } else {
-            shape.fill(LinearGradient(colors: palette.sheetGlass, startPoint: .top, endPoint: .bottom))
-        }
-    }
-}
-
-/// The sheet's own fill when a caller gives one; otherwise the cards' glass: on iOS 26
-/// Liquid Glass tinted 85% with the sheet glass's colour (any thinner and the home shows
-/// through busily), the drawn sheet glass before.
-private struct SheetBackground: ViewModifier {
-    let surfaceTint: Color?
-
-    @Environment(\.pbPalette) private var palette
-
-    func body(content: Content) -> some View {
-        if let surfaceTint {
-            content.presentationBackground(surfaceTint)
-        } else if #available(iOS 26.0, *) {
-            content.presentationBackground {
-                Color.clear.glassEffect(.regular.tint(palette.sheetGlass[0].opacity(0.85)), in: Rectangle())
-            }
-        } else {
-            content.presentationBackground(LinearGradient(colors: palette.sheetGlass, startPoint: .top, endPoint: .bottom))
-        }
     }
 }
 
@@ -675,7 +606,7 @@ private struct KeyboardSheetDismissal: ViewModifier {
 extension View {
     /// An app sheet as a card of our own, `width` wide: on the open Duo held as a book iOS
     /// keeps a real sheet about a portrait phone wide, whatever size it is asked for. It
-    /// rises from the bottom over home like one, on the same glass, and a tap beside it,
+    /// rises from the bottom over home like one, and a tap beside it,
     /// a swipe down or the escape gesture closes it.
     func wideSheet<Item: Identifiable, Content: View>(
         item: Binding<Item?>,

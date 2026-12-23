@@ -37,10 +37,12 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,17 +60,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.BlurEffect
-import androidx.compose.ui.graphics.TileMode
-import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.graphics.drawscope.scale
-import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.layer.GraphicsLayer
-import androidx.compose.ui.graphics.layer.drawLayer
-import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
@@ -82,7 +74,6 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
@@ -107,7 +98,7 @@ import games.paperballoon.controller.data.markLocalNetworkAsked
 import games.paperballoon.controller.data.nearbyAdverts
 import games.paperballoon.controller.data.nearbyOptedIn
 import games.paperballoon.controller.data.setNearbyOptedIn
-import games.paperballoon.controller.theme.frosted
+import games.paperballoon.controller.theme.DisplayFont
 import games.paperballoon.controller.ui.components.BarIcons
 import games.paperballoon.controller.ui.components.JoinButtons
 import games.paperballoon.controller.ui.components.JoiningCover
@@ -115,7 +106,6 @@ import games.paperballoon.controller.ui.components.PlayerChip
 import games.paperballoon.controller.ui.components.findActivity
 import games.paperballoon.controller.ui.components.stableScreenInsets
 import games.paperballoon.controller.ui.legal.LegalLinks
-import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -333,20 +323,12 @@ internal fun MainScreen(
         // every cycle for, and a sheet's trailer.
         moving = !showScanner && !joins.joining && infoSheets.isEmpty() && !showProfile && !joins.showCodeEntry,
       )
-      // The list's content is drawn through a layer so the dock's panel can draw it again,
-      // blurred. All of it, not just the screen: the blur needs real rows below the screen's
-      // bottom edge, or each new row scrolling up into it pulses the edge.
-      val listLayer = if (Build.VERSION.SDK_INT >= 31) rememberGraphicsLayer() else null
       Column(
         Modifier
           .fillMaxSize()
           .onSizeChanged { band.extent = it.height.toFloat() }
           .verticalScroll(scroll, overscrollEffect = band)
-          .offset { IntOffset(0, band.offset.roundToInt()) }
-          .then(if (listLayer == null) Modifier else Modifier.drawWithContent {
-            listLayer.record { this@drawWithContent.drawContent() }
-            drawLayer(listLayer)
-          }),
+          .offset { IntOffset(0, band.offset.roundToInt()) },
       ) {
         // Clears the status bar so the header starts below it, but scrolls away with
         // the content — posters slide under the transparent bar, not into a hard cut.
@@ -358,7 +340,7 @@ internal fun MainScreen(
         Column(
           Modifier
             .padding(horizontal = 16.dp)
-            .padding(top = 20.dp),
+            .padding(top = SKY_BELOW_HEADER),
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           val nearbyState = when {
@@ -403,33 +385,28 @@ internal fun MainScreen(
           Spacer(Modifier.height(with(LocalDensity.current) { dockHeightPx.toDp() } + 28.dp))
         }
       }
-      // The list frosts under a panel behind the dock; the list's trailing spacer keeps the
-      // last card reachable.
-      // The scan button can grow when its localized label wraps at large font scales.
-      val dockHeight = with(LocalDensity.current) {
-        if (dockHeightPx > 0) dockHeightPx.toDp() else stableScreenInsets.getBottom(this).toDp() + 68.dp
-      }
-      DockPanel(
-        list = listLayer,
-        // The screen's bottom edge in the list's content, where the content stands now.
-        listBottom = { scroll.value - band.offset.roundToInt() + band.extent },
-        modifier = Modifier.align(Alignment.BottomCenter).height(dockHeight + DOCK_PANEL_ABOVE),
-      )
-      JoinButtons(
-        onScan = { showScanner = true },
-        onEnterCode = { joins.openCodeEntry() },
-        modifier = Modifier
+      // A plain bar the list scrolls under. A Surface, so a tap on it stops there.
+      Surface(
+        Modifier
           .align(Alignment.BottomCenter)
-          // About a phone's width on a wide screen, as on iOS.
-          .then(if (wide) Modifier.widthIn(max = WIDE_DOCK_WIDTH + 32.dp) else Modifier)
-          // Measured OUTSIDE the margins + nav-bar inset so the spacer clears the
-          // whole dock.
-          .onGloballyPositioned { dockHeightPx = it.size.height }
-          // The container no longer reserves the nav bar; lift the dock above it here.
-          .windowInsetsPadding(stableScreenInsets.only(WindowInsetsSides.Bottom))
-          .padding(horizontal = 16.dp)
-          .padding(bottom = 12.dp),
-      )
+          .fillMaxWidth()
+          .onGloballyPositioned { dockHeightPx = it.size.height },
+        color = MaterialTheme.colorScheme.background,
+      ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          HorizontalDivider()
+          JoinButtons(
+            onScan = { showScanner = true },
+            onEnterCode = { joins.openCodeEntry() },
+            modifier = Modifier
+              // About a phone's width on a wide screen, as on iOS.
+              .then(if (wide) Modifier.widthIn(max = WIDE_DOCK_WIDTH + 32.dp) else Modifier)
+              // The container no longer reserves the nav bar; lift the dock above it here.
+              .windowInsetsPadding(stableScreenInsets.only(WindowInsetsSides.Bottom))
+              .padding(horizontal = 16.dp, vertical = 12.dp),
+          )
+        }
+      }
     }
     if (showScanner) {
       ScanScreen(games) { result ->
@@ -495,7 +472,7 @@ internal fun MainScreen(
 // Identity, not the game: the same game reopened while its sheet closes is a new sheet.
 private class InfoSheet(val game: Game)
 
-// Home chrome over the sky: the frosted name chip and About at the top right, the title
+// Home chrome over the sky: the name chip and About at the top right, the title
 // large beneath them (iOS's large navigation title) with the fleet flying beside it.
 @Composable
 private fun HomeTopBar(profile: Profile, onEditProfile: () -> Unit, onOpenAbout: () -> Unit) {
@@ -511,7 +488,7 @@ private fun HomeTopBar(profile: Profile, onEditProfile: () -> Unit, onOpenAbout:
         onClick = onOpenAbout,
         modifier = Modifier.size(44.dp),
         colors = IconButtonDefaults.iconButtonColors(
-          containerColor = MaterialTheme.colorScheme.frosted,
+          containerColor = MaterialTheme.colorScheme.surfaceBright,
           contentColor = MaterialTheme.colorScheme.onSurface,
         ),
       ) {
@@ -522,66 +499,15 @@ private fun HomeTopBar(profile: Profile, onEditProfile: () -> Unit, onOpenAbout:
       stringResource(R.string.app_name),
       style = MaterialTheme.typography.headlineLarge,
       fontWeight = FontWeight.SemiBold,
+      fontFamily = DisplayFont,
       modifier = Modifier.padding(top = 18.dp),
     )
     Text(
       stringResource(R.string.home_subtitle),
       style = MaterialTheme.typography.labelMedium,
-      color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
   }
 }
 
-// The frosted panel under the dock: the list, drawn again from its layer and blurred, under
-// a veil of the paper (blur alone keeps the posters saturated and reads as out-of-focus
-// content, not a frosted surface). The blur is full strength right to the panel's edge, so
-// there is no sharp-to-blurred crossfade to show as a double image. Below API 31 (no render
-// effects) the panel is plain paper.
-@Composable
-private fun DockPanel(list: GraphicsLayer?, listBottom: () -> Float, modifier: Modifier) {
-  val background = MaterialTheme.colorScheme.background
-  val panel = modifier.fillMaxWidth()
-  if (list == null) {
-    Box(panel.background(background))
-    return
-  }
-  val blur = rememberGraphicsLayer()
-  Box(
-    panel.drawWithCache {
-      val radius = DOCK_PANEL_BLUR.toPx()
-      // Save texture memory on dense screens. Keep half resolution where quarter
-      // resolution would leave fewer than four pixels for the blur radius.
-      val sampleScale = if (radius * 0.25f >= 4f) 0.25f else 0.5f
-      // Include the list past both of the panel's edges, so the blur samples real content
-      // there: above it, and below the screen's bottom edge.
-      val reach = 2 * radius
-      val small = IntSize(
-        ceil(size.width * sampleScale).toInt(),
-        ceil((size.height + 2 * reach) * sampleScale).toInt(),
-      )
-      // Any extra row from rounding goes on top, beyond the panel's edge.
-      val recordedHeight = small.height / sampleScale
-      val smallRadius = radius * sampleScale
-      blur.renderEffect = BlurEffect(smallRadius, smallRadius, TileMode.Clamp)
-      onDrawBehind {
-        // Read here, so the sample follows the list as it scrolls or springs back.
-        val top = listBottom() + reach - recordedHeight
-        blur.record(small) {
-          scale(sampleScale, pivot = Offset.Zero) { translate(top = -top) { drawLayer(list) } }
-        }
-        clipRect {
-          translate(top = size.height + reach - recordedHeight) { scale(1 / sampleScale, pivot = Offset.Zero) { drawLayer(blur) } }
-        }
-        drawRect(background.copy(alpha = 0.5f))
-      }
-    },
-  )
-}
-
-// How far the panel reaches above the buttons.
-private val DOCK_PANEL_ABOVE = 8.dp
-
 // The dock's buttons on a wide screen, margins aside: about a phone's width.
 private val WIDE_DOCK_WIDTH = 520.dp
-// One blur, not a progressive stack: every blur pass runs on each scroll frame.
-private val DOCK_PANEL_BLUR = 8.dp

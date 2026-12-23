@@ -1,0 +1,12 @@
+{
+  "uniqueId": "io.github.outfitio:outfit-fonts",
+  "name": "Outfit",
+  "description": "The typeface of the titles, bundled as res/font/outfit_semibold.ttf.",
+  "website": "https://github.com/Outfitio/Outfit-Fonts",
+  "developers": [
+    { "name": "The Outfit Project Authors" }
+  ],
+  "licenses": [
+    "OFL-1.1"
+  ]
+}

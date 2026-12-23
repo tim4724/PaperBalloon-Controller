@@ -8,7 +8,23 @@ import SwiftUI
     func application(_ application: UIApplication,
                      didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         excludeWebKitFromBackup()
+        styleLargeTitle()
         return true
+    }
+
+    /// The display face and ink for the large titles, which stand on the sky at home. Only
+    /// while a list is at its top; scrolled, the bar is the system's.
+    private func styleLargeTitle() {
+        let ink = UIColor { look in
+            UIColor((look.userInterfaceStyle == .dark ? PBPalette.dark : .light).onSurface)
+        }
+        let appearance = UINavigationBarAppearance()
+        appearance.configureWithTransparentBackground()
+        appearance.largeTitleTextAttributes[.foregroundColor] = ink
+        if let face = UIFont(name: pbDisplayFace, size: 34) {
+            appearance.largeTitleTextAttributes[.font] = UIFontMetrics(forTextStyle: .largeTitle).scaledFont(for: face)
+        }
+        UINavigationBar.appearance().scrollEdgeAppearance = appearance
     }
 
     /// Keeps the web views' storage (localStorage, IndexedDB) out of iCloud and Finder

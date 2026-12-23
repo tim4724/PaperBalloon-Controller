@@ -3,6 +3,16 @@
     {
       "filename" : "sky-balloon.svg",
       "idiom" : "universal"
+    },
+    {
+      "appearances" : [
+        {
+          "appearance" : "luminosity",
+          "value" : "dark"
+        }
+      ],
+      "filename" : "sky-balloon-dark.svg",
+      "idiom" : "universal"
     }
   ],
   "info" : {

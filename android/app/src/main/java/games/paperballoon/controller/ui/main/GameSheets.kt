@@ -97,6 +97,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import games.paperballoon.controller.R
 import games.paperballoon.controller.data.Game
 import games.paperballoon.controller.data.TrailerCache
+import games.paperballoon.controller.theme.DisplayFont
 import games.paperballoon.controller.ui.components.AppSheet
 import games.paperballoon.controller.ui.components.GameArt
 import games.paperballoon.controller.ui.components.JoinButtons
@@ -129,8 +130,9 @@ fun GameInfoSheet(
       Text(
         game.name,
         Modifier.weight(1f),
-        style = MaterialTheme.typography.headlineSmall,
-        fontWeight = FontWeight.Bold,
+        style = MaterialTheme.typography.headlineMedium,
+        fontWeight = FontWeight.SemiBold,
+        fontFamily = DisplayFont,
       )
       game.playersRange?.let { PlayersChip(it) }
     }
@@ -294,7 +296,6 @@ private fun PlatformChip(
   val content = if (soon) base.copy(alpha = 0.45f) else base
   val surface = Modifier
     .clip(MaterialTheme.shapes.large)
-    // Highest: the step that shows on the sheet's glass (AppSheet).
     .background(MaterialTheme.colorScheme.surfaceContainerHighest)
     .then(
       if (onClick != null) {
@@ -353,11 +354,11 @@ private fun PlatformChip(
         Modifier
           .align(mark)
           .offset(x = if (stacked) (-12).dp else 4.dp, y = if (stacked) 0.dp else (-6).dp)
-          .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+          .background(MaterialTheme.colorScheme.primary, CircleShape)
           .padding(horizontal = 6.dp, vertical = 2.dp),
         style = MaterialTheme.typography.labelSmall,
         fontWeight = FontWeight.SemiBold,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = MaterialTheme.colorScheme.onPrimary,
       )
     }
   }

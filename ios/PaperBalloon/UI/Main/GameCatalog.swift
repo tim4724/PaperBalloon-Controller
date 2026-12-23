@@ -96,7 +96,7 @@ private struct GameCard: View {
                         let nameLayout = layout(horizontalSpacing: 8, verticalSpacing: 6)
                         nameLayout {
                             Text(game.name)
-                                .font(.title3.weight(.semibold))
+                                .font(.pbDisplay(23, relativeTo: .title3))
                                 .foregroundStyle(palette.onSurface)
                                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                             StatusTag(game: game)
@@ -117,11 +117,13 @@ private struct GameCard: View {
                     }
                     platforms.foregroundStyle(palette.onSurfaceVariant)
                 }
-                .padding(EdgeInsets(top: 12, leading: 14, bottom: 14, trailing: 14))
+                .padding(EdgeInsets(top: 12, leading: 16, bottom: 15, trailing: 16))
+                // On the body rather than the card, whose corners it would fringe the art's with.
+                .background(palette.sheet)
             }
-            .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .modifier(CardGlass())
+            .clipShape(cardShape)
+            .overlay(cardShape.strokeBorder(palette.line))
         }
-        .modifier(GlassCardPress())
+        .buttonStyle(PressableCardButtonStyle())
     }
 }

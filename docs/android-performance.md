@@ -12,5 +12,4 @@ Measure the first swipe and steady scrolling separately. Restarting the process 
 
 ## Check the rendering tradeoffs
 
-- Compare graphics memory at the same point in the scroll sequence. [DockPanel](../android/app/src/main/java/games/paperballoon/controller/ui/main/MainScreen.kt) reduces the blurred copy to save texture memory. Watch high-contrast poster details through the dock during a slow drag. Check the bottom edge with gesture navigation and three-button navigation, especially at lower densities.
 - Compare idle frame counts at the top and after scrolling past the animated sky. [SkyBackdrop](../android/app/src/main/java/games/paperballoon/controller/ui/main/SkyBackdrop.kt) should stop ticking when its moving content is out of view. Check the transition to the activity background in both themes and during a pull-down.
