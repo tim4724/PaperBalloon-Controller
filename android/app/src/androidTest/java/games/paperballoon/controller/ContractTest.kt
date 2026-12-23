@@ -11,7 +11,9 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.Espresso
 import androidx.test.espresso.action.ViewActions
@@ -185,9 +187,33 @@ class ContractTest {
     click("[data-orient=landscape]")
     awaitOrientation(Configuration.ORIENTATION_LANDSCAPE)
     awaitText("#orient", "landscape")
+    compose.waitUntil(TIMEOUT) { !statusBarVisible() }
     click("[data-orient=nonsense]")
     awaitOrientation(Configuration.ORIENTATION_PORTRAIT)
     awaitText("#orient", "portrait")
+    compose.waitUntil(TIMEOUT) { statusBarVisible() }
+  }
+
+  /** §10: Android 16+ ignores the request on a large screen; the status bar then stays. */
+  @Test fun ignoredLandscapeRequestKeepsTheStatusBar() {
+    assumeTrue("older versions always turn", Build.VERSION.SDK_INT >= 36)
+    val override = shell("wm density").substringAfter("Override density: ", "reset").trim()
+    val widthPx = context.resources.displayMetrics.run { minOf(widthPixels, heightPixels) }
+    shell("wm density ${widthPx * 160 / 720}") // 720 dp wide
+    try {
+      inGame {
+        click("[data-orient=landscape]")
+        // Nothing marks a bar that stays: watch for as long as hiding it would take.
+        repeat(10) {
+          Thread.sleep(150)
+          compose.waitForIdle()
+          assertTrue("status bar hidden", statusBarVisible())
+        }
+        awaitOrientation(Configuration.ORIENTATION_PORTRAIT)
+      }
+    } finally {
+      shell("wm density $override")
+    }
   }
 
   private fun inGame(body: Page.() -> Unit) = compose.inContractPage { Page(it).body() }
@@ -242,6 +268,10 @@ class ContractTest {
 
     fun awaitOrientation(orientation: Int) =
       compose.waitUntil(TIMEOUT) { withActivity { it.resources.configuration.orientation } == orientation }
+
+    fun statusBarVisible() = withActivity {
+      ViewCompat.getRootWindowInsets(it.window.decorView)!!.isVisible(WindowInsetsCompat.Type.statusBars())
+    }
 
     private fun <T> withActivity(block: (MainActivity) -> T): T {
       var result: Result<T>? = null

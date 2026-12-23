@@ -294,7 +294,8 @@ fun GameHostScreen(
   // landscape controller has least of. iOS gets this for free (UIKit auto-hides the
   // status bar in a compact-height size class), so matching here keeps the same
   // controller the same size on both apps rather than handing Android players a
-  // shorter screen.
+  // shorter screen. Follows the window, not the page's request, which a tablet or
+  // split-screen may ignore.
   //
   // Deliberately NOT tied to backMode, unlike the nav bar above: the
   // exclusion-cap lift is a nav-bar-only condition (see hideNavigationBar), and back
@@ -307,12 +308,12 @@ fun GameHostScreen(
   // hideNavigationBar last set on this window: same value, but a hidden bar with no
   // behavior set is one the player cannot swipe back, and nothing orders these two
   // effects.
-  LaunchedEffect(landscape) {
+  LaunchedEffect(isLandscapeUi) {
     if (exited.get()) return@LaunchedEffect
     val window = context.findActivity()?.window ?: return@LaunchedEffect
     WindowCompat.getInsetsController(window, view).run {
       systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-      if (landscape) hide(WindowInsetsCompat.Type.statusBars())
+      if (isLandscapeUi) hide(WindowInsetsCompat.Type.statusBars())
       else show(WindowInsetsCompat.Type.statusBars())
     }
   }
