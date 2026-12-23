@@ -392,7 +392,7 @@ private fun NearbyStatusCard(state: NearbyStatus, onAsk: () -> Unit, onOpenSetti
 @Composable
 private fun StatusLine(text: AnnotatedString, @DrawableRes icon: Int, showsProgress: Boolean = false) {
   Row(
-    Modifier.fillMaxWidth().heightIn(min = 48.dp).padding(horizontal = 4.dp),
+    Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
     horizontalArrangement = Arrangement.spacedBy(10.dp),
   ) {

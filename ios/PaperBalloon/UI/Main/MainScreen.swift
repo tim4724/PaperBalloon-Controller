@@ -95,10 +95,10 @@ struct MainScreen: View {
                     VStack(spacing: 12) {
                         GameCatalog(games: games, grid: isWide) { infoGame = $0 }
                     }
-                    .padding(.top, 20)
+                    .padding(.top, 14)
                 }
                 .padding(.horizontal, 16)
-                .padding(.top, SkyBackdrop.hillsBottom + 4)
+                .padding(.top, SkyBackdrop.hillsBottom - 2)
                 .padding(.bottom, 16)
                 // Still while anything covers it: the camera above all, and a sheet's trailer.
                 .background(alignment: .top) {

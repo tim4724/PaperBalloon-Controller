@@ -278,7 +278,7 @@ private struct NearbyStatusCard: View {
         SecondaryButton(action: action) { text }
     }
 
-    /// A 48pt minimum height keeps the muted states interchangeable without the cards
+    /// A 40pt minimum height keeps the muted states interchangeable without the cards
     /// below moving.
     private func statusLine(
         _ text: Text,
@@ -297,7 +297,7 @@ private struct NearbyStatusCard: View {
             Spacer(minLength: 0)
         }
         .foregroundStyle(.secondary)
-        .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
         .padding(.horizontal, 4)
         .contentShape(Rectangle())
     }

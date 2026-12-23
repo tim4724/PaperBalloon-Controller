@@ -61,11 +61,11 @@ struct SkyBackdrop: View {
     // From the content top: where the screen's top sits on the phone the sky was drawn for,
     // and the hills, whose foot is the end of the sky.
     private static let screenTop: CGFloat = -193
-    private static let hillsTop: CGFloat = -26
-    static let hillsBottom: CGFloat = 46
+    private static let hillsTop: CGFloat = 2
+    static let hillsBottom: CGFloat = 74
     // The sun and the moon: the middle as a fraction of the width, top, diameter.
-    private static let sun: (x: CGFloat, top: CGFloat, size: CGFloat) = (0.52, -28, 68)
-    private static let moon: (x: CGFloat, top: CGFloat, size: CGFloat) = (0.53, -26, 26)
+    private static let sun: (x: CGFloat, top: CGFloat, size: CGFloat) = (0.52, 0, 68)
+    private static let moon: (x: CGFloat, top: CGFloat, size: CGFloat) = (0.53, 2, 26)
     // x as a fraction of the width, y, radius.
     private static let stars: [(x: CGFloat, y: CGFloat, r: CGFloat)] = [
         (0.08, -153, 1.2), (0.31, -103, 1), (0.51, -163, 1.3), (0.77, -123, 1), (0.92, -43, 1.2),
@@ -79,7 +79,7 @@ struct SkyBackdrop: View {
     // The fleet in colour order (`PBPalette.fleet`): width, end margin, top. The coral leads;
     // the rest fly smaller and further off.
     private static let fleet: [(width: CGFloat, end: CGFloat, top: CGFloat)] = [
-        (50, 66, -75), (28, 31, -74), (17, 8, -62),
+        (50, 66, -47), (28, 31, -46), (17, 8, -34),
     ]
     private static let balloonAspect: CGFloat = 60 / 87.45  // SkyBalloon's viewBox
     /// Each balloon's bob, in seconds per cycle — no two alike, so the fleet never moves as one.

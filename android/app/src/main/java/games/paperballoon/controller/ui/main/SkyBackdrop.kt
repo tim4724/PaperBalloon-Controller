@@ -373,14 +373,14 @@ private val NIGHT_CRAFT = SkyCraft.entries.filter { it.night }.random()
 // How far the sky reaches past the top of the screen, for a pull to show.
 private val SKY_ABOVE = 1000.dp
 // The hills, from the bottom of the status bar.
-private val HILLS_TOP = 98.dp
+private val HILLS_TOP = 126.dp
 private val HILLS_HEIGHT = 72.dp
 // The room the home list leaves under the header, so its first section clears the hills.
-internal val SKY_BELOW_HEADER = 56.dp
+internal val SKY_BELOW_HEADER = 78.dp
 // The sun and the moon: the middle as a fraction of the width, top dp below the status bar,
 // diameter dp.
-private val SKY_SUN = Triple(0.52f, 96f, 68f)
-private val SKY_MOON = Triple(0.57f, 98f, 26f)
+private val SKY_SUN = Triple(0.52f, 124f, 68f)
+private val SKY_MOON = Triple(0.57f, 126f, 26f)
 // The hills, back to front, each a curve across the site's 1440×320 landscape, stretched to
 // fit (iOS: SkyBackdrop.swift `Hill`).
 private val HILLS = listOf(
@@ -403,7 +403,7 @@ private val SKY_STARS_REACH = SKY_STARS.maxOf { (_, y, r) -> y + r }.dp
 // The fleet in colour order (Fleet): width dp, end margin dp, top dp below the
 // status bar. The coral leads; the rest fly smaller and further off.
 private val SKY_FLEET = listOf(
-  Triple(50f, 66f, 58f), Triple(28f, 31f, 59f), Triple(17f, 8f, 71f),
+  Triple(50f, 66f, 86f), Triple(28f, 31f, 87f), Triple(17f, 8f, 99f),
 )
 // How far in from the right edge the fleet reaches.
 private val SKY_FLEET_REACH_IN = SKY_FLEET.maxOf { (width, end, _) -> width + end }.dp

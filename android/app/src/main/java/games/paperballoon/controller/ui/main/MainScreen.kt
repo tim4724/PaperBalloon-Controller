@@ -379,7 +379,7 @@ internal fun MainScreen(
           )
           GameCatalog(
             games, underBar, slowList, grid = wide,
-            modifier = Modifier.padding(top = 20.dp),
+            modifier = Modifier.padding(top = 14.dp),
             onOpen = { infoSheets += InfoSheet(it) },
           )
           Spacer(Modifier.height(with(LocalDensity.current) { dockHeightPx.toDp() } + 28.dp))
