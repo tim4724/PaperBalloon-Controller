@@ -208,4 +208,6 @@ masters, since every run is another lossy re-encode.
 
 The launcher icon (Android `ic_launcher_*` layers and legacy mipmaps, iOS
 `AppIcon.icon` plus the `AppIcon.appiconset` fallback) is generated from one
-drawing: edit and run `uv run tools/app_icon.py`, then commit what it writes.
+drawing: edit and run `uv run tools/app_icon.py`, then commit what it writes. The
+stores' banners and explainer pictures come from `uv run tools/store_art.py`;
+rerun it when a game's cover changes.

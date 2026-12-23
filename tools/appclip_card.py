@@ -34,30 +34,31 @@ def poster(game_id, x, y, rot):
             f'transform:rotate({rot}deg);box-shadow:0 0 0 8px #0B1826">')
 
 
-def balloon(paper, fold, x, y, h, rot):
+def balloon(paper, fold, x, y, h, rot, rigging=BALLOON[2]):
     """The app's sky balloon: its paper and folds in the player's colour, then the rigging and keys."""
-    layers = (BALLOON[0].replace('#000000', paper), BALLOON[1].replace('#000000', fold), BALLOON[2])
+    layers = (BALLOON[0].replace('#000000', paper), BALLOON[1].replace('#000000', fold), rigging)
     return f'<div class="balloon" style="left:{x}px;top:{y}px;height:{h}px;transform:rotate({rot}deg)">{"".join(layers)}</div>'
 
 
-def stars():
+def stars(w=W, h=620, n=90):
     rng = random.Random(12)
-    return ''.join(f'<i style="left:{rng.randrange(W)}px;top:{rng.randrange(620)}px;width:{s}px;height:{s}px;'
-                   f'opacity:{rng.choice([.3, .5, .7])}"></i>' for s in rng.choices([3, 3, 4, 5], k=90))
+    return ''.join(f'<i style="left:{rng.randrange(w)}px;top:{rng.randrange(h)}px;width:{s}px;height:{s}px;'
+                   f'opacity:{rng.choice([.3, .5, .7])}"></i>' for s in rng.choices([3, 3, 4, 5], k=n))
 
 
-html = (f'<!doctype html><meta charset="utf-8"><style>body{{margin:0;width:{W}px;height:{H}px;overflow:hidden;background:{SKY}}}'
-        'body>*{position:absolute}i{border-radius:50%;background:#FFFAF0}.balloon{aspect-ratio:60/87.45}'
-        '.balloon svg{position:absolute;width:100%;height:100%}</style>'
-        + stars()
-        + balloon('#FF7A59', '#D94C2E', 1210, 46, 200, 5) + balloon('#FFC247', '#E2961A', 1080, 150, 92, 8)
-        + balloon('#4CC790', '#239463', 150, 746, 150, -4) + balloon('#58B4F0', '#2A83C4', 330, 800, 92, -7)
-        + poster('hexstacker', 110, 180, -3) + poster('tinytrack', 590, 420, 3))
+if __name__ == '__main__':
+    html = (f'<!doctype html><meta charset="utf-8"><style>body{{margin:0;width:{W}px;height:{H}px;overflow:hidden;background:{SKY}}}'
+            'body>*{position:absolute}i{border-radius:50%;background:#FFFAF0}.balloon{aspect-ratio:60/87.45}'
+            '.balloon svg{position:absolute;width:100%;height:100%}</style>'
+            + stars()
+            + balloon('#FF7A59', '#D94C2E', 1210, 46, 200, 5) + balloon('#FFC247', '#E2961A', 1080, 150, 92, 8)
+            + balloon('#4CC790', '#239463', 150, 746, 150, -4) + balloon('#58B4F0', '#2A83C4', 330, 800, 92, -7)
+            + poster('hexstacker', 110, 180, -3) + poster('tinytrack', 590, 420, 3))
 
-with tempfile.TemporaryDirectory() as tmp:
-    page, shot = Path(tmp, 'card.html'), Path(tmp, 'card.png')
-    page.write_text(html)
-    subprocess.run([CHROME, '--headless=new', '--hide-scrollbars', '--force-device-scale-factor=2', f'--window-size={W},{H}',
-                    '--virtual-time-budget=6000', f'--screenshot={shot}', page.as_uri()], check=True, capture_output=True)
-    subprocess.run(['magick', shot, '-quality', '92', '-strip', OUT], check=True)
-print('wrote', OUT.relative_to(ROOT))
+    with tempfile.TemporaryDirectory() as tmp:
+        page, shot = Path(tmp, 'card.html'), Path(tmp, 'card.png')
+        page.write_text(html)
+        subprocess.run([CHROME, '--headless=new', '--hide-scrollbars', '--force-device-scale-factor=2', f'--window-size={W},{H}',
+                        '--virtual-time-budget=6000', f'--screenshot={shot}', page.as_uri()], check=True, capture_output=True)
+        subprocess.run(['magick', shot, '-quality', '92', '-strip', OUT], check=True)
+    print('wrote', OUT.relative_to(ROOT))

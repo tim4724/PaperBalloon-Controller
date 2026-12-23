@@ -12,8 +12,7 @@ Targets: ios = App Store 6.5" (an iPhone 14 Plus simulator), duo = App Store iPh
 android = Play phone (the ci_api35 AVD, 1080×1920). Each shot is the app's own screen,
 taken by the listing UI tests (ListingScreenshotTests.swift, ListingScreenshotTest.kt) with
 fake_room.py standing in for a TV nearby. The explainers (03, 04 in the phone sets) are
-artwork, not captures, and stay as they are. Review the result with `git diff` before
-uploading.
+artwork, drawn by store_art.py. Review the result with `git diff` before uploading.
 
 The Duo needs you: only DeviceHub's pose buttons fold and unfold its simulator, so the
 script says when to press Open or Closed and waits.
