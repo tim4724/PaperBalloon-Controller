@@ -269,3 +269,5 @@ with tempfile.TemporaryDirectory() as tmp:
         for src, name in ((square, 'ic_launcher'), (round_, 'ic_launcher_round')):
             magick(src, '-resize', f'{px}x{px}', '-define', 'webp:lossless=true',
                    os.path.join(ROOT, f'{RES}mipmap-{dpi}/{name}.webp'))
+    for store in ('icon-512.png', 'developer-page/icon-512.png'):  # Play rounds the corners itself
+        magick(full, '-resize', '512x512', '-alpha', 'off', *stable, 'PNG24:' + os.path.join(ROOT, 'store/play', store))
