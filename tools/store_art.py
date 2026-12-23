@@ -45,9 +45,8 @@ i {{ border-radius: 50%; background: #FFFAF0; }}
 .words {{ letter-spacing: -0.035em; line-height: 1.06; white-space: nowrap; }}
 .dark {{ background: #0B1826; box-sizing: border-box; }}
 img {{ display: block; width: 100%; height: 100%; }}
-.label {{ position: absolute; left: 20px; bottom: 20px; display: flex; align-items: center; gap: 14px; height: 58px; padding: 0 24px;
-  border-radius: 29px; background: #151B23; color: #FFFAF0; font-size: 31px; }}
-.label b {{ font-weight: inherit; font-size: 22px; padding: 5px 14px; margin-right: -12px; border-radius: 20px; background: #2A333E; }}
+.label {{ display: flex; align-items: center; gap: 14px; height: 40px; padding: 0 8px 14px; color: #FFFAF0; font-size: 34px; }}
+.label b {{ font-weight: inherit; font-size: 22px; padding: 5px 14px; border-radius: 20px; background: #2A333E; }}
 '''
 
 
@@ -90,9 +89,10 @@ def phone(screen, x, y, w):
 
 
 def poster(game_id, name, tag, x, y, w):
+    """The name goes above the cover, clear of HexStacker's phones and the racers' steering bars."""
     tag = f'<b>{tag}</b>' if tag else ''
-    return (f'<div style="left:{x}px;top:{y}px;width:{w}px;height:{w * 9 / 16}px"><img src="{cover(game_id)}" '
-            f'style="border-radius:30px"><div class="label">{name}{tag}</div></div>')
+    return (f'<div style="left:{x}px;top:{y}px;width:{w}px"><div class="label">{name}{tag}</div>'
+            f'<img src="{cover(game_id)}" style="height:{w * 9 / 16}px;border-radius:30px"></div>')
 
 
 def your_phone(t, screen, h):
@@ -107,11 +107,11 @@ def your_phone(t, screen, h):
 
 
 def game_night(t, screen, h):
-    w = 724 if h < 2000 else 860
-    gap = 44 if h < 2000 else 52
-    each = w * 9 / 16
+    w = 660 if h < 2000 else 820
+    gap = 34 if h < 2000 else 60
+    each = w * 9 / 16 + 54  # the label and its cover
     top = h * 0.07
-    y = top + 316
+    y = top + 276
     return NIGHT, (stars(1080, int(h * 0.7), 110) + hills('night', 1080, h - 460, 460) + words(t['night'], 100, 0, top, 1080, color='#FFFAF0')
                    + fleet(BALLOON[2], (CORAL, 62, top - 14, 172, -5), (GOLD, 250, top - 70, 76, 7), (GREEN, 906, top + 30, 112, 6),
                            (BLUE, 818, top - 62, 70, -6))
