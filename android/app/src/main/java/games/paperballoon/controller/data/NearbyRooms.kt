@@ -485,7 +485,7 @@ fun nearbyAdverts(context: Context): Flow<List<NearbyAdvert>> = callbackFlow {
 
   trySend(emptyList())
   runCatching { nsd.discoverServices(NEARBY_SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }
-    .onFailure { close(it) }
+    .onFailure { close() } // as in onStartDiscoveryFailed
 
   awaitClose {
     runCatching { nsd.stopServiceDiscovery(listener) }
