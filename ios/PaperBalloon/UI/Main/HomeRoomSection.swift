@@ -146,7 +146,7 @@ private struct RoomCard: View {
 
     private var row: some View {
         HStack(spacing: 14) {
-            GameIcon(game: game, tint: palette.onSurface)
+            GameIcon(game: game)
             VStack(alignment: .leading, spacing: 2) {
                 cardTitle(title, roomCode,
                           codeColor: palette.onSurface.opacity(0.55))
@@ -209,9 +209,7 @@ private struct NearbyCard: View {
 /// color so the name still leads. One concatenated Text, so a long name truncates the
 /// pair as a unit.
 private func cardTitle(_ name: String, _ roomCode: String, codeColor: Color) -> Text {
-    let title = Text(name)
-    guard !roomCode.isEmpty else { return title }
-    return title + Text("  \(roomCode)").foregroundColor(codeColor)
+    Text(name) + Text("  \(roomCode)").foregroundColor(codeColor)
 }
 
 // MARK: - NearbyStatusCard
@@ -270,12 +268,8 @@ private struct NearbyStatusCard: View {
             // Default antenna glyph on purpose: Android's info line quotes the toggle's
             // system icon, but Apple's Settings gives "Local Network" no icon to quote.
             statusLine(Text("To connect directly to the TV, allow **Local Network**."))
-            askButton(verb, action: action)
+            SecondaryButton(action: action) { verb }
         }
-    }
-
-    private func askButton(_ text: Text, action: @escaping () -> Void) -> some View {
-        SecondaryButton(action: action) { text }
     }
 
     /// A 40pt minimum height keeps the muted states interchangeable without the cards
@@ -289,7 +283,7 @@ private struct NearbyStatusCard: View {
         // as it moves between offering and reporting — only the muted color says "status".
         HStack(spacing: 10) {
             if showsProgress {
-                ProgressView().controlSize(.regular)
+                ProgressView()
             } else {
                 Image(systemName: icon).font(.pbTitleMedium)
             }
@@ -299,7 +293,6 @@ private struct NearbyStatusCard: View {
         .foregroundStyle(.secondary)
         .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
         .padding(.horizontal, 4)
-        .contentShape(Rectangle())
     }
 }
 
@@ -362,7 +355,6 @@ private struct PreviewStrip<Content: View>: View {
         RejoinCard(room: CardSamples.rejoinPlain) {}
         RejoinCard(room: CardSamples.rejoinIconless) {}
         RejoinCard(room: CardSamples.rejoinPageTitle) {}
-        RejoinCard(room: CardSamples.rejoinNoCode) {}
         RejoinCard(room: CardSamples.rejoinWithDevice) {}
         // The room's display is still advertising: its name joins the locator, and its
         // relay-declared platform stands in for a remembered URL that named no box.

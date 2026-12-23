@@ -58,8 +58,7 @@ const val PLATFORM_WEB = "web"
 /** Read the optional `pbp` from a join link or relay template. [RecentRoomStore]
  * keeps the first recognized platform so only the launcher's own labels appear. */
 fun devicePlatform(url: String): String? {
-  val uri = runCatching { url.toUri() }.getOrNull() ?: return null
-  val raw = runCatching { uri.getQueryParameter("pbp") }.getOrNull()
+  val raw = runCatching { url.toUri().getQueryParameter("pbp") }.getOrNull()
   return raw?.trim()?.lowercase()
     ?.takeIf { it == PLATFORM_TVOS || it == PLATFORM_ANDROID_TV || it == PLATFORM_WEB }
 }
@@ -152,7 +151,7 @@ data class HomeRooms(
  * duplicate and handing back what it knew are the same match, asked once.
  */
 fun homeRooms(rooms: List<NearbyRoom>, rejoin: RecentRoom?): HomeRooms {
-  val (mine, others) = rooms.partition { it.isSameRoomAs(rejoin) }
+  val (mine, others) = rooms.partition { it.roomCode == rejoin?.roomCode }
   return HomeRooms(mine.firstOrNull(), others.sortedWith(compareBy({ it.label }, { it.joinUrl }, { it.roomCode })))
 }
 
@@ -179,13 +178,6 @@ fun nearbyRoom(advert: NearbyAdvert, lookup: RoomLookup, games: List<Game>): Nea
   )
 }
 
-// Rooms can share a controller URL. Fall back to it only for a code-less rejoin.
-private fun NearbyRoom.isSameRoomAs(recent: RecentRoom?): Boolean {
-  if (recent == null) return false
-  if (recent.roomCode.isEmpty()) return joinUrl == recent.joinUrl
-  return roomCode == recent.roomCode
-}
-
 /**
  * Contract §8 discovery needs `ACCESS_LOCAL_NETWORK` where Local Network Protections are
  * ENFORCED — Android 17 (API 37) for an app targeting 37 — because without the grant mDNS
@@ -206,6 +198,8 @@ private const val ASK_PREFS = "pb_nearby_ask"
 private const val ASKED_KEY = "asked"
 private const val OPTED_IN_KEY = "opted_in"
 
+private fun askPrefs(context: Context) = context.getSharedPreferences(ASK_PREFS, Context.MODE_PRIVATE)
+
 /**
  * Has the player asked for nearby discovery? On API 37+ the permission grant IS the
  * memory (ungranted → the ask button, granted → discovery just runs). Below
@@ -218,12 +212,12 @@ fun nearbyOptedIn(context: Context): Boolean =
   if (Build.VERSION.SDK_INT >= 37) {
     localNetworkPermissionGranted(context)
   } else {
-    context.getSharedPreferences(ASK_PREFS, Context.MODE_PRIVATE).getBoolean(OPTED_IN_KEY, false)
+    askPrefs(context).getBoolean(OPTED_IN_KEY, false)
   }
 
 /** The pre-enforcement opt-in: no permission to ask for, so the tap is the grant. */
 fun setNearbyOptedIn(context: Context) {
-  context.getSharedPreferences(ASK_PREFS, Context.MODE_PRIVATE).edit { putBoolean(OPTED_IN_KEY, true) }
+  askPrefs(context).edit { putBoolean(OPTED_IN_KEY, true) }
 }
 
 /**
@@ -235,7 +229,7 @@ fun setNearbyOptedIn(context: Context) {
  * opt-in memory (the permission itself is that, see MainScreen).
  */
 fun markLocalNetworkAsked(context: Context) {
-  context.getSharedPreferences(ASK_PREFS, Context.MODE_PRIVATE).edit { putBoolean(ASKED_KEY, true) }
+  askPrefs(context).edit { putBoolean(ASKED_KEY, true) }
 }
 
 /**
@@ -245,7 +239,7 @@ fun markLocalNetworkAsked(context: Context) {
  * askable permission as locked.
  */
 fun clearLocalNetworkAsked(context: Context) {
-  context.getSharedPreferences(ASK_PREFS, Context.MODE_PRIVATE).edit { remove(ASKED_KEY) }
+  askPrefs(context).edit { remove(ASKED_KEY) }
 }
 
 /**
@@ -261,9 +255,7 @@ fun clearLocalNetworkAsked(context: Context) {
  */
 fun localNetworkPermanentlyDenied(context: Context, activity: Activity?): Boolean {
   if (activity == null || localNetworkPermissionGranted(context)) return false
-  if (!context.getSharedPreferences(ASK_PREFS, Context.MODE_PRIVATE).getBoolean(ASKED_KEY, false)) {
-    return false
-  }
+  if (!askPrefs(context).getBoolean(ASKED_KEY, false)) return false
   return !ActivityCompat.shouldShowRequestPermissionRationale(
     activity,
     Manifest.permission.ACCESS_LOCAL_NETWORK,
@@ -352,13 +344,7 @@ object NearbyAdvertiser {
  * yet rooms on that hotspot still resolve, and a found room simply replaces the hint.
  */
 fun lanAvailable(context: Context): Flow<Boolean> = callbackFlow {
-  val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE)
-    as? ConnectivityManager
-  if (cm == null) {
-    trySend(true)
-    awaitClose {}
-    return@callbackFlow
-  }
+  val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
   // The callback replays onAvailable for already-up networks, but only asynchronously —
   // seed from the active network so a cellular-only launch doesn't sit on the optimistic
   // default until something changes.
@@ -513,17 +499,13 @@ fun nearbyAdverts(context: Context): Flow<List<NearbyAdvert>> = callbackFlow {
  * dropped at resolution.
  */
 private fun NsdServiceInfo.toAdvert(): NearbyAdvert? {
-  val attrs = attributes ?: return null
-  val code = attrs[CODE_KEY].decodeUtf8()?.trim()
+  val code = attributes[CODE_KEY]?.decodeToString()?.trim()
   // A sanity cap on hostile input, not the format check — AdvertLinger applies the real
   // BASE58/length rule. Any advert field gets the same bound; none is ever this long.
   if (code.isNullOrBlank() || code.length > MAX_ADVERT_LABEL_LENGTH) return null
-  val relayed = attrs[RELAYED_KEY].decodeUtf8() == "1"
+  val relayed = attributes[RELAYED_KEY]?.decodeToString() == "1"
   return NearbyAdvert(sanitizeLabel(serviceName.orEmpty()), code, relayed)
 }
-
-private fun ByteArray?.decodeUtf8(): String? =
-  this?.let { runCatching { String(it, Charsets.UTF_8) }.getOrNull() }
 
 internal fun sanitizeLabel(raw: String): String {
   val clean = raw.trim()

@@ -39,7 +39,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -48,13 +47,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -100,6 +97,7 @@ import games.paperballoon.controller.data.Game
 import games.paperballoon.controller.data.JoinOutcome
 import games.paperballoon.controller.data.JoinResolver
 import games.paperballoon.controller.data.originlessCode
+import games.paperballoon.controller.ui.components.PuckButton
 import games.paperballoon.controller.ui.components.findActivity
 import games.paperballoon.controller.ui.components.stableScreenInsets
 import games.paperballoon.controller.ui.legal.LegalLinks
@@ -243,13 +241,8 @@ internal fun ScanScreen(games: List<Game>, onFinish: (QRScanResult) -> Unit) {
     )
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(stableScreenInsets)) {
-      Row(
-        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        ScannerIconButton(onClick = ::close) {
-          Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close_scanner), tint = Color.White)
-        }
+      PuckButton(onClick = ::close, Modifier.padding(horizontal = 8.dp, vertical = 4.dp)) {
+        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.close_scanner), tint = Color.White)
       }
       Spacer(Modifier.weight(1f))
       Column(
@@ -495,18 +488,6 @@ private fun PermissionDeniedContent(onRetry: () -> Unit, onEnterCode: () -> Unit
     FilledTonalButton(onClick = onEnterCode, modifier = Modifier.fillMaxWidth().height(52.dp)) {
       Text(stringResource(R.string.enter_code_manually), style = MaterialTheme.typography.titleMedium)
     }
-  }
-}
-
-// The close button sits on live video — give it a constant dark puck so it
-// reads on any background.
-@Composable
-private fun ScannerIconButton(onClick: () -> Unit, content: @Composable () -> Unit) {
-  IconButton(
-    onClick = onClick,
-    modifier = Modifier.background(Color.Black.copy(alpha = 0.35f), CircleShape),
-  ) {
-    content()
   }
 }
 

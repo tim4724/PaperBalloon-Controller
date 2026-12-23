@@ -32,21 +32,18 @@ enum JoinResolver {
             return .failure(message: String(localized: "Empty code."))
         }
 
+        let notARoom = JoinOutcome.failure(message: String(localized: "That code isn’t a Paper Balloon room."))
         guard let components = URLComponents(string: trimmed),
               let scheme = components.scheme?.lowercased(),
-              let host = components.host, !host.isEmpty else {
-            return .failure(message: String(localized: "That code isn’t a Paper Balloon room."))
+              let host = components.host?.lowercased(), !host.isEmpty else {
+            return notARoom
         }
 
         var schemeOk = scheme == "https"
         #if DEBUG
         schemeOk = schemeOk || (scheme == "http" && isPrivateHost(host))
         #endif
-        guard schemeOk, components.user == nil, components.password == nil else {
-            return .failure(message: String(localized: "That code isn’t a Paper Balloon room."))
-        }
-
-        let lowerHost = host.lowercased()
+        guard schemeOk, components.user == nil, components.password == nil else { return notARoom }
 
         // A game's own domain (or a launcher preview subdomain): the scanned URL
         // IS the controller — load it verbatim, don't presume its layout. The launcher
@@ -55,16 +52,14 @@ enum JoinResolver {
         if let matched = games.first(where: { g in g.hosts.contains(where: { hostInDomain(host, $0) }) }) {
             game = matched
         } else if hostInDomain(host, PB.launcherHost),
-                  lowerHost != PB.launcherHost, lowerHost != "www." + PB.launcherHost {
-            game = games.first(where: { lowerHost.hasPrefix($0.id) }) ?? Game.syntheticLauncher
+                  host != PB.launcherHost, host != "www." + PB.launcherHost {
+            game = games.first(where: { host.hasPrefix($0.id) }) ?? Game.syntheticLauncher
         } else {
             #if DEBUG
-            guard isPrivateHost(host) else {
-                return .failure(message: String(localized: "That code isn’t a Paper Balloon room."))
-            }
+            guard isPrivateHost(host) else { return notARoom }
             game = .syntheticLauncher
             #else
-            return .failure(message: String(localized: "That code isn’t a Paper Balloon room."))
+            return notARoom
             #endif
         }
 

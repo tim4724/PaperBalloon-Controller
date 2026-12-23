@@ -19,9 +19,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -244,7 +242,7 @@ private fun RoomCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
       ) {
-        GameIcon(game, tint = onCard)
+        GameIcon(game)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
           Text(
             cardTitle(title, roomCode, onCard.copy(alpha = 0.55f)),
@@ -264,7 +262,7 @@ private fun RoomCard(
         }
       }
       Button(onClick, Modifier.fillMaxWidth().heightIn(min = 48.dp).clearAndSetSemantics { }) {
-        Text(stringResource(R.string.join), style = MaterialTheme.typography.titleMedium)
+        Text(play, style = MaterialTheme.typography.titleMedium)
       }
     }
   }
@@ -306,12 +304,7 @@ private fun NearbyCard(room: NearbyRoom, onClick: () -> Unit) = RoomCard(
 // pair as a unit.
 private fun cardTitle(name: String, roomCode: String, codeColor: Color) = buildAnnotatedString {
   append(name)
-  if (roomCode.isNotBlank()) {
-    withStyle(SpanStyle(color = codeColor)) {
-      append("  ")
-      append(roomCode)
-    }
-  }
+  withStyle(SpanStyle(color = codeColor)) { append("  $roomCode") }
 }
 
 // Where discovery currently stands, when it has no room to show for it.
@@ -343,54 +336,47 @@ internal enum class NearbyStatus {
 // idle home screen shouldn't carry a box announcing that a TV simply isn't switched on.
 @Composable
 private fun NearbyStatusCard(state: NearbyStatus, onAsk: () -> Unit, onOpenSettings: () -> Unit) {
-  if (state == NearbyStatus.Ask || state == NearbyStatus.Denied) {
-    val denied = state == NearbyStatus.Denied
-    Column(Modifier.fillMaxWidth()) {
-      // The toggle's name is bolded rather than quoted; it lives in its own resource
-      // (nearby_perm) so the bold span survives translation-driven word order.
-      val perm = stringResource(R.string.nearby_perm)
-      val hint = stringResource(R.string.nearby_hint, perm)
-      StatusLine(
-        buildAnnotatedString {
-          append(hint)
-          val at = hint.indexOf(perm)
-          if (at >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold), at, at + perm.length)
-        },
-        icon = R.drawable.ic_nearby_devices,
-      )
-      Spacer(Modifier.height(8.dp))
-      FilledTonalButton(
-        onClick = if (denied) onOpenSettings else onAsk,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-      ) {
-        Text(
-          stringResource(if (denied) R.string.nearby_denied else R.string.nearby_allow),
-          style = MaterialTheme.typography.titleMedium,
-        )
-      }
-    }
-    return
+  when (state) {
+    NearbyStatus.Ask -> AskBlock(stringResource(R.string.nearby_allow), onAsk)
+    NearbyStatus.Denied -> AskBlock(stringResource(R.string.nearby_denied), onOpenSettings)
+    NearbyStatus.Searching ->
+      StatusLine(AnnotatedString(stringResource(R.string.nearby_searching)), showsProgress = true)
+    NearbyStatus.NoWifi ->
+      StatusLine(AnnotatedString(stringResource(R.string.nearby_no_wifi)), icon = R.drawable.ic_wifi_off)
+    NearbyStatus.None -> StatusLine(AnnotatedString(stringResource(R.string.nearby_none)))
   }
-  StatusLine(
-    AnnotatedString(
-      stringResource(
-        when (state) {
-          NearbyStatus.Searching -> R.string.nearby_searching
-          NearbyStatus.NoWifi -> R.string.nearby_no_wifi
-          else -> R.string.nearby_none
-        },
-      ),
-    ),
-    icon = if (state == NearbyStatus.NoWifi) R.drawable.ic_wifi_off else R.drawable.ic_nearby,
-    showsProgress = state == NearbyStatus.Searching,
-  )
+}
+
+@Composable
+private fun AskBlock(verb: String, onClick: () -> Unit) {
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // The toggle's name is bolded rather than quoted; it lives in its own resource
+    // (nearby_perm) so the bold span survives translation-driven word order.
+    val perm = stringResource(R.string.nearby_perm)
+    val hint = stringResource(R.string.nearby_hint, perm)
+    StatusLine(
+      buildAnnotatedString {
+        append(hint)
+        val at = hint.indexOf(perm)
+        if (at >= 0) addStyle(SpanStyle(fontWeight = FontWeight.Bold), at, at + perm.length)
+      },
+      icon = R.drawable.ic_nearby_devices,
+    )
+    FilledTonalButton(onClick, Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+      Text(verb, style = MaterialTheme.typography.titleMedium)
+    }
+  }
 }
 
 // The slot's one muted voice — the button's metrics (22dp glyph, titleMedium) so the slot
 // doesn't change scale as it moves between offering and reporting; only the muted color
 // says "status". Mirrors iOS `statusLine`.
 @Composable
-private fun StatusLine(text: AnnotatedString, @DrawableRes icon: Int, showsProgress: Boolean = false) {
+private fun StatusLine(
+  text: AnnotatedString,
+  @DrawableRes icon: Int = R.drawable.ic_nearby,
+  showsProgress: Boolean = false,
+) {
   Row(
     Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -454,7 +440,6 @@ private fun RejoinCardsPreview() {
     RejoinCard(CardSamples.rejoinPlain) {}
     RejoinCard(CardSamples.rejoinIconless) {}
     RejoinCard(CardSamples.rejoinPageTitle) {}
-    RejoinCard(CardSamples.rejoinNoCode) {}
     RejoinCard(CardSamples.rejoinWithDevice) {}
     // The room's display is still advertising: its name joins the locator, and its
     // relay-declared platform stands in for a remembered URL that named no box.

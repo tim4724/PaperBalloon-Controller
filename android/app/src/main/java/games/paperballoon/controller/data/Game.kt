@@ -48,7 +48,7 @@ data class Game(
    * Host to SHOW users, from the canonical controller URL — [hosts] is the
    * security allow-list, whose ordering must not become display copy.
    */
-  val displayHost: String? get() = controllerBaseUrl?.let { runCatching { it.toUri().host }.getOrNull() }
+  val displayHost: String? get() = controllerBaseUrl?.toUri()?.host
 
   /**
    * The player-count range ("1–8", or "4" when min == max): numerals only, so it

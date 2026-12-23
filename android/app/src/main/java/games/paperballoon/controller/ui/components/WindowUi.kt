@@ -7,7 +7,6 @@ import android.content.res.Configuration
 import android.view.View
 import android.view.Window
 import android.view.WindowManager
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -27,7 +26,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.window.DialogWindowProvider
@@ -89,7 +87,7 @@ fun AppSheet(
  * IGNORING bar visibility — returning from the immersive game host the bars are
  * still animating back in, and visibility-tracking insets would lay out
  * full-bleed and then shift content as the bars fade back. Deliberately no IME
- * (in-sheet inputs handle that themselves via imePadding).
+ * ([KeyboardSheet] follows the keyboard itself).
  */
 val stableScreenInsets: WindowInsets
   @OptIn(ExperimentalLayoutApi::class)

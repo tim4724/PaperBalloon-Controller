@@ -33,6 +33,7 @@ internal class CameraPreviewView(context: Context) : FrameLayout(context), Previ
 
   private val surfaceView = SurfaceView(context)
   private val mainExecutor = ContextCompat.getMainExecutor(context)
+  private val displayManager = context.getSystemService(DisplayManager::class.java)
 
   private var request: SurfaceRequest? = null
   private var bufferSize: Size? = null
@@ -80,7 +81,7 @@ internal class CameraPreviewView(context: Context) : FrameLayout(context), Previ
   }
 
   override fun onSurfaceRequested(request: SurfaceRequest) {
-    this.request.let { if (it != null && !surfaceProvided) it.willNotProvideSurface() }
+    if (!surfaceProvided) this.request?.willNotProvideSurface()
     this.request = request
     surfaceProvided = false
     val size = request.resolution
@@ -112,20 +113,18 @@ internal class CameraPreviewView(context: Context) : FrameLayout(context), Previ
 
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
-    displayManager()?.registerDisplayListener(displayListener, null)
+    displayManager.registerDisplayListener(displayListener, null)
   }
 
   override fun onDetachedFromWindow() {
     super.onDetachedFromWindow()
-    displayManager()?.unregisterDisplayListener(displayListener)
+    displayManager.unregisterDisplayListener(displayListener)
   }
 
   override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
     super.onLayout(changed, left, top, right, bottom)
     applyTransform()
   }
-
-  private fun displayManager() = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
 
   private fun applyTransform() {
     val buffer = bufferSize ?: return

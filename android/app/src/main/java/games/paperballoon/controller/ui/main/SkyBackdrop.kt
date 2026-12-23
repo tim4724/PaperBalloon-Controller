@@ -124,9 +124,7 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
   val reduceMotion = rememberCoroutineScope().coroutineContext[MotionDurationScale]?.scaleFactor == 0f
   val alive = moving && inView && !reduceMotion
   LaunchedEffect(alive) {
-    if (!alive || skyHeldStill(context)) {
-      return@LaunchedEffect
-    }
+    if (!alive || skyHeldStill(context)) return@LaunchedEffect
     val origin = withInfiniteAnimationFrameNanos { it } - (time * 1e9f).toLong()
     while (true) withInfiniteAnimationFrameNanos { time = (it - origin) / 1e9f }
   }
@@ -136,7 +134,7 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
     // First, so a flight this effect's last run was cancelled in doesn't stay drawn.
     shootingStar.snapTo(0f)
     if (!dark || !alive || shootingStarShown) return@LaunchedEffect
-    delay(Random.nextLong(SHOOTING_STAR_AFTER_MS.first, SHOOTING_STAR_AFTER_MS.last))
+    delay(SHOOTING_STAR_AFTER_MS.random())
     shootingStarShown = true
     shootingStar.animateTo(1f, tween(SHOOTING_STAR_MS, easing = LinearEasing))
   }
@@ -307,7 +305,6 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
     }
     HiddenSky(
       dark,
-      craft = if (dark) NIGHT_CRAFT else DAY_CRAFT,
       flight = { craftFlown + (hiddenSkyAt?.let { time - it } ?: 0f) },
       width = { widthPx },
       lift = statusTop + HIDDEN_SKY_LIFT,
@@ -321,7 +318,8 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
 // grows with the name. Laid out from its own top, HIDDEN_SKY_ABOVE over the top of the screen
 // and [lift] further. iOS: SkyBackdrop.swift's HiddenSky.
 @Composable
-private fun HiddenSky(dark: Boolean, craft: SkyCraft, flight: () -> Float, width: () -> Int, lift: Dp) {
+private fun HiddenSky(dark: Boolean, flight: () -> Float, width: () -> Int, lift: Dp) {
+  val craft = if (dark) NIGHT_CRAFT else DAY_CRAFT
   val onSurface = MaterialTheme.colorScheme.onSurface
   Box(
     Modifier

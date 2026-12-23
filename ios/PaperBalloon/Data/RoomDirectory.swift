@@ -40,28 +40,21 @@ enum RoomDirectory {
     /// Invalid code → .notFound (no network).
     static func lookup(code: String) async -> RoomLookup {
         guard let room = originlessCode(code) else { return .notFound }
-        guard let url = URL(string: PB.relayBase + "/room/" + room) else {
-            return .error
-        }
-        do {
-            let (data, response) = try await session.data(for: URLRequest(url: url))
-            guard let http = response as? HTTPURLResponse else { return .error }
-            switch http.statusCode {
-            case 200:
-                guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                    return .error
-                }
-                let template = (body["url"] as? String)
-                    .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
-                return .found(url: template,
-                              clients: body["clients"] as? Int ?? 0,
-                              maxClients: body["maxClients"] as? Int ?? 0)
-            case 404:
-                return .notFound
-            default:
+        guard let url = URL(string: PB.relayBase + "/room/" + room),
+              let (data, response) = try? await session.data(from: url) else { return .error }
+        switch (response as? HTTPURLResponse)?.statusCode {
+        case 200:
+            guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 return .error
             }
-        } catch {
+            let template = (body["url"] as? String)
+                .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
+            return .found(url: template,
+                          clients: body["clients"] as? Int ?? 0,
+                          maxClients: body["maxClients"] as? Int ?? 0)
+        case 404:
+            return .notFound
+        default:
             return .error
         }
     }

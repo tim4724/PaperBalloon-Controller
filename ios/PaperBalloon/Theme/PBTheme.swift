@@ -23,25 +23,26 @@ extension Color {
 /// role; must stay value-identical to the Android theme, minus the roles only Android's
 /// Material components read. A landscape cut from paper: a sky with a sun over hills by
 /// day, a moon by night, every shape one flat colour. Cards and sheets are neutral, so the
-/// games' own art brings the colour. Coral fills Scan and nothing else. Interactive controls stay the platform's own. Members
-/// are `var` only so the copy helpers can mutate a copy.
+/// games' own art brings the colour. Coral fills Scan and nothing else. Interactive controls
+/// stay the platform's own.
 struct PBPalette: Equatable {
+    /// `var` for `withAccent`'s copy.
     var primary, onPrimary: Color
-    var background, onBackground, surface, onSurface: Color
-    var surfaceVariant, onSurfaceVariant, surfaceContainerHighest: Color
-    var error, inverseSurface, inverseOnSurface: Color
+    let background, onBackground, surface, onSurface: Color
+    let surfaceVariant, onSurfaceVariant, surfaceContainerHighest: Color
+    let error, inverseSurface, inverseOnSurface: Color
     /// The Scan button.
-    var action, onAction: Color
+    let action, onAction: Color
     /// The fill of the cards and sheets, and the cards' hairline.
-    var sheet, line: Color
+    let sheet, line: Color
     /// The ghost button's fill and 1.5pt line.
-    var ghost, ghostLine: Color
+    let ghost, ghostLine: Color
     /// The home sky (SkyBackdrop), zenith to horizon.
-    var sky: [Color]
+    let sky: [Color]
     /// The two hills behind the front one, which is the background's own colour.
-    var hills: [Color]
+    let hills: [Color]
     /// The sun, or the moon.
-    var orb: Color
+    let orb: Color
     /// The balloons, biggest first, in the players' colours, each with the deep tone its far
     /// folds take.
     static let fleet = [Color(pbHex: 0xFF7A59), Color(pbHex: 0xFFC247), Color(pbHex: 0x4CC790)]
@@ -109,7 +110,7 @@ struct PBPalette: Equatable {
 // MARK: - Luminance / contrast
 
 /// WCAG relative luminance of a color's sRGB components.
-func relativeLuminance(_ color: Color) -> Double {
+private func relativeLuminance(_ color: Color) -> Double {
     var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
     let uiColor = UIColor(color)
     if !uiColor.getRed(&r, green: &g, blue: &b, alpha: &a) {

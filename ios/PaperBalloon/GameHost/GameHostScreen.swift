@@ -42,11 +42,10 @@ struct GameHostScreen: View {
     // Item-based so the sheet always receives the CURRENT profile: @State read inside a
     // sheet content closure is not dependency-tracked and can be stale.
     @State private var renameRequest: RenameRequest? = nil
-    // The request whose sheet is on screen, from presenting until it has fully gone. The
-    // page can't be tapped while a sheet is up, so a new request arrives only while one
-    // is sliding out — it waits in queuedRenames and opens once the old sheet is gone.
-    @State private var shownRename: RenameRequest? = nil
-    @State private var queuedRenames: [RenameRequest] = []
+    // The unfinished requests, oldest first: the head's sheet is on screen, until it has
+    // fully gone. The page can't be tapped while a sheet is up, so a new request arrives
+    // only while one is sliding out — it opens once the old sheet is gone.
+    @State private var renames: [RenameRequest] = []
     // The last request whose editName() Promise was answered, so each is answered once
     // (Save answers it before the dismissal does). Answers go out in request order —
     // the page matches them to its Promises by that order.
@@ -132,20 +131,10 @@ struct GameHostScreen: View {
             // join is over in a second or two, so on the join cover it only fades in once
             // loading runs long; the retry cover has it at once.
             if failed || (loading && slowLoad) {
-                Button(action: onLeave) {
-                    // Glyph and glass as the name sheet's close.
-                    Image(systemName: "xmark")
-                        .font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(palette.onSurface)
-                        .frame(width: 44, height: 44)
-                        .modifier(ChromeGlass(shape: Circle(), fallback: Color(uiColor: .tertiarySystemFill)))
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Leave game")
-                .padding(.leading, 16)
-                .zIndex(2)
-                .transition(.opacity)
+                GlassCloseButton(label: String(localized: "Leave game"), action: onLeave)
+                    .padding(.leading, 16)
+                    .zIndex(2)
+                    .transition(.opacity)
             }
         }
         // The game surface never resizes for the keyboard (the page sees its own
@@ -163,11 +152,10 @@ struct GameHostScreen: View {
         // theme-color and accent-color so it reads as part of the game; it overrides the
         // host's system-mode palette below for itself alone.
         .keyboardSheet(item: $renameRequest, onDismiss: {
-            if let shown = shownRename { settleRename(shown, name: nil) }
-            shownRename = nil
-            if !queuedRenames.isEmpty {
-                requestRename(queuedRenames.removeFirst())
-            }
+            guard let closed = renames.first else { return }
+            settleRename(closed, name: nil)
+            renames.removeFirst()
+            renameRequest = renames.first
         }, surfaceTint: renameRequest?.colors.surface) { request in
             ProfileSheet(initial: request.profile, onSave: { saved in
                 ProfileStore.save(saved)
@@ -210,8 +198,7 @@ struct GameHostScreen: View {
         .task {
             RecentRoomStore.enter()
             defer { RecentRoomStore.leave() }
-            // Park until the task is cancelled — i.e. until this screen goes away.
-            while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+            await untilCancelled()
         }
         // Relay this room to the local network while we're in it, so the next player can
         // tap instead of scan — and so the room stays discoverable even if its display
@@ -222,20 +209,19 @@ struct GameHostScreen: View {
             guard let room = RecentRoomStore.current() else { return }
             NearbyAdvertiser.shared.start(roomCode: room.roomCode)
             defer { NearbyAdvertiser.shared.stop() }
-            // Park until the task is cancelled — i.e. until this screen goes away.
-            // A loop rather than one capped sleep so no session length outlives the
-            // advertisement; each hourly wake is a no-op.
-            while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+            await untilCancelled()
         }
     }
 
+    /// Parks a `.task` until it is cancelled — i.e. until this screen goes away. A loop
+    /// rather than one capped sleep, so no session outlives it; each hourly wake is a no-op.
+    private func untilCancelled() async {
+        while !Task.isCancelled { try? await Task.sleep(for: .seconds(3600)) }
+    }
+
     private func requestRename(_ request: RenameRequest) {
-        if shownRename == nil {
-            shownRename = request
-            renameRequest = request
-        } else {
-            queuedRenames.append(request)
-        }
+        renames.append(request)
+        if renames.count == 1 { renameRequest = request }
     }
 
     /// Answers the page's editName() for `request`: the saved name, or nil when dismissed.
@@ -256,7 +242,7 @@ struct GameHostScreen: View {
 }
 
 /// One answer to the page's editName(): the saved name, or nil for a dismissal.
-struct NameResult: Equatable {
+struct NameResult {
     let id = UUID()
     let name: String?
 }

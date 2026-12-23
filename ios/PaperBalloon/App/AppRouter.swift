@@ -128,14 +128,10 @@ enum Route: Hashable {
 
 struct RootView: View {
 
-    @Bindable private var router: AppRouter
+    @Bindable var router: AppRouter
     // App Clip only: the full-app offer, raised when a game hands back to home — the
     // moment the player has just seen what it does, and never over a live controller.
     @State private var offerFullApp = false
-
-    init(router: AppRouter) {
-        self.router = router
-    }
 
     var body: some View {
         ZStack {
@@ -226,7 +222,7 @@ struct MessageOverlay: View {
     @Environment(MessageCenter.self) private var messages
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack {
             if let toast = messages.toast {
                 Text(toast)
                     .font(.pbBodyMedium)

@@ -149,7 +149,7 @@ struct MainScreen: View {
             // pills with the system's standard gap — and the system keeps them the
             // same height (the icon-only About item becomes a circle on its own).
             // Labels are .primary (scheme-adaptive) so the glass legibility flip works
-            // over poster art.
+            // over poster art; the default accent tint would pin their colour.
             ToolbarItem(placement: .topBarTrailing) {
                 chipButton()
             }
@@ -197,10 +197,6 @@ struct MainScreen: View {
         // gating as the room poll, and it keeps the Local Network prompt off the
         // game host and off a first launch nobody asked anything of yet.
         .onChange(of: isTopVisible, initial: true) { _, visible in
-            if !visible {
-                joins.cancel()
-                poll.pause()
-            }
             if visible {
                 // Re-read the profile on pop-back: a rename inside the game host writes
                 // the store, and home's chip — and the next game's name — must follow.
@@ -209,6 +205,9 @@ struct MainScreen: View {
                 profile = ProfileStore.load()
                 // And the ask: a first join may have shown the prompt meanwhile.
                 lanAsked = LocalNetworkAsked.isSet
+            } else {
+                joins.cancel()
+                poll.pause()
             }
             if visible && lanAsked { nearby.start() } else { nearby.stop() }
             // Unlike the browser, not gated on the ask: watching the path is
@@ -339,7 +338,6 @@ struct MainScreen: View {
                     .font(.pbLabelLarge)
                     .lineLimit(1)
             }
-            // .primary is scheme-adaptive, so the glass legibility flip works over posters.
             .foregroundStyle(Color.primary)
         }
     }
@@ -348,8 +346,6 @@ struct MainScreen: View {
         Button {
             onOpenAbout()
         } label: {
-            // .primary rides the glass legibility adaptation; the default accent
-            // tint would pin the color and ignore the poster art beneath the bar.
             Image(systemName: "info.circle")
                 .foregroundStyle(Color.primary)
         }
@@ -370,7 +366,6 @@ struct MainScreen: View {
         }
     }
 
-    @MainActor
     private func perform(_ action: SheetAction) {
         switch action {
         case .scan:

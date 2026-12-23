@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
@@ -262,7 +263,7 @@ fun deviceName(platform: String?): String? = when (platform) {
  * so a plate underneath would only show as a ring around a frame.
  */
 @Composable
-fun GameIcon(game: Game, tint: Color) {
+fun GameIcon(game: Game) {
   val bitmap = rememberArt(game.icon)?.image
   if (bitmap != null) {
     Image(
@@ -273,9 +274,15 @@ fun GameIcon(game: Game, tint: Color) {
     )
   } else {
     Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-      Icon(painterResource(R.drawable.ic_tv), contentDescription = null, Modifier.size(34.dp), tint = tint)
+      Icon(painterResource(R.drawable.ic_tv), contentDescription = null, Modifier.size(34.dp))
     }
   }
+}
+
+/** A white icon on a constant dark puck, so a control over live video reads on any frame. */
+@Composable
+fun PuckButton(onClick: () -> Unit, modifier: Modifier = Modifier, icon: @Composable () -> Unit) {
+  IconButton(onClick, modifier.background(Color.Black.copy(alpha = 0.35f), CircleShape), content = icon)
 }
 
 /** Numbered instruction row. */

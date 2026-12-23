@@ -44,31 +44,29 @@ object RoomDirectory {
   /** Probe the relay for a room code. Never throws; network failure → [RoomLookup.Error]. */
   suspend fun lookup(code: String): RoomLookup = withContext(Dispatchers.IO) {
     val room = originlessCode(code) ?: return@withContext RoomLookup.NotFound
-    val conn = runCatching {
-      (URL("$RELAY_BASE/room/$room").openConnection() as HttpURLConnection).apply {
+    runCatching {
+      val conn = (URL("$RELAY_BASE/room/$room").openConnection() as HttpURLConnection).apply {
         connectTimeout = 5000
         readTimeout = 5000
       }
-    }.getOrElse { return@withContext RoomLookup.Error }
-    try {
-      when (conn.responseCode) {
-        200 -> {
-          val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-          RoomLookup.Found(
-            // Not optString: that reads a JSON null as the string "null".
-            url = (json.opt("url") as? String)?.ifBlank { null },
-            clients = json.optInt("clients", 0),
-            maxClients = json.optInt("maxClients", 0),
-          )
+      try {
+        when (conn.responseCode) {
+          200 -> {
+            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+            RoomLookup.Found(
+              // Not optString: that reads a JSON null as the string "null".
+              url = (json.opt("url") as? String)?.ifBlank { null },
+              clients = json.optInt("clients"),
+              maxClients = json.optInt("maxClients"),
+            )
+          }
+          404 -> RoomLookup.NotFound
+          else -> RoomLookup.Error
         }
-        404 -> RoomLookup.NotFound
-        else -> RoomLookup.Error
+      } finally {
+        conn.disconnect()
       }
-    } catch (_: Exception) {
-      RoomLookup.Error
-    } finally {
-      conn.disconnect()
-    }
+    }.getOrDefault(RoomLookup.Error)
   }
 }
 

@@ -6,9 +6,6 @@ import androidx.core.net.toUri
 import games.paperballoon.controller.BuildConfig
 import games.paperballoon.controller.R
 
-/** Id of the stand-in game used when a launcher subdomain matches no real game. */
-const val SYNTHETIC_GAME_ID = "paperballoon"
-
 /** The suite's canonical launcher domain (paperballoon.games links, display fallback). */
 const val LAUNCHER_HOST = "paperballoon.games"
 
@@ -76,9 +73,9 @@ object JoinResolver {
     val s = raw.trim()
     if (s.isEmpty()) return JoinOutcome.Failure(R.string.error_empty_code)
 
-    val uri = runCatching { s.toUri() }.getOrNull()
-    val host = uri?.host
-    val scheme = uri?.scheme?.lowercase()
+    val uri = s.toUri()
+    val host = uri.host?.lowercase()
+    val scheme = uri.scheme?.lowercase()
     if (scheme == null || host.isNullOrEmpty()) {
       return JoinOutcome.Failure(R.string.error_not_paperballoon_room)
     }
@@ -89,9 +86,8 @@ object JoinResolver {
     // itself (and www) is the website: no room lives there.
     val game = games.firstOrNull { g -> g.hosts.any { hostInDomain(host, it) } }
       ?: when {
-        hostInDomain(host, LAUNCHER_HOST) &&
-          !host.equals(LAUNCHER_HOST, true) && !host.equals("www.$LAUNCHER_HOST", true) ->
-          games.firstOrNull { host.lowercase().startsWith(it.id) } ?: launcherGame
+        hostInDomain(host, LAUNCHER_HOST) && host != LAUNCHER_HOST && host != "www.$LAUNCHER_HOST" ->
+          games.firstOrNull { host.startsWith(it.id) } ?: launcherGame
         // Debug only: a LAN dev server isn't any known game's host — load it as its
         // own trusted controller so a locally served page can be tested end-to-end.
         BuildConfig.DEBUG && isPrivateHost(host) -> launcherGame
@@ -120,7 +116,7 @@ object JoinResolver {
 
   // Fallback metadata for trusted deployments without a manifest entry.
   private val launcherGame = Game(
-    id = SYNTHETIC_GAME_ID,
+    id = "paperballoon",
     name = "Paper Balloon",
     status = "live",
     accentColor = DefaultAccent,
@@ -134,7 +130,7 @@ object JoinResolver {
 fun validRoomCode(code: String): Boolean =
   code.length == ROOM_CODE_LENGTH && code.all { it in BASE58 }
 
-internal data class CodeEdit(val shown: String, val submit: String? = null)
+internal data class CodeEdit(val shown: String, val submit: String?)
 
 /** A complete paste replaces a partial code. Reject other invalid edits whole:
  * filtering or truncating could silently submit a different room. */

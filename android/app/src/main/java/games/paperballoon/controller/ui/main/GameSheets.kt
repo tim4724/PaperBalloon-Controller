@@ -44,7 +44,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -102,6 +101,7 @@ import games.paperballoon.controller.ui.components.AppSheet
 import games.paperballoon.controller.ui.components.GameArt
 import games.paperballoon.controller.ui.components.JoinButtons
 import games.paperballoon.controller.ui.components.PlaySteps
+import games.paperballoon.controller.ui.components.PuckButton
 import java.io.File
 import java.text.NumberFormat
 import java.util.concurrent.Executors
@@ -509,16 +509,13 @@ private fun GameplayLoop(game: Game, url: String) {
     }
     // The icon shows the state, the label names the action.
     if (videoRendering && hasAudio) {
-      IconButton(
+      PuckButton(
         onClick = {
           muted = !muted
           // A player that hasn't started yet takes `muted` once it has.
           player?.applyMuted(muted)
         },
-        modifier = Modifier
-          .align(Alignment.TopEnd)
-          .padding(8.dp)
-          .background(Color.Black.copy(alpha = 0.35f), CircleShape),
+        modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
       ) {
         Icon(
           painterResource(if (muted) R.drawable.ic_volume_off else R.drawable.ic_volume_up),
@@ -706,13 +703,12 @@ private fun TrailerFullscreen(file: File, source: Rect, onClose: (positionMs: In
         )
         // The X sits on the video's corner rather than the screen's, where it would
         // straddle the pillarbox edge on a wider screen.
-        IconButton(
+        PuckButton(
           onClick = { close(player?.currentPosition ?: 0) },
           modifier = Modifier
             .align(Alignment.TopStart)
             .padding(12.dp)
-            .graphicsLayer { alpha = progress.value }
-            .background(Color.Black.copy(alpha = 0.35f), CircleShape),
+            .graphicsLayer { alpha = progress.value },
         ) {
           Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.trailer_close), tint = Color.White)
         }

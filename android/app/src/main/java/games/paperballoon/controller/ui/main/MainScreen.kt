@@ -12,7 +12,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
@@ -47,7 +46,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -401,7 +399,7 @@ internal fun MainScreen(
             modifier = Modifier
               // About a phone's width on a wide screen, as on iOS.
               .then(if (wide) Modifier.widthIn(max = WIDE_DOCK_WIDTH + 32.dp) else Modifier)
-              // The container no longer reserves the nav bar; lift the dock above it here.
+              // The container leaves the nav bar to its children; lift the dock above it.
               .windowInsetsPadding(stableScreenInsets.only(WindowInsetsSides.Bottom))
               .padding(horizontal = 16.dp, vertical = 12.dp),
           )

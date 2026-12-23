@@ -40,7 +40,7 @@ internal class ManifestStore {
   fun games(context: Context): StateFlow<List<Game>> = state(context)
 
   /** Fetches the served manifest and, when it validates, persists + publishes it live. */
-  internal suspend fun refresh(context: Context, fetch: () -> String? = ::fetchText) {
+  suspend fun refresh(context: Context, fetch: () -> String? = ::fetchText) {
     if (refreshed) return
     refreshed = true
     val flow = state(context)

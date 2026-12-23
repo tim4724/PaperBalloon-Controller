@@ -75,46 +75,27 @@ enum PB {
 struct Game: Identifiable, Hashable {
     let id: String
     let name: String
-    let status: String
-    let minPlayers: Int?     // player-count range endpoints, e.g. 1...8;
-    let maxPlayers: Int?     // rendered as the numeric players chip (playersRange)
-    let video: String?
-    let accentColor: Color
-    let art: String?
+    var status = "soon"
+    var minPlayers: Int?     // player-count range endpoints, e.g. 1...8;
+    var maxPlayers: Int?     // rendered as the numeric players chip (playersRange)
+    var video: String?
+    var accentColor = PB.defaultAccent
+    var art: String?
     /// Square brand mark, same asset-path + cache rules as `art`. Distinct from the
     /// 16:9 cover: a poster crop is unreadable at icon size (NearbyCard).
-    let icon: String?
+    var icon: String?
     /// The game's canonical controller origin. Display only (`displayHost`): a join always
     /// loads a URL the scan or the relay directory named, never one built from this.
-    let controllerBaseUrl: String?
-    let hosts: [String]
+    var controllerBaseUrl: String?
+    var hosts: [String] = []
     /// Native TV apps: platform id -> "live" | "soon". Display-only; ids map to
     /// device chips in the info sheet (PlatformChips), unknown ids are ignored.
-    let tvApps: [String: String]
+    var tvApps: [String: String] = [:]
     /// Store page per TV platform id (https). Each app links only its own store's
     /// platform — iOS the appletv entry, Android the androidtv one (PlatformChips).
     /// A map beside tvApps rather than a reshaped tvApps, which installed builds
     /// parse as id -> status.
-    let tvStores: [String: String]
-
-    init(id: String, name: String, status: String = "soon",
-         minPlayers: Int? = nil, maxPlayers: Int? = nil, video: String? = nil, accentColor: Color = PB.defaultAccent,
-         art: String? = nil, icon: String? = nil, controllerBaseUrl: String? = nil, hosts: [String] = [],
-         tvApps: [String: String] = [:], tvStores: [String: String] = [:]) {
-        self.id = id
-        self.name = name
-        self.status = status
-        self.minPlayers = minPlayers
-        self.maxPlayers = maxPlayers
-        self.video = video
-        self.accentColor = accentColor
-        self.art = art
-        self.icon = icon
-        self.controllerBaseUrl = controllerBaseUrl
-        self.hosts = hosts
-        self.tvApps = tvApps
-        self.tvStores = tvStores
-    }
+    var tvStores: [String: String] = [:]
 
     /// Beta is playable like live, only labelled differently. Any other value —
     /// including one a newer manifest invents — reads as coming soon.
@@ -176,37 +157,32 @@ enum GamesManifest {
               let hosts = (obj["hosts"] ?? []) as? [String],
               hosts.allSatisfy({ blankToNil($0) != nil }) else { return nil }
 
-        let status = (obj["status"] as? String) ?? "soon"
-        // Player counts are structural data; the display copy is rendered from them
-        // as the numeric players chip (Game.playersRange), not stored per game.
-        let minPlayers = optPositiveInt(obj["minPlayers"])
-        let maxPlayers = optPositiveInt(obj["maxPlayers"])
-        // A trailer is an https URL, fetched to cache on demand (TrailerCache).
-        let video = httpsURL(obj["video"])
-        let accentColor = parseHexColor((obj["accentColor"] as? String) ?? "")
+        return Game(
+            id: id,
+            name: name,
+            status: (obj["status"] as? String) ?? "soon",
+            // Player counts are structural data; the display copy is rendered from them
+            // as the numeric players chip (Game.playersRange), not stored per game.
+            minPlayers: optPositiveInt(obj["minPlayers"]),
+            maxPlayers: optPositiveInt(obj["maxPlayers"]),
+            // A trailer is an https URL, fetched to cache on demand (TrailerCache).
+            video: httpsURL(obj["video"]),
+            accentColor: parseHexColor((obj["accentColor"] as? String) ?? ""),
+            art: artPath(obj["art"]),
+            icon: artPath(obj["icon"]),
+            controllerBaseUrl: httpsURL(obj["controllerBaseUrl"]),
+            hosts: hosts,
+            // Display-only, so lenient where hosts is strict: a non-string status
+            // drops that entry rather than failing the parse.
+            tvApps: ((obj["tvApps"] as? [String: Any]) ?? [:]).compactMapValues { $0 as? String },
+            // Same leniency, and https only like every other URL field.
+            tvStores: ((obj["tvStores"] as? [String: Any]) ?? [:]).compactMapValues { httpsURL($0) }
+        )
+    }
 
-        var art = blankToNil(obj["art"])
-        if let a = art, a.hasPrefix("/") {
-            art = String(a.dropFirst())
-        }
-
-        var icon = blankToNil(obj["icon"])
-        if let i = icon, i.hasPrefix("/") {
-            icon = String(i.dropFirst())
-        }
-
-        let controllerBaseUrl = httpsURL(obj["controllerBaseUrl"])
-
-        // Display-only, so lenient where hosts is strict: a non-string status
-        // drops that entry rather than failing the parse.
-        let tvApps = ((obj["tvApps"] as? [String: Any]) ?? [:]).compactMapValues { $0 as? String }
-        // Same leniency, and https only like every other URL field.
-        let tvStores = ((obj["tvStores"] as? [String: Any]) ?? [:]).compactMapValues { httpsURL($0) }
-
-        return Game(id: id, name: name, status: status,
-                    minPlayers: minPlayers, maxPlayers: maxPlayers, video: video, accentColor: accentColor,
-                    art: art, icon: icon, controllerBaseUrl: controllerBaseUrl, hosts: hosts,
-                    tvApps: tvApps, tvStores: tvStores)
+    /// Drops the leading "/" of a site-relative path (see `remoteArtURL`).
+    private static func artPath(_ value: Any?) -> String? {
+        blankToNil(value).map { $0.hasPrefix("/") ? String($0.dropFirst()) : $0 }
     }
 
     /// Match Android's Int range. JSONSerialization bridges true to NSNumber(1).
@@ -281,11 +257,8 @@ func isPrivateHost(_ host: String?) -> Bool {
     guard let host else { return false }
     let h = host.lowercased()
     if h == "localhost" || h.hasSuffix(".local") { return true }
-    let octets = h.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
-    guard octets.count == 4, octets.allSatisfy({ ($0 ?? -1) >= 0 && ($0 ?? -1) <= 255 }) else {
-        return false
-    }
-    let a = octets[0]!, b = octets[1]!
+    let octets = h.split(separator: ".", omittingEmptySubsequences: false).map { UInt8($0) }
+    guard octets.count == 4, !octets.contains(nil), let a = octets[0], let b = octets[1] else { return false }
     return a == 10
         || (a == 172 && (16...31).contains(b))
         || (a == 192 && b == 168)

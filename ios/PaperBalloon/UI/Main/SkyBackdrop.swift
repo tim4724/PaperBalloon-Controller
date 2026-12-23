@@ -51,9 +51,6 @@ struct SkyBackdrop: View {
     @State private var lastTap = Date.distantPast
     /// Once a launch: a second visit to the night sky doesn't get another.
     @MainActor private static var shootingStarShown = false
-    /// Once a launch: which of each sky's craft tows the banner.
-    private static let dayCraft = SkyCraft.allCases.filter { !$0.night }.randomElement()!
-    private static let nightCraft = SkyCraft.allCases.filter(\.night).randomElement()!
 
     // How far the sky reaches above the content: past the top of the screen, with room to
     // spare for a pull-down bounce.
@@ -213,8 +210,7 @@ struct SkyBackdrop: View {
                         if let hiddenSkyAt {
                             TimelineView(.animation(paused: !ticking)) { timeline in
                                 let t = (heldAt ?? timeline.date).timeIntervalSince(clockStart)
-                                HiddenSky(dark: dark, craft: dark ? Self.nightCraft : Self.dayCraft,
-                                          flight: craftFlown + max(0, t - hiddenSkyAt))
+                                HiddenSky(dark: dark, flight: craftFlown + max(0, t - hiddenSkyAt))
                             }
                         }
                     }
@@ -546,10 +542,12 @@ private struct WindowTaps: UIViewRepresentable {
 /// the screen. Android: SkyBackdrop.kt's HiddenSky, which its RubberBand lets a pull show.
 private struct HiddenSky: View {
     let dark: Bool
-    let craft: SkyCraft
     /// Seconds the craft has flown while pulls showed it.
     let flight: TimeInterval
 
+    /// Once a launch: which of each sky's craft tows the banner.
+    private static let dayCraft = SkyCraft.allCases.filter { !$0.night }.randomElement()!
+    private static let nightCraft = SkyCraft.allCases.filter(\.night).randomElement()!
     static let center: CGFloat = -105
     static let height: CGFloat = 190
     // From the top of this view: 36 points above the screen's top.
@@ -565,6 +563,7 @@ private struct HiddenSky: View {
     ]
 
     var body: some View {
+        let craft = dark ? Self.nightCraft : Self.dayCraft
         GeometryReader { geo in
             let width = geo.size.width
             ZStack(alignment: .topLeading) {

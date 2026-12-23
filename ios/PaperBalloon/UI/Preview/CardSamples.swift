@@ -78,9 +78,6 @@ enum CardSamples {
     /// The controller's own page title, once captured, outranks the manifest name.
     static let rejoinPageTitle = rejoin(title: "HexStacker — Runde 3")
 
-    /// A URL that surfaced no room code: the demoted code span is omitted.
-    static let rejoinNoCode = rejoin(roomCode: "")
-
     /// A resolved target naming its box through `pbp` (§6).
     static let rejoinWithDevice = rejoin(joinUrl: "https://hexstacker.com/BiBz3b?pbp=tvos")
 
@@ -110,14 +107,13 @@ enum CardSamples {
     // nearby room it can name a box its own URL doesn't — hence the separate knob.
     private static func rejoin(
         game: Game = hexStacker,
-        roomCode: String = "BiBz3b",
         joinUrl: String = "https://hexstacker.com/BiBz3b",
         title: String? = nil,
         platform: String? = nil
     ) -> RecentRoom {
         RecentRoom(game: game,
                    joinUrl: joinUrl,
-                   roomCode: roomCode,
+                   roomCode: "BiBz3b",
                    title: title,
                    platform: platform ?? devicePlatform(fromUrl: joinUrl))
     }

@@ -91,10 +91,8 @@ struct GameInfoSheet: View {
     @ViewBuilder private var play: some View {
         if game.isPlayable {
             VStack(alignment: .leading, spacing: 16) {
-                StepRow(number: 1, text: AttributedString(
-                    String(format: String(localized: "Start %@ on your TV."), game.name)))
-                StepRow(number: 2, text: AttributedString(
-                    String(localized: "Scan the room code it shows.")))
+                StepRow(number: 1, text: String(format: String(localized: "Start %@ on your TV."), game.name))
+                StepRow(number: 2, text: String(localized: "Scan the room code it shows."))
             }
             .padding(.vertical, 4)
             JoinButtons(onScan: onScan, onEnterCode: onEnterCode)
@@ -641,7 +639,6 @@ private struct LoopingPlayerView: UIViewRepresentable {
         private var wasPaused = false
 
         func configure(asset: AVURLAsset, muted: Bool, paused: Bool) {
-            guard player == nil else { return }
             let item = AVPlayerItem(asset: asset)
             let queuePlayer = AVQueuePlayer()
             queuePlayer.isMuted = muted

@@ -12,11 +12,6 @@ let nearbyServiceType = "_paperballoon._tcp"
 /// this DNS error surfacing on a browse is the only "you said no" signal there is.
 private let dnsPolicyDeniedCode: Int32 = -65570
 
-private func isPolicyDenied(_ error: NWError) -> Bool {
-    if case .dns(let code) = error { return code == dnsPolicyDeniedCode }
-    return false
-}
-
 /// TXT `c` — the room code, the advertisement's payload (§8).
 private let codeKey = "c"
 
@@ -76,7 +71,7 @@ func sanitizeAdvertLabel(_ raw: String) -> String {
 /// else. The code is the whole payload — everything the card needs (join URL, `pbp`,
 /// liveness, occupancy) comes from resolving it against the relay, which is authoritative
 /// where the LAN is not. A record can therefore name a room but never propose an origin.
-struct NearbyAdvert: Equatable, Hashable {
+struct NearbyAdvert: Equatable {
     /// The DNS-SD instance name minus the §8 suffix: the display's own label ("Living Room").
     let label: String
     /// TXT `c` — the room code.
@@ -154,9 +149,9 @@ struct HomeRooms {
 /// looking at two cards for the same room. The rejoin card wins, because it carries the
 /// captured page title, and it inherits the advertisement it displaced: dropping the
 /// duplicate and handing back what it knew are the same match, asked once.
-func homeRooms(_ rooms: [NearbyRoom], rejoin: RecentRoom? = nil) -> HomeRooms {
-    HomeRooms(rejoinAdvert: rooms.first { $0.isSameRoom(as: rejoin) },
-              nearby: rooms.filter { !$0.isSameRoom(as: rejoin) }
+func homeRooms(_ rooms: [NearbyRoom], rejoin: RecentRoom?) -> HomeRooms {
+    HomeRooms(rejoinAdvert: rooms.first { $0.roomCode == rejoin?.roomCode },
+              nearby: rooms.filter { $0.roomCode != rejoin?.roomCode }
                   .sorted { ($0.label, $0.joinUrl, $0.roomCode) < ($1.label, $1.joinUrl, $1.roomCode) })
 }
 
@@ -176,15 +171,6 @@ func nearbyRoom(_ advert: NearbyAdvert, lookup: RoomLookup, games: [Game]) -> Ne
     // A relayed record's instance name is the relaying phone's own, not the TV's.
     return NearbyRoom(label: advert.relayed ? "" : advert.label, game: game, roomCode: roomCode,
                       joinUrl: joinUrl)
-}
-
-extension NearbyRoom {
-    // Rooms can share a controller URL. Fall back to it only for a code-less rejoin.
-    func isSameRoom(as recent: RecentRoom?) -> Bool {
-        guard let recent else { return false }
-        if recent.roomCode.isEmpty { return joinUrl == recent.joinUrl }
-        return roomCode == recent.roomCode
-    }
 }
 
 /// Whether this app has put the Local Network prompt in front of the player — the one
@@ -326,10 +312,7 @@ enum LocalNetworkAsked {
 
     private var browser: NWBrowser?
 
-    /// Idempotent. This is what triggers the Local Network permission prompt: on a
-    /// denial the browser parks in `.waiting(PolicyDenied)` and we simply never see a
-    /// room, which is the same as an empty network — the join card's scan/code path
-    /// is the fallback either way, so there's nothing to report.
+    /// Idempotent. This is what triggers the Local Network permission prompt.
     func start() {
         #if DEBUG
         // Only the listing test needs to discover an actual advertised room.
@@ -346,12 +329,10 @@ enum LocalNetworkAsked {
         }
         browser.stateUpdateHandler = { [weak self] state in
             switch state {
-            case .waiting(let error):
-                // Any non-denied .waiting is transient (no network yet) and resolves
-                // itself, so leave the browser running.
-                if isPolicyDenied(error) {
-                    Task { @MainActor in self?.permissionDenied = true }
-                }
+            // Any other .waiting is transient (no network yet) and resolves itself, so
+            // leave the browser running.
+            case .waiting(.dns(dnsPolicyDeniedCode)):
+                Task { @MainActor in self?.permissionDenied = true }
             case .ready:
                 Task { @MainActor in self?.permissionDenied = false }
             case .failed:

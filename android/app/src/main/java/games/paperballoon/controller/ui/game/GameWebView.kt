@@ -1,7 +1,6 @@
 package games.paperballoon.controller.ui.game
 
 import android.annotation.SuppressLint
-import android.content.pm.ApplicationInfo
 import android.content.res.Configuration
 import android.graphics.Rect
 import android.os.Build
@@ -20,6 +19,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import games.paperballoon.controller.BuildConfig
 import games.paperballoon.controller.ui.components.denyLocalFileAccess
 import games.paperballoon.controller.ui.components.gestureNavEnabled
 
@@ -43,8 +43,7 @@ internal fun GameWebView(
     onRelease = { it.destroy() },
     factory = { ctx ->
       // Never expose a player's live game socket to chrome://inspect in production.
-      val debuggable = (ctx.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
-      WebView.setWebContentsDebuggingEnabled(debuggable)
+      WebView.setWebContentsDebuggingEnabled(BuildConfig.DEBUG)
       WebView(ctx).apply {
         layoutParams = ViewGroup.LayoutParams(
           ViewGroup.LayoutParams.MATCH_PARENT,

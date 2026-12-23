@@ -112,10 +112,10 @@ private fun GameCard(
   val haptics = LocalHapticFeedback.current
   val art = rememberArt(game.art)
   // Whether the art is light where the status bar's icon row crosses this poster; null
-  // while the bar is elsewhere or the art hasn't
-  // decoded. Decided in the positioned callback so the card only recomposes on a flip,
-  // not on every scroll frame. Root coordinates are window coordinates (edge to edge),
-  // so root y = 0 is the top of the screen.
+  // while the bar is elsewhere or the art hasn't decoded. Decided in the positioned
+  // callback so the card only recomposes on a flip, not on every scroll frame. Root
+  // coordinates are window coordinates (edge to edge), so root y = 0 is the top of the
+  // screen.
   val barCenterPx = with(LocalDensity.current) { stableScreenInsets.getTop(this) / 2f }
   val latestArt by rememberUpdatedState(art)
   var lightUnderBar by remember { mutableStateOf<Boolean?>(null) }

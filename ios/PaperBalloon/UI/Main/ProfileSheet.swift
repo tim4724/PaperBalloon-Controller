@@ -4,7 +4,6 @@ import UIKit
 // MARK: - ProfileSheet
 
 struct ProfileSheet: View {
-    let initial: Profile
     let onSave: (Profile) -> Void
 
     @State private var name: String
@@ -18,7 +17,6 @@ struct ProfileSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     init(initial: Profile, onSave: @escaping (Profile) -> Void) {
-        self.initial = initial
         self.onSave = onSave
         _name = State(initialValue: initial.name)
     }
@@ -59,7 +57,7 @@ struct ProfileSheet: View {
                     .foregroundStyle(palette.onSurface)
             }
             layout {
-                if compact { closeButton }
+                if compact { GlassCloseButton(label: String(localized: "Cancel")) { dismiss() } }
                 nameField
                 saveButton(fullWidth: !compact)
             }
@@ -68,19 +66,6 @@ struct ProfileSheet: View {
         .padding(.top, compact ? 16 : 24)
         .padding(.bottom, compact ? 20 : 28)
         .onAppear { nameFocused = true }
-    }
-
-    private var closeButton: some View {
-        Button { dismiss() } label: {
-            Image(systemName: "xmark")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(palette.onSurface)
-                .frame(width: 44, height: 44)
-                .modifier(ChromeGlass(shape: Circle(), fallback: Color(uiColor: .tertiarySystemFill)))
-                .contentShape(Circle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(String(localized: "Cancel"))
     }
 
     private var nameField: some View {

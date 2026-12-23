@@ -231,7 +231,6 @@ private struct CameraPreview: UIViewRepresentable {
 
         let session = AVCaptureSession()
         private let sessionQueue = DispatchQueue(label: "games.paperballoon.controller.qr-session")
-        private var configured = false
         // Session-queue state: the scanner has gone (so a late error restarts nothing),
         // and a media services reset has had its one restart.
         private var stopped = false
@@ -255,8 +254,6 @@ private struct CameraPreview: UIViewRepresentable {
         }
 
         func start() {
-            guard !configured else { return }
-            configured = true
             NotificationCenter.default.addObserver(
                 self, selector: #selector(sessionFailed),
                 name: AVCaptureSession.runtimeErrorNotification, object: session)
@@ -428,10 +425,7 @@ private struct CameraPreview: UIViewRepresentable {
         func metadataOutput(_ output: AVCaptureMetadataOutput,
                             didOutput metadataObjects: [AVMetadataObject],
                             from connection: AVCaptureConnection) {
-            let values = metadataObjects.compactMap { object -> String? in
-                guard let code = object as? AVMetadataMachineReadableCodeObject, code.type == .qr else { return nil }
-                return code.stringValue
-            }
+            let values = metadataObjects.compactMap { ($0 as? AVMetadataMachineReadableCodeObject)?.stringValue }
             if !values.isEmpty { onCodes(values) }
         }
     }

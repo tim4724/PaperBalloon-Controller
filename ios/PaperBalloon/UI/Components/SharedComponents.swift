@@ -3,8 +3,8 @@ import UIKit
 
 // MARK: - ProminentGlassButton
 
-/// A prominent action on tinted glass where the OS has it (iOS 26), matching ChromeGlass
-/// controls beside it; the filled button before.
+/// A prominent action on tinted glass where the OS has it (iOS 26), matching the glass
+/// close beside it; the filled button before.
 struct ProminentGlassButton: ViewModifier {
     func body(content: Content) -> some View {
         if #available(iOS 26.0, *) {
@@ -15,20 +15,32 @@ struct ProminentGlassButton: ViewModifier {
     }
 }
 
-// MARK: - ChromeGlass
+// MARK: - GlassCloseButton
 
-/// Liquid Glass on iOS 26 behind the home toolbar's pills. Earlier releases have no glass
-/// in their toolbars, so they get `fallback`.
-struct ChromeGlass<S: Shape>: ViewModifier {
-    let shape: S
-    var fallback: Color = .clear
+/// The launcher's own close: an X on Liquid Glass on iOS 26, on a plain circle before.
+struct GlassCloseButton: View {
+    let label: String
+    let action: () -> Void
 
-    func body(content: Content) -> some View {
-        if #available(iOS 26.0, *) {
-            content.glassEffect(.regular.interactive(), in: shape)
-        } else {
-            content.background(fallback, in: shape)
+    @Environment(\.pbPalette) private var palette
+
+    var body: some View {
+        Button(action: action) {
+            let glyph = Image(systemName: "xmark")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(palette.onSurface)
+                .frame(width: 44, height: 44)
+            Group {
+                if #available(iOS 26.0, *) {
+                    glyph.glassEffect(.regular.interactive(), in: Circle())
+                } else {
+                    glyph.background(Color(uiColor: .tertiarySystemFill), in: Circle())
+                }
+            }
+            .contentShape(Circle())
         }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }
 
@@ -159,7 +171,6 @@ struct JoiningCover: View {
         inFlight[path] = nil
         if let image {
             images[path] = image
-            failures[path] = nil
         } else {
             failures[path] = .now
         }
@@ -282,13 +293,12 @@ struct GameArt: View {
 /// so a plate underneath would only show as a ring around a frame.
 struct GameIcon: View {
     let game: Game
-    let tint: Color
 
     @State private var image: UIImage?
+    @Environment(\.pbPalette) private var palette
 
-    init(game: Game, tint: Color) {
+    init(game: Game) {
         self.game = game
-        self.tint = tint
         if let icon = game.icon {
             _image = State(initialValue: ArtCache.cached(forArt: icon))
         }
@@ -305,7 +315,7 @@ struct GameIcon: View {
             } else {
                 Image(systemName: "tv")
                     .font(.system(size: 26))
-                    .foregroundStyle(tint)
+                    .foregroundStyle(palette.onSurface)
                     .frame(width: 48, height: 48)
             }
         }
@@ -325,10 +335,10 @@ struct GameIcon: View {
 
 // MARK: - StepRow
 
-/// Numbered instruction row: 28pt circle + attributed body text.
+/// Numbered instruction row: 28pt circle + body text.
 struct StepRow: View {
     let number: Int
-    let text: AttributedString
+    let text: String
 
     @Environment(\.pbPalette) private var palette
 
@@ -460,17 +470,12 @@ struct PressableCardButtonStyle: ButtonStyle {
 struct AppSheetContainer<Content: View>: View {
     @State private var measuredHeight: CGFloat = 0
     /// A game's theme-color, used as the sheet surface so an in-game sheet reads as
-    /// part of the game. Nil (the default) keeps the launcher's. Callers pick the
-    /// light or dark palette to match it, so the sheet's text stays legible.
-    private let surfaceTint: Color?
-    private let content: () -> Content
+    /// part of the game. Nil keeps the launcher's. Callers pick the light or dark
+    /// palette to match it, so the sheet's text stays legible.
+    let surfaceTint: Color?
+    @ViewBuilder let content: () -> Content
 
     @Environment(\.pbPalette) private var palette
-
-    init(surfaceTint: Color? = nil, @ViewBuilder content: @escaping () -> Content) {
-        self.surfaceTint = surfaceTint
-        self.content = content
-    }
 
     var body: some View {
         // The ScrollView engages only when the detent gets clamped below the
@@ -611,7 +616,7 @@ extension View {
     func wideSheet<Item: Identifiable, Content: View>(
         item: Binding<Item?>,
         width: CGFloat,
-        onDismiss: (() -> Void)? = nil,
+        onDismiss: @escaping () -> Void,
         @ViewBuilder content: @escaping (Item) -> Content
     ) -> some View {
         fullScreenCover(item: item, onDismiss: onDismiss) { value in
@@ -637,7 +642,7 @@ extension View {
 
     func appSheet<Item: Identifiable, Content: View>(
         item: Binding<Item?>,
-        onDismiss: (() -> Void)? = nil,
+        onDismiss: (() -> Void)?,
         surfaceTint: Color? = nil,
         @ViewBuilder content: @escaping (Item) -> Content
     ) -> some View {

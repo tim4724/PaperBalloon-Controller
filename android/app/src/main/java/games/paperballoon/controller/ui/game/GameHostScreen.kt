@@ -10,6 +10,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -387,81 +388,78 @@ fun GameHostScreen(
   Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
     // The game surface spans the FULL physical screen; the page keeps its interactive
     // UI inside env(safe-area-inset-*).
-    Box(Modifier.fillMaxSize()) {
-      key(webViewKey) {
-        val navigation = remember {
-          AllowListWebViewClient(
-            allowedDomains = allowed,
-            // A new document must be safe to leave immediately (§9). Hold orientation
-            // until it loads so a landscape game never turns twice during a reload.
-            onNavigationStart = {
-              backMode = BackMode.LEAVE
-              orientationAsked = false
-              pageDark = null
-              // Replay requests the document-start shim made before this callback.
-              webView?.evaluateJavascript(RESEND_PAGE_MODES_JS, null)
-            },
-            onLoaded = {
-              painted = true
-              // A silent page starts in portrait and can still turn later (§10).
+    key(webViewKey) {
+      val navigation = remember {
+        AllowListWebViewClient(
+          allowedDomains = allowed,
+          // A new document must be safe to leave immediately (§9). Hold orientation
+          // until it loads so a landscape game never turns twice during a reload.
+          onNavigationStart = {
+            backMode = BackMode.LEAVE
+            orientationAsked = false
+            pageDark = null
+            // Replay requests the document-start shim made before this callback.
+            webView?.evaluateJavascript(RESEND_PAGE_MODES_JS, null)
+          },
+          onLoaded = {
+            painted = true
+            // A silent page starts in portrait and can still turn later (§10).
+            if (!orientationAsked) landscape = false
+            // Chromium only sends orientation events to a focused page.
+            requestFocus()
+            evaluateJavascript(WATCH_PAGE_SCHEME_JS, null)
+          },
+          onConnectionError = {
+            // Teardown errors must not bring up retry over the next screen.
+            if (!exited.get()) {
+              loading = false
+              // Nothing is going to ask now — the held orientation would otherwise
+              // strand the retry cover sideways with no page behind it.
               if (!orientationAsked) landscape = false
-              // Chromium only sends orientation events to a focused page.
-              requestFocus()
-              evaluateJavascript(WATCH_PAGE_SCHEME_JS, null)
-            },
-            onConnectionError = {
-              // Teardown errors must not bring up retry over the next screen.
-              if (!exited.get()) {
-                loading = false
-                // Nothing is going to ask now — the held orientation would otherwise
-                // strand the retry cover sideways with no page behind it.
-                if (!orientationAsked) landscape = false
-                failed = true
-              }
-            },
-            onOffList = leave,
-            onRenderGone = {
-              if (!exited.get()) {
-                webView = null
-                retry()
-                webViewKey++
-              }
-            },
-          )
-        }
-        GameWebView(
-          joinUrl = joinUrl,
-          bridge = bridge,
-          navigation = navigation,
-          backMode = { backMode },
-          onCreated = { webView = it },
-          onTitle = { if (!failed && !exited.get()) RecentRoomStore.putTitle(it) },
-          modifier = Modifier.fillMaxSize()
-            .then(if (legacyInsets) Modifier.windowInsetsPadding(barsInsets(hostShowsNavBar)) else Modifier),
+              failed = true
+            }
+          },
+          onOffList = leave,
+          onRenderGone = {
+            if (!exited.get()) {
+              webView = null
+              retry()
+              webViewKey++
+            }
+          },
         )
       }
-      // "Joining…" cover that fades away once the controller has painted.
-      // (Qualified: the ColumnScope overload would otherwise shadow this one.)
-      androidx.compose.animation.AnimatedVisibility(
-        visible = loading,
-        enter = fadeIn(),
-        exit = fadeOut(tween(300)),
-        modifier = Modifier.fillMaxSize(),
-      ) {
-        JoiningCover(stringResource(R.string.joining_game, title))
-      }
-      // Load failed: an opaque cover over the dead page offering retry-in-place (so a
-      // transient blip doesn't cost a re-scan). Surface-toned so it sits over the live
-      // game page rather than reading as a full screen.
-      if (failed) {
-        ServerUnreachableRetry(onRetry = retry, background = MaterialTheme.colorScheme.surface)
-      }
+      GameWebView(
+        joinUrl = joinUrl,
+        bridge = bridge,
+        navigation = navigation,
+        backMode = { backMode },
+        onCreated = { webView = it },
+        onTitle = { if (!failed && !exited.get()) RecentRoomStore.putTitle(it) },
+        modifier = Modifier.fillMaxSize()
+          .then(if (legacyInsets) Modifier.windowInsetsPadding(barsInsets(hostShowsNavBar)) else Modifier),
+      )
+    }
+    // "Joining…" cover that fades away once the controller has painted.
+    AnimatedVisibility(
+      visible = loading,
+      enter = fadeIn(),
+      exit = fadeOut(tween(300)),
+      modifier = Modifier.fillMaxSize(),
+    ) {
+      JoiningCover(stringResource(R.string.joining_game, title))
+    }
+    // Load failed: an opaque cover over the dead page offering retry-in-place (so a
+    // transient blip doesn't cost a re-scan). Surface-toned so it sits over the live
+    // game page rather than reading as a full screen.
+    if (failed) {
+      ServerUnreachableRetry(onRetry = retry, background = MaterialTheme.colorScheme.surface)
     }
     // Until a page is up there is no page close to tap, so the launcher offers its own:
     // a stalled join or a failed load must never trap the player. A normal join is over
     // in a second or two, so on the join cover it only fades in once loading runs long;
     // the retry cover has it at once.
-    androidx.compose.animation.AnimatedVisibility(
+    AnimatedVisibility(
       visible = failed || (loading && slowLoad),
       enter = fadeIn(),
       exit = fadeOut(),

@@ -119,7 +119,7 @@ struct HapticStep {
                          intensity: [(0, 0.2), (0.075, 1), (0.15, 0.2)],
                          sharpness: [(0, 0.4), (0.075, 0.1), (0.15, 0.3)])
         case .quickRise, .slowRise:  // 150 / 500 ms, 0.5 G, rising ½ → ⅔ resonance
-            let duration = primitive == .quickRise ? 0.15 : 0.5
+            let duration = primitive.duration
             return sweep(duration, peak: 0.7 * level, at: at,
                          intensity: [(0, 0), (duration, 1)], sharpness: [(0, 0.2), (duration, 0.4)])
         case .quickFall: // 100 ms, 1 G, soft onset, falling 2× → 1× resonance

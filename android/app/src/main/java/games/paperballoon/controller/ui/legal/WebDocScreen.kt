@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -42,31 +41,23 @@ import games.paperballoon.controller.ui.components.shouldRetryDocument
 // The page ships a strict CSP (style-src 'self'), so an injected inline <style>
 // element is rejected by the browser and never applies. A constructable
 // stylesheet is a pure CSSOM object — exempt from CSP — and still covers nodes
-// added after injection. Older WebViews without it fall back to setting the
-// style directly on each node via the CSSOM (also CSP-exempt), as the page parses.
+// added after injection. WebViews too old for it (before Chromium 73) also lack
+// document-start scripts, so there the page has loaded: set the style directly on each
+// node via the CSSOM (also CSP-exempt).
 private const val HIDE_CHROME_JS = """
   (function () {
     if (window.__cgHideChrome) return;
     window.__cgHideChrome = true;
     var CHROME = '.legal-shell > h1, .bandpage > .band, .bandpage > footer';
-    try {
-      if ('adoptedStyleSheets' in document && 'replaceSync' in CSSStyleSheet.prototype) {
-        var sheet = new CSSStyleSheet();
-        sheet.replaceSync(CHROME + '{display:none !important;}' +
-          '.bandpage > main{padding-top:32px !important;padding-bottom:32px !important;}');
-        document.adoptedStyleSheets = document.adoptedStyleSheets.concat(sheet);
-        return;
-      }
-    } catch (e) { /* fall through */ }
-    function hide() {
-      var nodes = document.querySelectorAll(CHROME), i;
-      for (i = 0; i < nodes.length; i++) nodes[i].style.setProperty('display', 'none', 'important');
+    if ('adoptedStyleSheets' in document && 'replaceSync' in CSSStyleSheet.prototype) {
+      var sheet = new CSSStyleSheet();
+      sheet.replaceSync(CHROME + '{display:none !important;}' +
+        '.bandpage > main{padding-top:32px !important;padding-bottom:32px !important;}');
+      document.adoptedStyleSheets = document.adoptedStyleSheets.concat(sheet);
+      return;
     }
-    hide();
-    if (document.readyState !== 'loading') return;
-    var obs = new MutationObserver(hide);
-    obs.observe(document.documentElement, { childList: true, subtree: true });
-    document.addEventListener('DOMContentLoaded', function () { obs.disconnect(); hide(); });
+    var nodes = document.querySelectorAll(CHROME);
+    for (var i = 0; i < nodes.length; i++) nodes[i].style.setProperty('display', 'none', 'important');
   })();
 """
 

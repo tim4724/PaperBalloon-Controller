@@ -83,9 +83,6 @@ internal object CardSamples {
   /** The controller's own page title, once captured, outranks the manifest name. */
   val rejoinPageTitle = rejoin(title = "HexStacker — Runde 3")
 
-  /** A URL that surfaced no room code: the demoted code span is omitted. */
-  val rejoinNoCode = rejoin(roomCode = "")
-
   /** A resolved target naming its box through `pbp` (§6). */
   val rejoinWithDevice = rejoin(joinUrl = "https://hexstacker.com/BiBz3b?pbp=tvos")
 
@@ -110,14 +107,13 @@ internal object CardSamples {
   // room it can name a box its own URL doesn't — hence the separate knob.
   private fun rejoin(
     game: Game = hexStacker,
-    roomCode: String = "BiBz3b",
     joinUrl: String = "https://hexstacker.com/BiBz3b",
     title: String? = null,
     platform: String? = devicePlatform(joinUrl),
   ) = RecentRoom(
     game = game,
     joinUrl = joinUrl,
-    roomCode = roomCode,
+    roomCode = "BiBz3b",
     title = title,
     platform = platform,
   )

@@ -8,6 +8,9 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import java.util.concurrent.atomic.AtomicBoolean
 
+// Bridge methods run on WebView's JS bridge thread; the callbacks touch Compose state.
+private val mainHandler = Handler(Looper.getMainLooper())
+
 /** Installed on each new WebView before its first navigation. Keep the public
  * interface separate from the launcher's own scheme, name and permission hooks. */
 internal class GameBridge(
@@ -49,8 +52,6 @@ internal class GameBridge(
  * false.
  */
 private class SchemeBridge(private val onChanged: (Boolean) -> Unit) {
-  private val mainHandler = Handler(Looper.getMainLooper())
-
   @JavascriptInterface
   fun changed(dark: Boolean) {
     mainHandler.post { onChanged(dark) }
@@ -65,8 +66,6 @@ private class NameBridge(
   private val currentName: () -> String,
   private val onEditName: () -> Unit,
 ) {
-  private val mainHandler = Handler(Looper.getMainLooper())
-
   // Always the stored name, read when the page asks.
   @JavascriptInterface
   fun getName(): String = currentName()
@@ -86,7 +85,6 @@ private class NameBridge(
  */
 internal class LanGateBridge(initiallyOpen: Boolean, private val onAsk: () -> Unit) {
   private val state = AtomicBoolean(initiallyOpen)
-  private val mainHandler = Handler(Looper.getMainLooper())
 
   fun open() = state.set(true)
 
@@ -105,9 +103,7 @@ internal enum class BackMode { OFF, PAGE, LEAVE }
 /**
  * The game→launcher half of the contract, exposed as `__pbHost` and wrapped into
  * `window.PaperBalloonHost` by HOST_SHIM_JS.
- * Runs on WebView's JS bridge thread, so hop to main before touching Compose state.
- * gameEnded is fire-once — a queued second call (or a game spamming it) must not
- * pop extra nav entries. All arguments are untrusted page input.
+ * All arguments are untrusted page input.
  */
 private class PaperBalloonHostBridge(
   private val onGameEnded: (String?) -> Unit,
@@ -116,17 +112,13 @@ private class PaperBalloonHostBridge(
   private val onLandscape: (Boolean) -> Unit,
   private val haptics: GameHaptics,
 ) {
-  private val fired = AtomicBoolean(false)
-  private val mainHandler = Handler(Looper.getMainLooper())
-
+  // Both exits (CONTRACT.md §3) are fire-once together through the host's exit guard, so
+  // a queued second call (or a game spamming one) can't pop extra nav entries.
   @JavascriptInterface
   fun gameEnded(reason: String?) {
-    if (!fired.compareAndSet(false, true)) return
     mainHandler.post { onGameEnded(reason) }
   }
 
-  // The page's own close (CONTRACT.md §3). The host's exit guard makes it fire-once
-  // together with gameEnded.
   @JavascriptInterface
   fun leave() {
     mainHandler.post { onLeave() }
