@@ -444,7 +444,7 @@ private struct TrailerFullscreenView: View {
                 video
                     .frame(width: expanded ? geo.size.height : source.width,
                            height: expanded ? geo.size.width : source.height)
-                    .clipShape(RoundedRectangle(cornerRadius: expanded ? 0 : 16))
+                    .clipShape(RoundedRectangle(cornerRadius: expanded ? 0 : 20, style: .continuous))
                     .rotationEffect(expanded ? angle : .zero)
                     .position(expanded ? CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
                                        : CGPoint(x: source.midX, y: source.midY))

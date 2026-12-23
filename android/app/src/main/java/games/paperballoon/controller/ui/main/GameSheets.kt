@@ -643,7 +643,7 @@ private fun TrailerFullscreen(file: File, source: Rect, onClose: (positionMs: In
       val fullW = minOf(screenH, screenW * 16f / 9f)
       val fullH = fullW * 9f / 16f
       val density = LocalDensity.current
-      val corner = with(density) { 16.dp.toPx() }
+      val corner = with(density) { 20.dp.toPx() } // shapes.large, as the inline slot
       Box(
         Modifier
           .requiredSize(with(density) { fullW.toDp() }, with(density) { fullH.toDp() })
