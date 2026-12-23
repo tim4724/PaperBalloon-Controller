@@ -38,13 +38,13 @@ private val DarkColors = darkColorScheme(
   inverseOnSurface = Ink,
   surfaceDim = SurfaceDarkBase,
   // The ghost button and the chips over the sky.
-  surfaceBright = Color(0xFF1D3042),
+  surfaceBright = Color(0xFF222B35),
   // Night steps: under the ground, then the sheets (Low), dialogs, and the tiles on sheets.
   surfaceContainerLowest = Color(0xFF08111C),
-  surfaceContainerLow = Color(0xFF121E2B),
-  surfaceContainer = Color(0xFF121E2B),
-  surfaceContainerHigh = Color(0xFF1D3042),
-  surfaceContainerHighest = Color(0xFF2E4459),
+  surfaceContainerLow = Color(0xFF151B23),
+  surfaceContainer = Color(0xFF151B23),
+  surfaceContainerHigh = Color(0xFF222B35),
+  surfaceContainerHighest = Color(0xFF323D49),
 )
 
 private val LightColors = lightColorScheme(

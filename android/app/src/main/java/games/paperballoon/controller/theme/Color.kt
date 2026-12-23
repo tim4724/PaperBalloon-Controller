@@ -13,7 +13,7 @@ val Cream = Color(0xFFFFFAF0)
 val Coral = Color(0xFFFF7A59)
 
 val PrimaryContainerLight = Color(0xFFEFF6F4)
-val PrimaryContainerDark = Color(0xFF26384A)
+val PrimaryContainerDark = Color(0xFF2A333E)
 
 // Tonal-button fill: a step past the tags' and tiles', so it reads as a button.
 val SecondaryContainerLight = Color(0xFFCBE6EA)
@@ -22,11 +22,11 @@ val OnSurfaceVariantLight = Color(0xFF40566A) // muted
 val OutlineLight = Color(0xFFC3D2D8) // the ghost button's line
 val OutlineVariantLight = Color(0xFFDAE3E3) // line
 
-val SecondaryContainerDark = Color(0xFF2E4459)
-val SurfaceVariantDark = Color(0xFF26384A)
+val SecondaryContainerDark = Color(0xFF323D49)
+val SurfaceVariantDark = Color(0xFF2A333E)
 val OnSurfaceVariantDark = Color(0xFFCBD5DE) // muted
-val OutlineDark = Color(0xFF3D5870)
-val OutlineVariantDark = Color(0xFF26384A) // line
+val OutlineDark = Color(0xFF4A5663)
+val OutlineVariantDark = Color(0xFF2A333E) // line
 
 // res/values[-night]/colors.xml carries the same values for the launch window.
 val SurfaceLightBase = Color(0xFFFAFCFC)
