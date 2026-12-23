@@ -192,6 +192,7 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
       }
       entry<About> { key ->
         AboutScreen(
+          onSendFeedback = { push(WebDoc(LegalLinks.contactUrl(resources.configuration.locales[0].language))) },
           onOpenPrivacy = { push(WebDoc(LegalLinks.PRIVACY_URL)) },
           onOpenImprint = { push(WebDoc(LegalLinks.IMPRINT_URL)) },
           onOpenLicenses = { push(Licenses) },
@@ -211,13 +212,17 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
         LicensesScreen(onBack = { pop(key) })
       }
       entry<WebDoc> { key ->
-        // Both titles are resolved here (re-localizing with the device language); the
-        // screen shows the one matching its URL. A cross-link opens the other doc as
-        // its own entry so the back button returns here.
+        // The title follows the URL (re-localizing with the device language). A link to a
+        // legal doc opens it as its own entry so the back button returns here.
         WebDocScreen(
           url = key.url,
-          privacyTitle = stringResource(R.string.privacy_policy),
-          imprintTitle = stringResource(R.string.imprint),
+          title = stringResource(
+            when {
+              LegalLinks.isPrivacy(key.url) -> R.string.privacy_policy
+              LegalLinks.isImprint(key.url) -> R.string.imprint
+              else -> R.string.send_feedback
+            },
+          ),
           onOpenDoc = { push(WebDoc(it)) },
           onBack = { pop(key) },
         )

@@ -21,7 +21,7 @@ class LegalPageTest {
     LoopbackPage("/privacy", html, available = false).use { server ->
       compose.setContent {
         PaperBalloonTheme {
-          WebDocScreen(server.url, "Privacy", "Imprint", {}, {})
+          WebDocScreen(server.url, "Privacy", {}, {})
         }
       }
       // Wait until the error document has finished. A late onPageStarted must

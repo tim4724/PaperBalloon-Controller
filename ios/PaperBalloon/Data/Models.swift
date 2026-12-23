@@ -31,10 +31,12 @@ enum PB {
     /// The marketing site self-localizes, but opening it in the system browser drops the
     /// app's chosen language. German gets an explicit /de/ deep link so the localized site
     /// matches the app; other languages fall back to the root (which auto-detects).
-    static var localizedWebsiteURL: String {
-        let language = Locale.current.language.languageCode?.identifier
-        return language == "de" ? "\(websiteURL)/de/" : websiteURL
-    }
+    static var localizedWebsiteURL: String { inGerman ? "\(websiteURL)/de/" : websiteURL }
+
+    /// The site's contact form, which exists in German and English. Shown in WebDocScreen too.
+    static var localizedContactURL: String { inGerman ? "\(websiteURL)/de/contact" : "\(websiteURL)/contact" }
+
+    private static var inGerman: Bool { Locale.current.language.languageCode?.identifier == "de" }
 
     /// Marketing version (CFBundleShortVersionString), surfaced read-only in the
     /// About footer for support/bug reports.

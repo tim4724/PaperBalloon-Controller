@@ -57,6 +57,7 @@
     <string name="privacy_policy">プライバシーポリシー</string>
     <string name="imprint">運営者情報</string>
     <string name="open_source_licenses">オープンソースライセンス</string>
+    <string name="send_feedback">フィードバックを送信</string>
 
     <string name="game_end_room_not_found">ルームが見つかりません</string>
     <string name="game_end_room_full">ルームが満員です</string>

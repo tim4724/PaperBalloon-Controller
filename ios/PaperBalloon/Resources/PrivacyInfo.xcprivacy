@@ -7,10 +7,36 @@
 	<false/>
 	<key>NSPrivacyTrackingDomains</key>
 	<array/>
-	<!-- No data leaves the device for the app's own purposes: the QR camera scan is
-	     on-device only, and the player's name lives in local UserDefaults. -->
+	<!-- Only what someone sends through the feedback form: the message and, if they want a
+	     reply, their email address. The QR camera scan is on-device only, and the player's
+	     name lives in local UserDefaults. -->
 	<key>NSPrivacyCollectedDataTypes</key>
-	<array/>
+	<array>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeCustomerSupport</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyCollectedDataType</key>
+			<string>NSPrivacyCollectedDataTypeEmailAddress</string>
+			<key>NSPrivacyCollectedDataTypeLinked</key>
+			<true/>
+			<key>NSPrivacyCollectedDataTypeTracking</key>
+			<false/>
+			<key>NSPrivacyCollectedDataTypePurposes</key>
+			<array>
+				<string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+			</array>
+		</dict>
+	</array>
 	<!-- Required-reason APIs actually used by the app. Only UserDefaults (Data/Stores.swift,
 	     player name; App/AppRouter.swift, the clip's last invocation link). Reason CA92.1:
 	     access to info stored only in and accessible only to the app itself. 1C8F.1: the same name mirrored into the App

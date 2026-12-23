@@ -56,6 +56,7 @@
     <string name="privacy_policy">隐私政策</string>
     <string name="imprint">法律声明</string>
     <string name="open_source_licenses">开源许可证</string>
+    <string name="send_feedback">发送反馈</string>
 
     <string name="game_end_room_not_found">找不到房间</string>
     <string name="game_end_room_full">房间已满</string>

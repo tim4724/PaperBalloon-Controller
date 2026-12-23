@@ -63,6 +63,7 @@
     <string name="privacy_policy">Privacy Policy</string>
     <string name="imprint">Impressum</string>
     <string name="open_source_licenses">Open source licenses</string>
+    <string name="send_feedback">Send feedback</string>
 
     <!-- Game-reported session end (Navigation.gameEndMessage), shown as a banner on
          return home. -->

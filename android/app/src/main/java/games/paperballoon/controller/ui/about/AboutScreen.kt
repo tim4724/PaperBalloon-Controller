@@ -3,10 +3,11 @@ package games.paperballoon.controller.ui.about
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.HorizontalDivider
@@ -26,36 +27,39 @@ import games.paperballoon.controller.R
 import games.paperballoon.controller.ui.components.BackScaffold
 
 /**
- * The About hub. Lists the legal documents (privacy notice + imprint, kept
- * plainly labeled so the Impressum stays findable) and the open-source licenses.
- * Each row is two taps from home (info icon → here → document), satisfying the
- * "reachable from within the app" requirement for the Impressum.
+ * The About hub: the feedback form and the website, then the legal documents (privacy
+ * notice + imprint, kept plainly labeled so the Impressum stays findable) and the
+ * open-source licenses. Each row is two taps from home (info icon → here → document),
+ * satisfying the "reachable from within the app" requirement for the Impressum.
  */
 @Composable
 fun AboutScreen(
+  onSendFeedback: () -> Unit,
+  onOpenWebsite: () -> Unit,
   onOpenPrivacy: () -> Unit,
   onOpenImprint: () -> Unit,
   onOpenLicenses: () -> Unit,
-  onOpenWebsite: () -> Unit,
   onBack: () -> Unit,
 ) {
   BackScaffold(title = stringResource(R.string.about), onBack = onBack) { innerPadding ->
     Column(Modifier.fillMaxSize().padding(innerPadding)) {
-      AboutRow(stringResource(R.string.privacy_policy), onOpenPrivacy)
-      HorizontalDivider()
-      AboutRow(stringResource(R.string.imprint), onOpenImprint)
-      HorizontalDivider()
-      AboutRow(stringResource(R.string.open_source_licenses), onOpenLicenses)
-      HorizontalDivider()
-      // Leaves the app for the system browser, so it gets the external-link
-      // glyph instead of the in-app-navigation chevron.
-      AboutRow(
-        "paperballoon.games",
-        onOpenWebsite,
-        icon = ImageVector.vectorResource(R.drawable.ic_arrow_outward),
-      )
-
-      Spacer(Modifier.weight(1f))
+      Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+        AboutRow(stringResource(R.string.send_feedback), onSendFeedback)
+        HorizontalDivider()
+        // Leaves the app for the system browser, so it gets the external-link
+        // glyph instead of the in-app-navigation chevron.
+        AboutRow(
+          "paperballoon.games",
+          onOpenWebsite,
+          icon = ImageVector.vectorResource(R.drawable.ic_arrow_outward),
+        )
+        HorizontalDivider()
+        AboutRow(stringResource(R.string.privacy_policy), onOpenPrivacy)
+        HorizontalDivider()
+        AboutRow(stringResource(R.string.imprint), onOpenImprint)
+        HorizontalDivider()
+        AboutRow(stringResource(R.string.open_source_licenses), onOpenLicenses)
+      }
 
       Text(
         stringResource(R.string.version_label, BuildConfig.VERSION_NAME),

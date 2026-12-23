@@ -56,6 +56,7 @@
     <string name="privacy_policy">Política de privacidad</string>
     <string name="imprint">Aviso legal</string>
     <string name="open_source_licenses">Licencias de código abierto</string>
+    <string name="send_feedback">Enviar comentarios</string>
 
     <string name="game_end_room_not_found">Sala no encontrada</string>
     <string name="game_end_room_full">Sala llena</string>

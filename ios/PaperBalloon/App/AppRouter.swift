@@ -14,6 +14,7 @@ struct GameHostParams: Hashable {
 enum Route: Hashable {
     case gameHost(GameHostParams)
     case about
+    case licenses
     case webDoc(String)
 }
 
@@ -164,9 +165,13 @@ struct RootView: View {
                         )
                     case .about:
                         AboutScreen(
+                            onSendFeedback: { router.push(.webDoc(PB.localizedContactURL)) },
                             onOpenPrivacy: { router.push(.webDoc(PB.privacyURL)) },
-                            onOpenImprint: { router.push(.webDoc(PB.imprintURL)) }
+                            onOpenImprint: { router.push(.webDoc(PB.imprintURL)) },
+                            onOpenLicenses: { router.push(.licenses) }
                         )
+                    case .licenses:
+                        LicensesScreen()
                     case .webDoc(let url):
                         WebDocScreen(url: url, onOpenDoc: { router.push(.webDoc($0)) })
                     }

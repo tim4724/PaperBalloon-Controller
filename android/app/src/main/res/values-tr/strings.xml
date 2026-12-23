@@ -56,6 +56,7 @@
     <string name="privacy_policy">Gizlilik Politikası</string>
     <string name="imprint">Künye</string>
     <string name="open_source_licenses">Açık kaynak lisansları</string>
+    <string name="send_feedback">Geri bildirim gönder</string>
 
     <string name="game_end_room_not_found">Oda bulunamadı</string>
     <string name="game_end_room_full">Oda dolu</string>

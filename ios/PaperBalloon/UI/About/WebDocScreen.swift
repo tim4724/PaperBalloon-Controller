@@ -2,13 +2,13 @@ import SwiftUI
 import WebKit
 import UIKit
 
-/// A read-only in-app viewer for a hosted legal document (privacy / imprint).
+/// An in-app viewer for the site's legal documents (privacy / imprint) and contact form.
 /// Deliberately separate from `GameWebView`: no navigation allow-list and no JS
 /// bridge — these are trusted first-party pages, loaded so the documents stay
 /// reachable from within the app.
 ///
-/// Each screen shows exactly one document. Tapping the page's cross-link to the
-/// other doc opens it as its own pushed screen (`onOpenDoc`), so the standard
+/// Each screen shows exactly one page. Tapping a link to a legal doc (from the other one,
+/// or from the form) opens it as its own pushed screen (`onOpenDoc`), so the standard
 /// system Back button and swipe just work — no custom back handling.
 struct WebDocScreen: View {
     let url: String
@@ -39,7 +39,7 @@ struct WebDocScreen: View {
                 }
             }
         }
-        .navigationTitle(PB.legalTitle(for: URL(string: url)) ?? "")
+        .navigationTitle(PB.legalTitle(for: URL(string: url)) ?? String(localized: "Send feedback"))
         .navigationBarTitleDisplayMode(.inline)
     }
 }
@@ -69,30 +69,32 @@ private struct WebDocView: UIViewRepresentable {
         return URL(string: url)
     }
 
-    // The page renders its own <h1> title (e.g. "DATENSCHUTZERKLÄRUNG"); in-app the
-    // native nav bar already shows it, so hide the page copy to avoid the duplicate.
-    // Injected at document-start so the heading never flashes before it's hidden.
+    // The nav bar already shows the title, so hide what the page has of its own: a legal
+    // page's <h1> (e.g. "DATENSCHUTZERKLÄRUNG"), and the contact page's header and footer
+    // around its form, whose spacing goes with them. Injected at document-start so they never
+    // flash before they're hidden.
     //
     // The page ships a strict CSP (style-src 'self'), so an injected inline <style>
     // element is rejected by the browser and never applies. A constructable
     // stylesheet is a pure CSSOM object — exempt from CSP — and still covers nodes
     // added after injection.
-    private static let hideHeadingJS = """
+    private static let hideChromeJS = """
     (function () {
       var sheet = new CSSStyleSheet();
-      sheet.replaceSync('.legal-shell > h1{display:none !important;}');
+      sheet.replaceSync('.legal-shell > h1, .bandpage > .band, .bandpage > footer{display:none !important;}' +
+        '.bandpage > main{padding-top:32px !important;padding-bottom:32px !important;}');
       document.adoptedStyleSheets = document.adoptedStyleSheets.concat(sheet);
     })();
     """
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(isLoading: $isLoading, failed: $failed, onOpenDoc: onOpenDoc)
+        Coordinator(page: requestURL, isLoading: $isLoading, failed: $failed, onOpenDoc: onOpenDoc)
     }
 
     func makeUIView(context: Context) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.userContentController.addUserScript(
-            WKUserScript(source: Self.hideHeadingJS, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+            WKUserScript(source: Self.hideChromeJS, injectionTime: .atDocumentStart, forMainFrameOnly: true)
         )
 
         let webView = WKWebView(frame: .zero, configuration: config)
@@ -120,12 +122,14 @@ private struct WebDocView: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate {
+        private let page: URL?
         private let isLoading: Binding<Bool>
         private let failed: Binding<Bool>
         private let onOpenDoc: (String) -> Void
         var lastReloadToken = 0
 
-        init(isLoading: Binding<Bool>, failed: Binding<Bool>, onOpenDoc: @escaping (String) -> Void) {
+        init(page: URL?, isLoading: Binding<Bool>, failed: Binding<Bool>, onOpenDoc: @escaping (String) -> Void) {
+            self.page = page
             self.isLoading = isLoading
             self.failed = failed
             self.onOpenDoc = onOpenDoc
@@ -145,12 +149,13 @@ private struct WebDocView: UIViewRepresentable {
                 decisionHandler(.allow)
                 return
             }
-            #if DEBUG
-            if navigationAction.navigationType == .other, target == WebDocView.testPrivacyURL {
+            // The screen's own page, since the contact form isn't a legal doc, and the form's
+            // plain post when its script didn't load.
+            if navigationAction.navigationType == .other && target == page
+                || navigationAction.navigationType == .formSubmitted {
                 decisionHandler(.allow)
                 return
             }
-            #endif
             // Host-checked: the path alone would also match another site's /privacy.
             if PB.legalDocUrl(target.absoluteString) != nil {
                 // A tap on the cross-link to the other legal doc opens it as its own

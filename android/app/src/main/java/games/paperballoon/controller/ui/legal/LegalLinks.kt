@@ -21,6 +21,10 @@ object LegalLinks {
   fun websiteUrl(language: String): String =
     if (language.equals("de", ignoreCase = true)) "$WEBSITE_URL/de/" else WEBSITE_URL
 
+  // The site's contact form, which exists in German and English. Shown in WebDocScreen too.
+  fun contactUrl(language: String): String =
+    if (language.equals("de", ignoreCase = true)) "$WEBSITE_URL/de/contact" else "$WEBSITE_URL/contact"
+
   // The two legal pages cross-link to each other, and the in-app viewer opens the
   // other as its own screen. These match a URL back to its document, for the title.
   fun isPrivacy(url: String): Boolean = matchesPath(url, "/privacy")

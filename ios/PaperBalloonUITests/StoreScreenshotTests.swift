@@ -110,7 +110,12 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Privacy Policy"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Impressum"].exists)
         XCTAssertTrue(app.staticTexts["Version 1.0.0"].exists)
+        XCTAssertTrue(app.staticTexts["Send feedback"].exists)
         snap("05-about-\(suffix)")
+        app.staticTexts["Open source licenses"].tap()
+        let license = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH 'Copyright 2021 The Outfit' OR value BEGINSWITH 'Copyright 2021 The Outfit'"))
+        XCTAssertTrue(license.firstMatch.waitForExistence(timeout: 5))
 
         // Once: a game page draws itself the same in either theme.
         guard !dark else { return }

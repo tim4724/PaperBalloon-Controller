@@ -158,6 +158,7 @@ class StoreScreenshotTest {
     compose.waitForText(str(R.string.privacy_policy))
     compose.onNodeWithText(str(R.string.imprint)).assertIsDisplayed()
     compose.onNodeWithText(str(R.string.open_source_licenses)).assertIsDisplayed()
+    compose.onNodeWithText(str(R.string.send_feedback)).assertIsDisplayed()
     compose.onNodeWithText(str(R.string.version_label, BuildConfig.VERSION_NAME)).assertIsDisplayed()
     screenshot("05-about-$suffix")
   }
