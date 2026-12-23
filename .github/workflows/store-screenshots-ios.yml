@@ -53,9 +53,11 @@ jobs:
 
       - name: Select latest stable Xcode 27
         run: |
-          # Real bundles only (the image's Xcode_27.2.app is a symlink to a beta), no
-          # betas, newest by the bundle's own version (the RC folder name sorts badly).
-          XCODE="$(find /Applications -maxdepth 1 -type d -name 'Xcode_27*.app' ! -name '*beta*' \
+          # Real bundles only (some are symlinks), newest by the bundle's own version. No
+          # betas or release candidates: the image can lack their simulator runtime, and
+          # archiving the app icon fails without it.
+          XCODE="$(find /Applications -maxdepth 1 -type d -name 'Xcode_27*.app' \
+            ! -name '*beta*' ! -name '*Release_Candidate*' \
             | while read -r x; do echo "$(defaults read "$x/Contents/Info" CFBundleShortVersionString) $x"; done \
             | sort -V | tail -1 | cut -d' ' -f2-)"
           echo "Using $XCODE"
