@@ -1,6 +1,6 @@
 # Run once the App Clip is approved (ASC rejects advanced experiences before that):
 #   python3 add_advanced_experiences.py   (needs pyjwt, cryptography, requests)
-import sys, os, re; sys.path.insert(0, os.path.dirname(__file__))
+import sys, os, re
 from asc import *
 D = os.path.dirname(os.path.abspath(__file__)) + '/'
 SUB = 'Your phone is the controller'

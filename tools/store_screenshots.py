@@ -60,7 +60,6 @@ def copy_shot(target, shot, source, locale):
     """Tiny Track's pages are English whatever the app's language: one capture serves all."""
     name = FILE[target][shot] + '.png'
     path = ROOT / OUT[target, locale] / name
-    path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(ROOT / OUT[target, source] / name, path)
     print(f'  {path.relative_to(ROOT)} (as {source})')
 
@@ -164,11 +163,11 @@ def ios_tests(xctestrun, udid, tests, env, display=None):
     return shots
 
 
-def capture_ios(xctestrun, locales, room_for):
+def capture_ios(xctestrun, locales, rooms):
     udid = simulator('PB Store 6.5', 'com.apple.CoreSimulator.SimDeviceType.iPhone-14-Plus')
     for i, locale in enumerate(locales):
         print(f'iOS 6.5", {locale}')
-        room = room_for(locale)
+        room = rooms[locale]
         room.up()
         shots = ios_tests(xctestrun, udid, ['testHomeNearby'], {'LISTING_LOCALE': locale, 'LISTING_ROOM': room.label})
         room.down()  # home behind the game sheet shows "Searching…", not the room
@@ -211,11 +210,11 @@ def wait_for_pose(udid, pose):
     time.sleep(3)  # the screens settle
 
 
-def capture_duo(xctestrun, locales, room_for):
+def capture_duo(xctestrun, locales, rooms):
     udid = simulator('PB Store Duo', 'com.apple.CoreSimulator.SimDeviceType.iPhone-Duo')
     for i, locale in enumerate(locales):
         print(f'iPhone Duo, {locale}')
-        room = room_for(locale)
+        room = rooms[locale]
         env = {'LISTING_LOCALE': locale, 'LISTING_ROOM': room.label}
         inner = ['testGamePage'] + (['testTinyTrack'] if i == 0 else [])
 
@@ -265,7 +264,7 @@ def free_emulator_port():
     sys.exit('no free emulator port')
 
 
-def capture_android(locales, room_for):
+def capture_android(locales, rooms):
     android_sdk = sdk()
     port = free_emulator_port()
     serial = f'emulator-{port}'
@@ -286,7 +285,7 @@ def capture_android(locales, room_for):
         run(*adb, 'shell', 'am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
         for i, locale in enumerate(locales):
             print(f'Android, {locale}')
-            room = room_for(locale)
+            room = rooms[locale]
             pictures = '/sdcard/Pictures/paperballoon-listing'
             run(*adb, 'shell', 'rm', '-rf', pictures)
             shots = ['game-page'] + (['tiny-track'] if i == 0 else []) + ['home-nearby']
@@ -315,7 +314,7 @@ def capture_android(locales, room_for):
 
 def main():
     sys.stdout.reconfigure(line_buffering=True)  # progress shows when piped, too
-    parser =argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('targets', nargs='*', choices=['ios', 'duo', 'android'], help='default: all three')
     parser.add_argument('--locales', default='en,de', help='comma-separated, first one first (default: en,de)')
     args = parser.parse_args()
@@ -325,9 +324,9 @@ def main():
     try:
         if {'ios', 'duo'} & set(targets):
             xctestrun = build_ios()
-            if 'ios' in targets: capture_ios(xctestrun, locales, rooms.get)
-            if 'duo' in targets: capture_duo(xctestrun, locales, rooms.get)
-        if 'android' in targets: capture_android(locales, rooms.get)
+            if 'ios' in targets: capture_ios(xctestrun, locales, rooms)
+            if 'duo' in targets: capture_duo(xctestrun, locales, rooms)
+        if 'android' in targets: capture_android(locales, rooms)
     finally:
         for room in rooms.values(): room.down()
     shutil.rmtree(WORK, ignore_errors=True)

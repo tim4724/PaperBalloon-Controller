@@ -61,7 +61,8 @@ androidx-profileinstaller = { module = "androidx.profileinstaller:profileinstall
 # Baseline-profile generator module (:baselineprofile) deps: macrobenchmark harness + UI driver.
 androidx-benchmark-macro-junit4 = { module = "androidx.benchmark:benchmark-macro-junit4", version.ref = "benchmark" }
 androidx-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version.ref = "uiautomator" }
-# The generator's fake room: a WebSocket to the relay. :baselineprofile only, never in the app.
+# The tests' relay rooms (android/test-support): :baselineprofile and the instrumented build
+# only, never in the released app.
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }
 
 [plugins]

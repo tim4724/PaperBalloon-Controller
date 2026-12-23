@@ -6,17 +6,18 @@
 # step.
 #   python3 prepare_release.py <version> <build number>   (needs pyjwt, cryptography, requests)
 # DRY_RUN=1 only reads, printing the writes it would make.
-import sys, os, time, json, hashlib; sys.path.insert(0, os.path.dirname(__file__))
+import sys, os, time, json, hashlib
 from asc import *
 
 version, build_number = sys.argv[1], sys.argv[2]
 # What's New is Play's text (store/play/whatsnew), whose file names are the same locale
 # codes; any other locale gets the English one.
-WHATS_NEW = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'play', 'whatsnew', 'whatsnew-')
+HERE = os.path.dirname(os.path.abspath(__file__))
+WHATS_NEW = os.path.join(HERE, '..', 'play', 'whatsnew', 'whatsnew-')
 def whats_new(locale):
     path = WHATS_NEW + locale if os.path.exists(WHATS_NEW + locale) else WHATS_NEW + 'en-US'
     return open(path).read().strip()
-CARD = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'paperballoon-appclip-gamenight-3000x2000.jpg')
+CARD = os.path.join(HERE, 'paperballoon-appclip-gamenight-3000x2000.jpg')
 EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED'}
 
 def write(method, path, body):

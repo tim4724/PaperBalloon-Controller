@@ -3,21 +3,12 @@
 #
 #   tools/encode_artwork.sh master1.png [master2.webp ...]
 #
-# Deliberately NOT a build step. Artwork changes once per game, not once per
-# build, so encoding on every build would put libwebp on every dev machine and
-# both CI runners to reproduce a file that is already in git — and it still
-# wouldn't cover the copies paperballoon.games serves, which live in another repo.
-# Run this when the art changes; commit what it writes.
+# Not a build step: artwork changes once per game, and building it would put libwebp on
+# every dev machine and CI runner. Run it when the art changes and commit what it writes.
 #
-# 1280x720 is the ceiling both apps decode to (MAX_ART_* in Android's GameUi.kt,
-# maxPixelSize in iOS's SharedComponents.swift), so anything larger is bytes the
-# download pays for and no screen ever shows. q85 is what the original set was
-# encoded at; re-encoding at 1280x720 q85 measured SSIM 0.967-0.982 against a
-# clean downscale.
-#
-# Pass MASTERS, not the shipped copies: each run is another generation of lossy
-# re-encode. Icons are not covered — they are square, tiny, and already under
-# the ceiling.
+# 1280x720 is the ceiling both apps' ArtCache decodes to, so anything larger is download
+# weight no screen shows. Pass MASTERS, not the shipped copies: each run is another lossy
+# re-encode. Icons are not covered; they are already under the ceiling.
 set -eu
 
 QUALITY=85
@@ -27,13 +18,7 @@ root=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
 artwork="$root/catalog/artwork"
 
 if [ $# -eq 0 ]; then
-  cat >&2 <<'USAGE'
-usage: tools/encode_artwork.sh MASTER...
-
-Encodes each MASTER to 1280x720 q85 webp for both apps, keeping its
-basename. Pass masters, not the shipped copies — every run is another
-generation of lossy re-encode. Covers only; icons are already under the ceiling.
-USAGE
+  echo "usage: tools/encode_artwork.sh MASTER...   (masters, not the shipped copies)" >&2
   exit 2
 fi
 command -v cwebp >/dev/null || { echo "cwebp not found (brew install webp)" >&2; exit 1; }

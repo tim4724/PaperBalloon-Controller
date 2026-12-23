@@ -3,20 +3,8 @@
 Native SwiftUI port of the Android launcher (functional parity; see
 [../CONTRACT.md](../CONTRACT.md) for the launcher⇄game contract).
 
-The Xcode project is generated, not committed:
-
-```sh
-brew install xcodegen   # once
-cd ios
-xcodegen generate
-open PaperBalloon.xcodeproj
-```
-
-iOS 17+, no third-party dependencies. QR scanning uses AVFoundation and
-degrades to manual room-code entry in the simulator (no camera).
-
-The app and App Clip bundle [the shared catalog](../catalog/) directly.
-Rerun `xcodegen generate` after adding, removing or renaming catalog files.
+The Xcode project is generated, not committed: see [Building](../README.md#ios).
+iOS 17+, no third-party dependencies.
 
 ## iPhone Duo
 

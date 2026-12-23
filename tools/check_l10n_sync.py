@@ -94,7 +94,7 @@ def android_unescape(s):
 # --- Android -----------------------------------------------------------------
 
 def load_android_strings(path):
-    """strings.xml -> {key: value}; skips translatable=\"false\"."""
+    """strings.xml -> {key: value}; skips translatable="false"."""
     out = {}
     for el in ET.parse(path).getroot():
         if el.tag != "string" or el.get("translatable") == "false":
@@ -134,21 +134,15 @@ def load_xcstrings(path):
                 problem("ios", f"{path.name}: '{key}' [{loc}] state is "
                                f"'{su.get('state')}', expected 'translated'")
             units[loc] = su.get("value", "")
+        for loc in LOCALES:
+            if loc not in units:
+                problem("ios", f"{path.name}: '{key}' missing locale '{loc}'")
         strings[key] = units
     return strings
 
 
 ios = load_xcstrings(IOS_RESOURCES / "Localizable.xcstrings")
-for key, units in ios.items():
-    for loc in LOCALES:
-        if loc not in units:
-            problem("ios", f"Localizable.xcstrings: '{key}' missing locale '{loc}'")
-
-infoplist = load_xcstrings(IOS_RESOURCES / "InfoPlist.xcstrings")
-for key, units in infoplist.items():
-    for loc in LOCALES:
-        if loc not in units:
-            problem("ios", f"InfoPlist.xcstrings: '{key}' missing locale '{loc}'")
+load_xcstrings(IOS_RESOURCES / "InfoPlist.xcstrings")  # checked only: no Android counterpart
 
 # --- Cross-platform ----------------------------------------------------------
 
@@ -224,7 +218,6 @@ if problems:
     print(f"\n{len(problems)} problem(s).")
     sys.exit(1)
 
-n_matched = len(matched_ios)
 print(f"OK: {len(android_en)} Android keys, {len(ios)} iOS keys, "
-      f"{n_matched} matched cross-platform, {len(LOCALES)} locales, "
+      f"{len(matched_ios)} matched cross-platform, {len(LOCALES)} locales, "
       f"{len(bundled)} bundled images.")
