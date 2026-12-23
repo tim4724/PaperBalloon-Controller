@@ -41,8 +41,8 @@ private val DarkColors = darkColorScheme(
   surfaceBright = Color(0xFF1D3042),
   // Night steps: under the ground, then the sheets (Low), dialogs, and the tiles on sheets.
   surfaceContainerLowest = Color(0xFF08111C),
-  surfaceContainerLow = Color(0xFF152331),
-  surfaceContainer = Color(0xFF152331),
+  surfaceContainerLow = Color(0xFF121E2B),
+  surfaceContainer = Color(0xFF121E2B),
   surfaceContainerHigh = Color(0xFF1D3042),
   surfaceContainerHighest = Color(0xFF2E4459),
 )

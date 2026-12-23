@@ -29,8 +29,8 @@ val OutlineDark = Color(0xFF3D5870)
 val OutlineVariantDark = Color(0xFF26384A) // line
 
 // res/values[-night]/colors.xml carries the same values for the launch window.
-val SurfaceLightBase = Color(0xFFFBFAF4)
-val SurfaceDarkBase = Color(0xFF0D1722)
+val SurfaceLightBase = Color(0xFFFAFCFC)
+val SurfaceDarkBase = Color(0xFF090F18)
 
 // The home sky (SkyBackdrop), zenith to horizon; the two hills behind the front one, which
 // is the background's own colour; the sun, or the moon; and the balloons, biggest first, in
@@ -38,7 +38,7 @@ val SurfaceDarkBase = Color(0xFF0D1722)
 internal val SkyLight = listOf(Color(0xFF69BDEB), Color(0xFFA5DAF3), Color(0xFFE6F4F3))
 internal val SkyNight = listOf(Color(0xFF08111C), Color(0xFF102A40), Color(0xFF1C4458))
 internal val HillsLight = listOf(Color(0xFFBFE2E8), Color(0xFFDCEFEC))
-internal val HillsNight = listOf(Color(0xFF173346), Color(0xFF112534))
+internal val HillsNight = listOf(Color(0xFF173346), Color(0xFF0E1E2C))
 internal val Sun = Color(0xFFFFE08A)
 internal val Moon = Color(0xFFFFE8A0)
 internal val Fleet = listOf(Coral, Color(0xFFFFC247), Color(0xFF4CC790))

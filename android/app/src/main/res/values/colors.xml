@@ -2,7 +2,7 @@
 <resources>
     <!-- SurfaceLightBase in Color.kt — keep in sync. Used for the launch window,
          i.e. the frames drawn before Compose. -->
-    <color name="pb_surface">#FBFAF4</color>
+    <color name="pb_surface">#FAFCFC</color>
     <!-- The Android 12+ splash: SkyLight[1] in Color.kt — keep in sync. -->
     <color name="pb_splash">#A5DAF3</color>
 </resources>

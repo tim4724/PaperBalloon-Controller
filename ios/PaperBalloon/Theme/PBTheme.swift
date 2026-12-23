@@ -52,9 +52,9 @@ struct PBPalette: Equatable {
     static let light = PBPalette(
         primary: ink,
         onPrimary: Color(pbHex: 0xFFFFFF),
-        background: Color(pbHex: 0xFBFAF4),
+        background: Color(pbHex: 0xFAFCFC),
         onBackground: ink,
-        surface: Color(pbHex: 0xFBFAF4),
+        surface: Color(pbHex: 0xFAFCFC),
         onSurface: ink,
         surfaceVariant: Color(pbHex: 0xE2EDEF),
         onSurfaceVariant: Color(pbHex: 0x40566A),
@@ -76,9 +76,9 @@ struct PBPalette: Equatable {
     static let dark = PBPalette(
         primary: Color(pbHex: 0xFFFAF0),
         onPrimary: ink,
-        background: Color(pbHex: 0x0D1722),
+        background: Color(pbHex: 0x090F18),
         onBackground: Color(pbHex: 0xFFFAF0),
-        surface: Color(pbHex: 0x0D1722),
+        surface: Color(pbHex: 0x090F18),
         onSurface: Color(pbHex: 0xFFFAF0),
         surfaceVariant: Color(pbHex: 0x26384A),
         onSurfaceVariant: Color(pbHex: 0xCBD5DE),
@@ -88,12 +88,12 @@ struct PBPalette: Equatable {
         inverseOnSurface: ink,
         action: Color(pbHex: 0xFF7A59),
         onAction: ink,
-        sheet: Color(pbHex: 0x152331),
+        sheet: Color(pbHex: 0x121E2B),
         line: Color(pbHex: 0x26384A),
         ghost: Color(pbHex: 0x1D3042),
         ghostLine: Color(pbHex: 0x3D5870),
         sky: [Color(pbHex: 0x08111C), Color(pbHex: 0x102A40), Color(pbHex: 0x1C4458)],
-        hills: [Color(pbHex: 0x173346), Color(pbHex: 0x112534)],
+        hills: [Color(pbHex: 0x173346), Color(pbHex: 0x0E1E2C)],
         orb: Color(pbHex: 0xFFE8A0)
     )
 
