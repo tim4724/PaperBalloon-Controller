@@ -139,8 +139,8 @@ extension XCUIApplication {
     func waitForContractPage() {
         // The page's script has run once it has filled in its mode badge, and touches reach
         // it once the launcher's join cover has faded (on the page's first frame). The load
-        // from a CI runner has taken over 30 s.
-        XCTAssertTrue(webViews.firstMatch.staticTexts["launcher shell"].waitForExistence(timeout: 60))
+        // on a slow CI runner has taken over 80 s.
+        XCTAssertTrue(webViews.firstMatch.staticTexts["launcher shell"].waitForExistence(timeout: 120))
         let joining = staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Joining'")).firstMatch
         XCTAssertTrue(joining.waitForNonExistence(timeout: 30))
     }
