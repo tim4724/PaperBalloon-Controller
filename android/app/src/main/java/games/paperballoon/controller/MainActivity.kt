@@ -25,6 +25,7 @@ import games.paperballoon.controller.ui.main.liftOff
 class MainActivity : ComponentActivity() {
   // The URL of a pending App Link, observed by the nav host. Null on a normal launch.
   private var pendingDeepLink by mutableStateOf<String?>(null)
+  private var linkOpened = false
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
@@ -34,9 +35,11 @@ class MainActivity : ComponentActivity() {
     if (savedInstanceState == null) {
       val link = intent?.takeIf { it.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0 }?.dataString
       pendingDeepLink = link
+      linkOpened = link != null
       // The first launch after a Play install joins the room the player installed from,
-      // unless a link opened the app (CONTRACT.md §13).
-      InstallReferrer.check(this) { if (link == null) pendingDeepLink = it }
+      // unless a link opened the app, even one that came while Play was answering
+      // (CONTRACT.md §13).
+      InstallReferrer.check(this) { if (!linkOpened) pendingDeepLink = it }
     }
 
     applyEdgeToEdge()
@@ -60,6 +63,7 @@ class MainActivity : ComponentActivity() {
     super.onNewIntent(intent)
     setIntent(intent)
     pendingDeepLink = intent.dataString
+    if (intent.dataString != null) linkOpened = true
   }
 
   // uiMode is handled (manifest configChanges) so a dark-mode flip doesn't recreate
