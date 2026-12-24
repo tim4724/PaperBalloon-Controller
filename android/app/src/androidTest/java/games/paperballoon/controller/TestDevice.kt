@@ -91,7 +91,7 @@ class TestDeviceSettings : ExternalResource() {
       value -> return
       // Fresh emulators can report an unset preference as a blank line.
       "", "null" -> "settings delete $namespace $key"
-      "0", "1" -> "settings put $namespace $key $old"
+      "0", "1", "2", "3" -> "settings put $namespace $key $old"
       else -> return // Leave unfamiliar device settings untouched.
     }
     shell("settings put $namespace $key $value")
@@ -100,6 +100,9 @@ class TestDeviceSettings : ExternalResource() {
   fun prepare(screenshots: Boolean = false) {
     // Suppress the one-time full-screen education overlay on fresh emulators.
     overrideSetting("secure", "immersive_mode_confirmations", "confirmed")
+    // Upright, however the phone lies: a large screen ignores the app's portrait lock.
+    overrideSetting("system", "user_rotation", "0")
+    overrideSetting("system", "accelerometer_rotation", "0")
     if (!screenshots) return
     val night = shell("cmd uimode night").substringAfterLast(' ')
     check(night.matches(Regex("[a-z_]+")))
