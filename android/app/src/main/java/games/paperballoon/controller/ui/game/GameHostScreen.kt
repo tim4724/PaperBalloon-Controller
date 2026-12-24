@@ -224,6 +224,15 @@ fun GameHostScreen(
   DisposableEffect(Unit) {
     onDispose { haptics.stop() }
   }
+  // The page has drawn, its DOM ready (PAGE_READY_JS) or at the latest loaded.
+  fun pageShown() {
+    painted = true
+    webView?.run {
+      // Chromium only sends orientation events to a focused page.
+      requestFocus()
+      evaluateJavascript(WATCH_PAGE_SCHEME_JS, null)
+    }
+  }
   val bridge = remember {
     GameBridge(
       lan = lanBridge,
@@ -231,6 +240,7 @@ fun GameHostScreen(
       onEditName = {
         webView?.evaluateJavascript(READ_SHEET_COLORS_JS) { nameRequests.add(NameRequest(parseSheetColors(it))) }
       },
+      onPageReady = { webView?.whenDrawn(::pageShown) },
       onSchemeChanged = { pageDark = it },
       onGameEnded = { exitOnce { currentOnGameEnd(it) } },
       onLeave = leave,
@@ -403,12 +413,9 @@ fun GameHostScreen(
             webView?.evaluateJavascript(RESEND_PAGE_MODES_JS, null)
           },
           onLoaded = {
-            painted = true
             // A silent page starts in portrait and can still turn later (§10).
             if (!orientationAsked) landscape = false
-            // Chromium only sends orientation events to a focused page.
-            requestFocus()
-            evaluateJavascript(WATCH_PAGE_SCHEME_JS, null)
+            pageShown()
           },
           onConnectionError = {
             // Teardown errors must not bring up retry over the next screen.

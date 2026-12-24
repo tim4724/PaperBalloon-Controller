@@ -35,7 +35,7 @@ internal fun gameNavigation(url: Uri, allowedDomains: List<String>, tappedMainFr
 internal class AllowListWebViewClient(
   private val allowedDomains: List<String>,
   private val onNavigationStart: () -> Unit,
-  private val onLoaded: WebView.() -> Unit,
+  private val onLoaded: () -> Unit,
   private val onConnectionError: () -> Unit,
   private val onOffList: () -> Unit,
   private val onRenderGone: () -> Unit,
@@ -81,18 +81,11 @@ internal class AllowListWebViewClient(
     return true
   }
 
-  // Fade the cover on the first DRAW of the loaded page, not on load: the page's JS
-  // can paint noticeably after onPageFinished (seconds, on a cold start), which used
-  // to reveal a blank WebView. postVisualStateCallback fires once this DOM state has
-  // actually been rendered. Deliberately no time-based fallback — fading the cover
-  // before content exists is the bug, not a safety net (a stalled page keeps the
-  // honest spinner and Leave stays available; load failures surface the retry cover
-  // via onReceivedError).
-  override fun onPageFinished(view: WebView, url: String) {
-    view.postVisualStateCallback(0, object : WebView.VisualStateCallback() {
-      override fun onComplete(requestId: Long) = view.onLoaded()
-    })
-  }
+  // Also lifts the cover on a WebView without document-start scripts, so without
+  // PAGE_READY_JS. Deliberately no time-based fallback — fading the cover before content
+  // exists is the bug, not a safety net (a stalled page keeps the honest spinner and Leave
+  // stays available; load failures surface the retry cover via onReceivedError).
+  override fun onPageFinished(view: WebView, url: String) = view.whenDrawn(onLoaded)
 
   private fun openExternally(context: Context, uri: Uri) {
     try {
@@ -104,3 +97,13 @@ internal class AllowListWebViewClient(
     }
   }
 }
+
+/**
+ * Runs [block] once the page's current DOM has been rendered. The page can paint noticeably
+ * after its DOM is ready or loaded (seconds, on a cold start); fading the cover on the event
+ * itself used to reveal a blank WebView.
+ */
+internal fun WebView.whenDrawn(block: () -> Unit) =
+  postVisualStateCallback(0, object : WebView.VisualStateCallback() {
+    override fun onComplete(requestId: Long) = block()
+  })

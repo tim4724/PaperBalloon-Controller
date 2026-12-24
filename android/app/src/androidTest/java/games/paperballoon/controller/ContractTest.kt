@@ -22,6 +22,8 @@ import androidx.test.espresso.matcher.ViewMatchers.isRoot
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.webkit.WebViewCompat
+import java.net.InetAddress
+import java.net.ServerSocket
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -213,6 +215,15 @@ class ContractTest {
       }
     } finally {
       shell("wm density $override")
+    }
+  }
+
+  /** An image that never arrives doesn't hold the join cover over a page that has drawn. */
+  @Test fun stalledImageDoesNotHoldTheCover() {
+    // Connects, as the kernel accepts for it, and never answers.
+    ServerSocket(0, 4, InetAddress.getByName("127.0.0.1")).use { silent ->
+      val html = "<title>Drawn</title><h1>Drawn</h1><img src='http://127.0.0.1:${silent.localPort}/x.png'>"
+      LoopbackPage("/PBTEST", html).use { page -> compose.inGamePage(page.url) {} }
     }
   }
 

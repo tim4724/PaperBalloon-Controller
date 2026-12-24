@@ -18,6 +18,7 @@ internal class GameBridge(
   haptics: GameHaptics,
   currentName: () -> String,
   onEditName: () -> Unit,
+  onPageReady: () -> Unit,
   onSchemeChanged: (Boolean) -> Unit,
   onGameEnded: (String?) -> Unit,
   onLeave: () -> Unit,
@@ -26,6 +27,7 @@ internal class GameBridge(
 ) {
   private val host = PaperBalloonHostBridge(onGameEnded, onLeave, onBackMode, onLandscape, haptics)
   private val name = NameBridge(currentName, onEditName)
+  private val page = PageBridge(onPageReady)
   private val scheme = SchemeBridge(onSchemeChanged)
 
   fun install(view: WebView) {
@@ -33,7 +35,9 @@ internal class GameBridge(
     if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
       view.addJavascriptInterface(host, "__pbHost")
       view.addJavascriptInterface(name, "__pbName")
+      view.addJavascriptInterface(page, "__pbPage")
       WebViewCompat.addDocumentStartJavaScript(view, HOST_SHIM_JS, setOf("*"))
+      WebViewCompat.addDocumentStartJavaScript(view, PAGE_READY_JS, setOf("*"))
       if (!lan.isOpen()) {
         view.addJavascriptInterface(lan, "__pbLan")
         WebViewCompat.addDocumentStartJavaScript(view, LAN_GATE_JS, setOf("*"))
@@ -42,6 +46,14 @@ internal class GameBridge(
       // Without a document-start shim, the page must provide its own name UI.
       view.addJavascriptInterface(host, "PaperBalloonHost")
     }
+  }
+}
+
+/** Backs PAGE_READY_JS, exposed as `__pbPage`: launcher-internal, never on PaperBalloonHost. */
+private class PageBridge(private val onReady: () -> Unit) {
+  @JavascriptInterface
+  fun ready() {
+    mainHandler.post { onReady() }
   }
 }
 

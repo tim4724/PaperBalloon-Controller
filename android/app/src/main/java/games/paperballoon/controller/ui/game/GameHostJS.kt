@@ -1,6 +1,19 @@
 package games.paperballoon.controller.ui.game
 
 /**
+ * Document-start script: tells the launcher the page's DOM is ready, which lifts the join
+ * cover once that state is drawn. DOMContentLoaded, not load: a stalled image must not keep
+ * the cover up over a finished page.
+ */
+internal val PAGE_READY_JS = """
+  (() => {
+    const page = window.__pbPage;
+    if (window !== window.top || !page) return;
+    document.addEventListener('DOMContentLoaded', () => page.ready());
+  })();
+""".trimIndent()
+
+/**
  * Evaluated when the hosting activity STOPs — home, app switch, lock (CONTRACT.md §7).
  *
  * A synthetic persisted `pagehide` tells the game to close its relay socket NOW,
@@ -28,7 +41,7 @@ internal const val DELIVER_BACK_JS =
 
 /**
  * The launcher-injected observer for the page's `color-scheme` meta (CONTRACT.md §4),
- * evaluated after each page load. Pushes whether the page is dark through the
+ * evaluated once each page shows. Pushes whether the page is dark through the
  * launcher-internal `__pbScheme` interface (see SchemeBridge) immediately and on every
  * change — head mutations via MutationObserver, plus system scheme flips (`light dark`
  * follows the system). Pushes are deduped. No meta reads as light, the web's own
