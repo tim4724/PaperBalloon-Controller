@@ -204,9 +204,10 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
   ) {
     val hillsBottom = statusTop + HILLS_TOP + HILLS_HEIGHT
     Canvas(Modifier.fillMaxSize()) {
-      // Past the top of the screen, as far as a pull can reach.
+      // Past the top of the screen, as far as a pull can reach, and a little under the
+      // gradient: a pull rarely rests on a whole pixel, and the seam would show as a line.
       val above = SKY_ABOVE.toPx()
-      drawRect(scheme.sky[0], Offset(0f, -above), Size(size.width, above))
+      drawRect(scheme.sky[0], Offset(0f, -above), Size(size.width, above + 2))
       // Below the hills' foot the activity's Surface already supplies the paper colour.
       val foot = hillsBottom.toPx()
       drawRect(
