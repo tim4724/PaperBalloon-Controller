@@ -213,12 +213,18 @@ jobs:
           echo "Using $XCODE"
           sudo xcode-select -s "$XCODE"
 
-      - name: Install xcodegen
+      # A pinned download, the same as store-screenshots-ios.yml's: brew installs whatever
+      # is newest, which could change a release build on its own.
+      - name: Install XcodeGen
+        env:
+          VERSION: 2.49.1
+          SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
         run: |
-          # The runner image ships an untrusted aws/tap that brew warns about on
-          # every invocation — drop it, we only need core.
-          brew untap aws/tap 2>/dev/null || true
-          brew install xcodegen
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/$VERSION/xcodegen.zip"
+          echo "$SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Import distribution certificate and provisioning profile
         env:
