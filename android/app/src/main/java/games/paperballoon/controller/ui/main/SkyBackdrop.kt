@@ -43,6 +43,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
@@ -222,11 +223,6 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
           val alpha = if (i % 3 == 0) 0.45f + 0.3f * sin(time * TWO_PI / (2.4f + i % 4 * 0.6f) + i) else 0.75f
           drawCircle(scheme.onSurface.copy(alpha = alpha), r.dp.toPx(), Offset(x * size.width, y.dp.toPx()))
         }
-        for ((x, y, height) in SKY_SPARKLES) {
-          translate(x * size.width, y.dp.toPx()) {
-            scale(height.dp.toPx() / 20, pivot = Offset.Zero) { drawPath(SPARKLE, scheme.orb) }
-          }
-        }
         val p = shootingStar.value
         if (p > 0f && p < 1f) {
           // A streak falling right at 25°: its tail grows as it goes, and it flares and fades.
@@ -243,9 +239,13 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
         }
       }
     }
-    // The sun or the moon, and the hills in front of it.
+    // The sun or the moon, the hills in front of it and the still sparkles. Kept as a texture:
+    // every tick redraws the window, and would cut these paths again.
     val hills = scheme.hills + scheme.background
-    Canvas(Modifier.fillMaxWidth().height(hillsBottom)) {
+    Canvas(
+      Modifier.fillMaxWidth().height(hillsBottom + 2.dp)
+        .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen },
+    ) {
       val (x, top, diameter) = if (dark) SKY_MOON else SKY_SUN
       val r = (diameter / 2).dp.toPx()
       val middle = Offset(x * size.width, (statusTop + top.dp).toPx() + r)
@@ -257,6 +257,11 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
           Path().apply { addOval(Rect(middle + Offset(0.4f * r, -0.42f * r), 0.92f * r)) },
         )
         drawPath(moon, scheme.orb)
+        for ((x, y, height) in SKY_SPARKLES) {
+          translate(x * size.width, y.dp.toPx()) {
+            scale(height.dp.toPx() / 20, pivot = Offset.Zero) { drawPath(SPARKLE, scheme.orb) }
+          }
+        }
       } else {
         drawCircle(scheme.orb, r, middle)
       }
@@ -266,7 +271,8 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
         }
       }
       // The foot rarely lands on a whole pixel: cover the seam where the layers show through.
-      drawRect(scheme.background, Offset(0f, size.height - 2), Size(size.width, 4f))
+      // The layer clips at its edge, so it reaches 2dp past the foot.
+      drawRect(scheme.background, Offset(0f, hillsBottom.toPx() - 2), size)
     }
     if (showFleet) SKY_FLEET.forEachIndexed { i, (width, end, top) ->
       val period = SKY_FLEET_BOB_S[i]
