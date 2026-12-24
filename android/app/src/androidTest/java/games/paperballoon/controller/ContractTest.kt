@@ -8,7 +8,7 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.core.view.ViewCompat
@@ -73,8 +73,10 @@ class ContractTest {
     compose.onNode(hasSetTextAction()).apply {
       performTextClearance()
       performTextInput(NEW_NAME)
+      // The keyboard's Done saves too: the rising keyboard still moves the sheet, and a tap
+      // on Save can miss.
+      performImeAction()
     }
-    compose.onNodeWithText(str(R.string.save)).performClick()
     awaitText("#name", "\"$NEW_NAME\"")
   }
 
