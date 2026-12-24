@@ -210,7 +210,11 @@ struct RootView: View {
             // A join can't realistically happen this early (it needs a scan or typed
             // code), and if one does, retire() makes this a no-op.
             try? await Task.sleep(for: .seconds(1))
-            WebViewWarmer.warmUp()
+            // Creating the web view blocks the main thread for several frames. A scroll runs
+            // the main loop in tracking mode, so in default mode this waits for it to end.
+            RunLoop.main.perform(inModes: [.default]) {
+                MainActor.assumeIsolated { WebViewWarmer.warmUp() }
+            }
         }
     }
 }
