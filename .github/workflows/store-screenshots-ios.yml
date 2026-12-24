@@ -32,20 +32,12 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Two jobs, because the UI tests run one after another on a runner's one simulator.
-  # ContractTests takes about as long as all the others together.
+  # One job, though two would finish sooner: GitHub is often short of xcode-27 runners and
+  # cancels a job that gets none within 15 minutes, so each extra job is one more to lose.
   ios:
-    name: iOS (${{ matrix.part }})
+    name: iOS (simulator)
     runs-on: xcode-27
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - part: contract
-            tests: -only-testing:PaperBalloonUITests/ContractTests
-          - part: app
-            tests: -skip-testing:PaperBalloonUITests/ContractTests
+    timeout-minutes: 60
     env:
       DEVICE: iPhone 17 Pro Max
     steps:
@@ -121,12 +113,10 @@ jobs:
             -project PaperBalloon.xcodeproj \
             -scheme PaperBalloon \
             -destination "id=$UDID" \
-            ${{ matrix.tests }} \
             -resultBundlePath TestResults.xcresult \
             -retry-tests-on-failure -test-iterations 3
 
       - name: Export screenshots from the result bundle
-        if: matrix.part == 'app'
         run: |
           xcrun xcresulttool export attachments --path ios/TestResults.xcresult --output-path out
           # Exported files are UUID-named; manifest.json carries the attachment names.
@@ -148,7 +138,6 @@ jobs:
           ls -la out
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        if: matrix.part == 'app'
         with:
           name: games.paperballoon.controller-screenshots-ios
           path: out
@@ -158,6 +147,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: ios-test-results-${{ matrix.part }}
+          name: ios-test-results
           path: ios/TestResults.xcresult
           if-no-files-found: ignore
