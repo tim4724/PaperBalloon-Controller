@@ -276,9 +276,13 @@ struct Profile: Equatable {
     /// CONTRACT §1's limit: 16 UTF-16 units, as Android counts and a page's `.length`
     /// reads, cut on a whole character.
     static func capped(_ name: String) -> String {
-        var capped = name
-        while capped.utf16.count > 16 { capped.removeLast() }
-        return capped
+        // A long paste only needs the first few characters. Counting the whole
+        // string after every removal can stall the keyboard on non-ASCII text.
+        var units = 0
+        return String(name.prefix { character in
+            units += character.utf16.count
+            return units <= 16
+        })
     }
 }
 

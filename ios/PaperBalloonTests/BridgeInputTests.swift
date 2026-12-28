@@ -1,9 +1,16 @@
 import XCTest
 @testable import PaperBalloon
 
-/// What a page posts to the bridge is untrusted (CONTRACT.md §11, §12). iOS only: on
-/// Android the WebView's own `navigator.vibrate` and the typed Java bridge do this work.
+/// Player names (§1) and inputs from game pages (§11, §12).
 final class BridgeInputTests: XCTestCase {
+
+    func testPlayerNameCapsLongPastesOnWholeCharacters() {
+        let fifteen = "123456789012345"
+        XCTAssertEqual(Profile.capped(fifteen + "6"), fifteen + "6")
+        XCTAssertEqual(Profile.capped(fifteen + "🎈"), fifteen)
+        XCTAssertEqual(Profile.capped(fifteen + "e\u{301}"), fifteen)
+        XCTAssertEqual(Profile.capped(String(repeating: "Paper 🎈", count: 1000)), "Paper 🎈Paper 🎈")
+    }
 
     func testVibrationPattern() {
         XCTAssertEqual(parseVibrationPattern("200"), [200])
