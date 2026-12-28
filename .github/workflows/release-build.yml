@@ -298,6 +298,11 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install release tools
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet -r store/appclip/requirements.txt
+
       - name: Prepare the App Store version
         env:
           ASC_API_KEY_P8_BASE64: ${{ secrets.ASC_API_KEY_P8_BASE64 }}
@@ -306,6 +311,4 @@ jobs:
         run: |
           mkdir -p ~/.appstoreconnect/private_keys
           echo "$ASC_API_KEY_P8_BASE64" | base64 --decode > ~/.appstoreconnect/private_keys/"AuthKey_$ASC_API_KEY_ID.p8"
-          python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt==2.10.1 cryptography==44.0.0 requests==2.32.3
           "$RUNNER_TEMP/venv/bin/python" store/appclip/prepare_release.py "$GITHUB_REF_NAME" "$GITHUB_RUN_NUMBER"

@@ -4,21 +4,33 @@
 # version), attaches the build, writes What's New, and gives the App Clip the version's own
 # default experience with this repo's card. Submitting for review stays a separate, deliberate
 # step.
-#   python3 prepare_release.py <version> <build number>   (needs pyjwt, cryptography, requests)
+#   python3 -m pip install -r requirements.txt
+#   python3 prepare_release.py <version> <build number>
 # DRY_RUN=1 only reads, printing the writes it would make.
-import sys, os, time, json, hashlib
-from asc import *
+import hashlib
+import json
+import os
+from pathlib import Path
+import sys
+import time
+
+from asc import APP, CLIP, call, upload
 
 version, build_number = sys.argv[1], sys.argv[2]
 # What's New is Play's text (store/play/whatsnew), whose file names are the same locale
 # codes; any other locale gets the English one.
-HERE = os.path.dirname(os.path.abspath(__file__))
-WHATS_NEW = os.path.join(HERE, '..', 'play', 'whatsnew', 'whatsnew-')
-def whats_new(locale):
-    path = WHATS_NEW + locale if os.path.exists(WHATS_NEW + locale) else WHATS_NEW + 'en-US'
-    return open(path).read().strip()
-CARD = os.path.join(HERE, 'paperballoon-appclip-gamenight-3000x2000.jpg')
+HERE = Path(__file__).resolve().parent
+WHATS_NEW = HERE.parent / 'play' / 'whatsnew'
+CARD = HERE / 'paperballoon-appclip-gamenight-3000x2000.jpg'
 EDITABLE = {'PREPARE_FOR_SUBMISSION', 'DEVELOPER_REJECTED', 'REJECTED', 'METADATA_REJECTED'}
+
+
+def whats_new(locale):
+    path = WHATS_NEW / f'whatsnew-{locale}'
+    if not path.is_file():
+        path = WHATS_NEW / 'whatsnew-en-US'
+    return path.read_text(encoding='utf-8').strip()
+
 
 def write(method, path, body):
     if os.environ.get('DRY_RUN'):
@@ -81,7 +93,7 @@ else:
                                                           'id': of_version[newest['id']]}}}}})['data']['id']
 
 if experience != 'DRY_RUN':
-    checksum = hashlib.md5(open(CARD, 'rb').read()).hexdigest()
+    checksum = hashlib.md5(CARD.read_bytes()).hexdigest()
     locs = call('GET', f'/v1/appClipDefaultExperiences/{experience}/appClipDefaultExperienceLocalizations'
                        '?include=appClipHeaderImage')
     images = {i['id']: i['attributes'] for i in locs.get('included', []) if i['type'] == 'appClipHeaderImages'}
