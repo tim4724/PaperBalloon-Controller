@@ -144,12 +144,18 @@ Client → relay:  create { clientId, maxClients, url? }
 - It may carry `pbp=tvos|androidtv|web` naming the display. Put it in the template: the
   launcher reads it wherever it first appears and renders the device name itself.
 
-The launcher resolves every origin-less input — typed code, §8 nearby tap — through
-`GET {relayBase}/room/{code}`:
+The launcher uses `GET {relayBase}/room/{code}` to resolve typed codes and
+nearby rooms (§8).
 
 ```
-200 → { url?, origin?, clients, maxClients }   404 → not found
+200 → { url?, origin?, clients, maxClients }
+404 → Room not found
+503 → Routing temporarily unavailable
 ```
+
+On `503`, the room may still exist. The launcher keeps any saved room and
+allows a retry. The controller must never call `gameEnded()` (§3) for a
+temporary routing failure.
 
 `url` arrives with placeholders filled in. The launcher checks for HTTPS, an
 allow-listed host and no embedded credentials. It loads the returned URL as-is
