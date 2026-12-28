@@ -3,7 +3,7 @@ package games.paperballoon.controller
 import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
-import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick

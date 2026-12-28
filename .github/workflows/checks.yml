@@ -33,14 +33,7 @@ jobs:
         with:
           submodules: true
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        with:
-          distribution: temurin
-          java-version: 25
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
-        with:
-          cache-read-only: true  # store-screenshots-android.yml writes the one cache
+      - uses: ./.github/actions/setup-android
 
       - name: Run unit tests
         working-directory: android

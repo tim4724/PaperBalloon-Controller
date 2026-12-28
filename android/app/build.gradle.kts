@@ -176,22 +176,16 @@ androidComponents.beforeVariants { variant ->
     variant.hostTests[HostTestBuilder.UNIT_TEST_TYPE]?.enable = variant.buildType == "debug"
 }
 
-kotlin {
-    jvmToolchain(17)
-}
-
 baselineProfile {
     // Reorder the release dex so the classes in the startup profile (the generator's
     // startup() journey) sit contiguously — fewer page faults on cold start.
     dexLayoutOptimization = true
 }
 
-// Attribution list generation. Only collect the release classpath (what actually
-// ships — drops debug/test-only tooling like ui-tooling, ui-test-manifest), and
-// merge duplicate artifacts that resolve to the same library.
+// The Android plugin selects each variant's own classpaths. filterVariants is
+// additive, so adding "release" here also resolves release dependencies for tests.
 aboutLibraries {
     collect {
-        filterVariants.addAll("release")
         // zxing-cpp is compiled from source, so it is not on the dependency graph the plugin
         // scans — without this it would ship Apache-2.0 code with no attribution. The entry
         // in config/libraries/ puts it back on the About screen, as another does for the bundled
@@ -199,7 +193,6 @@ aboutLibraries {
         configPath = file("../config")
     }
     library {
-        duplicationMode = com.mikepenz.aboutlibraries.plugin.DuplicateMode.MERGE
         duplicationRule = com.mikepenz.aboutlibraries.plugin.DuplicateRule.SIMPLE
     }
 }
@@ -208,8 +201,10 @@ dependencies {
   implementation(platform(libs.androidx.compose.bom))
 
   // Core Android dependencies
-  implementation(libs.androidx.core.ktx)
-  implementation(libs.androidx.lifecycle.runtime.ktx)
+  implementation(libs.androidx.core)
+  implementation(libs.androidx.lifecycle.runtime)
+  implementation(libs.androidx.lifecycle.runtime.compose)
+  implementation(libs.kotlinx.coroutines.android)
   implementation(libs.androidx.activity.compose)
 
   // Baseline profile: profileinstaller compiles the checked-in profile into ART on
@@ -230,9 +225,6 @@ dependencies {
 
   // Open-source license list (About screen)
   implementation(libs.aboutlibraries.compose.m3)
-
-  // Arch Components
-  implementation(libs.androidx.lifecycle.runtime.compose)
 
   // Compose
   implementation(libs.androidx.compose.ui)

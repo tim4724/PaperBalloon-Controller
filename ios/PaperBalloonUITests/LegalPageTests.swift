@@ -14,7 +14,9 @@ final class LegalPageTests: XCTestCase {
         app.buttons["About"].tap()
         app.buttons["Privacy Policy"].tap()
         let retry = app.buttons["Try again"]
-        XCTAssertTrue(retry.waitForExistence(timeout: 15))
+        guard retry.waitForExistence(timeout: webKitStartupTimeout) else {
+            return XCTFail("The initial 503 response never showed the retry button")
+        }
         page.recover()
         retry.tap()
         XCTAssertTrue(app.webViews.staticTexts["Recovered document"].waitForExistence(timeout: 15))

@@ -17,6 +17,7 @@ on:
     branches: [main]
     paths:
       - "android/**"
+      - ".github/actions/setup-android/**"
       - "catalog/**"
       - "tests/ui/**"
       - "third_party/**"
@@ -25,6 +26,7 @@ on:
   pull_request:
     paths:
       - "android/**"
+      - ".github/actions/setup-android/**"
       - "catalog/**"
       - "tests/ui/**"
       - "third_party/**"
@@ -50,20 +52,11 @@ jobs:
         with:
           submodules: true
 
-      - name: Enable KVM for the emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+      - uses: ./.github/actions/setup-android
         with:
-          distribution: temurin
-          java-version: 25
-
-      # The one job that saves Gradle's cache (from main). One set per job had the
-      # repository over its cache limit.
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+          emulator: "true"
+          # A cache per job exceeded the repository limit. Save only from main.
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
 
       - name: Run screenshot UI test
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -100,7 +93,7 @@ jobs:
             # (survives the post-test uninstall); clear leftovers so MediaStore
             # can't dedupe-rename.
             adb shell rm -rf /sdcard/Pictures/paperballoon-screenshots
-            ./gradlew :app:connectedInstrumentedAndroidTest || { adb shell dumpsys window > ../diag/window.txt 2>&1; exit 1; }
+            ./gradlew -Pandroid.injected.build.abi=x86_64 :app:connectedInstrumentedAndroidTest || { adb shell dumpsys window > ../diag/window.txt 2>&1; exit 1; }
             adb pull /sdcard/Pictures/paperballoon-screenshots ../out
             ls -la ../out
 
@@ -133,20 +126,9 @@ jobs:
         with:
           submodules: true
 
-      - name: Enable KVM for the emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+      - uses: ./.github/actions/setup-android
         with:
-          distribution: temurin
-          java-version: 25
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
-        with:
-          cache-read-only: true  # the android job writes the one cache
+          emulator: "true"
 
       - name: Run LocalNetworkGateTest
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
@@ -166,7 +148,7 @@ jobs:
             adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
             mkdir -p ../diag
             adb logcat -v threadtime -b main,system,crash,events > ../diag/logcat.txt 2>&1 &
-            ./gradlew :app:installInstrumented :app:installInstrumentedAndroidTest
+            ./gradlew -Pandroid.injected.build.abi=x86_64 :app:installInstrumented :app:installInstrumentedAndroidTest
             adb shell pm revoke games.paperballoon.controller.uitest android.permission.ACCESS_LOCAL_NETWORK
             adb shell pm clear-permission-flags games.paperballoon.controller.uitest android.permission.ACCESS_LOCAL_NETWORK user-set user-fixed
             adb shell am instrument -w -e class games.paperballoon.controller.LocalNetworkGateTest games.paperballoon.controller.uitest.test/androidx.test.runner.AndroidJUnitRunner | tee ../diag/instrument.txt

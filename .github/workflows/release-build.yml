@@ -100,12 +100,7 @@ jobs:
           keyPassword=$ANDROID_KEY_PASSWORD
           EOF
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
-        with:
-          distribution: temurin
-          java-version: 25
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
+      - uses: ./.github/actions/setup-android
 
       # Play rejects a reused versionCode, so stamp a unique one. Both are -P
       # overrides — the static values in build.gradle.kts stay untouched. (Mirrors
@@ -124,10 +119,15 @@ jobs:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
+          # Read all of keytool's output. Closing a pipe after the first certificate
+          # can make keytool fail when there is a certificate chain.
+          first_fingerprint() {
+            awk '/SHA256:/ && !printed {gsub(/ /, ""); print; printed = 1}'
+          }
           want=$(keytool -exportcert -keystore "$RUNNER_TEMP/upload-keystore.jks" \
               -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" -rfc |
-            keytool -printcert | grep -m1 'SHA256:' | tr -d ' ')
-          got=$(keytool -printcert -jarfile "$AAB" | grep -m1 'SHA256:' | tr -d ' ')
+            keytool -printcert | first_fingerprint)
+          got=$(keytool -printcert -jarfile "$AAB" | first_fingerprint)
           echo "keystore $want"
           echo "bundle   $got"
           if [ -z "$got" ] || [ "$want" != "$got" ]; then
@@ -201,30 +201,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-      - name: Select latest stable Xcode 27
-        run: |
-          # Real bundles only (some are symlinks), newest by the bundle's own version. No
-          # betas or release candidates: the image can lack their simulator runtime, and
-          # archiving the app icon fails without it.
-          XCODE="$(find /Applications -maxdepth 1 -type d -name 'Xcode_27*.app' \
-            ! -name '*beta*' ! -name '*Release_Candidate*' \
-            | while read -r x; do echo "$(defaults read "$x/Contents/Info" CFBundleShortVersionString) $x"; done \
-            | sort -V | tail -1 | cut -d' ' -f2-)"
-          echo "Using $XCODE"
-          sudo xcode-select -s "$XCODE"
-
-      # A pinned download, the same as store-screenshots-ios.yml's: brew installs whatever
-      # is newest, which could change a release build on its own.
-      - name: Install XcodeGen
-        env:
-          VERSION: 2.49.1
-          SHA256: 85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b
-        run: |
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/xcodegen.zip" \
-            "https://github.com/yonaskolb/XcodeGen/releases/download/$VERSION/xcodegen.zip"
-          echo "$SHA256  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
-          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/setup-ios
 
       - name: Import distribution certificate and provisioning profile
         env:

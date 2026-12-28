@@ -31,20 +31,9 @@ jobs:
         with:
           submodules: true
 
-      - name: Enable KVM for the emulator
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+      - uses: ./.github/actions/setup-android
         with:
-          distribution: temurin
-          java-version: 25
-
-      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6
-        with:
-          cache-read-only: true  # store-screenshots-android.yml writes the one cache
+          emulator: "true"
 
       - name: Generate the profile
         id: generate
@@ -63,7 +52,7 @@ jobs:
           # Animations stay on: the profile is meant to record them.
           disable-animations: false
           working-directory: android
-          script: ./gradlew :app:generateReleaseBaselineProfile
+          script: ./gradlew -Pandroid.injected.build.abi=x86_64 :app:generateReleaseBaselineProfile
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: steps.generate.outcome == 'success'

@@ -33,10 +33,6 @@ android {
   targetProjectPath = ":app"
 }
 
-kotlin {
-  jvmToolchain(17)
-}
-
 baselineProfile {
   // Generate on whatever emulator is connected rather than a Gradle-managed
   // device — CI and dev machines already keep AVDs around for the screenshot jobs.

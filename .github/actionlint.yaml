@@ -1,0 +1,3 @@
+# The Xcode runner label is missing from actionlint's built-in list.
+self-hosted-runner:
+  labels: [xcode-27]

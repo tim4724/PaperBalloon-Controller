@@ -76,11 +76,12 @@ moves it, or the build silently uses the old version.
 git submodule update --init third_party/zxing-cpp
 ```
 
-Open `android/` in Android Studio or use the Gradle wrapper. Check the
-[CI workflow](.github/workflows/checks.yml) for the JDK version and the
-[app build file](android/app/build.gradle.kts) for the Android SDK and NDK
-versions. For command-line builds, set `ANDROID_HOME` to your SDK directory or use Android Studio’s
-`sdk.dir` in `android/local.properties`.
+Open `android/` in Android Studio or use the Gradle wrapper. Use JDK 25 to
+match [CI](.github/actions/setup-android/action.yml). Robolectric on API 37
+needs JDK 21 or newer. The app still targets Java 17 bytecode.
+See the [app build file](android/app/build.gradle.kts) for the Android SDK
+and NDK versions. For command-line builds, set `ANDROID_HOME` to your SDK
+directory or use Android Studio’s `sdk.dir` in `android/local.properties`.
 
 ```sh
 cd android
@@ -91,9 +92,11 @@ adb install -r --user current app/build/outputs/apk/debug/app-debug.apk
 
 ### iOS
 
-Generate the Xcode project with XcodeGen. The [iOS workflow](.github/workflows/store-screenshots-ios.yml)
-shows the Xcode version used in CI. The simulator has no camera, so join
-by typing the room code.
+Generate the Xcode project with XcodeGen. The [iOS setup](.github/actions/setup-ios/action.yml)
+shows the Xcode and XcodeGen versions used in CI. The simulator has no camera, so join
+by typing the room code. If a device build fails in `actool` with “No simulator
+runtime version”, install the iOS runtime matching the selected Xcode SDK in
+Xcode’s Components settings. The app icon compiler uses that runtime too.
 
 ```sh
 cd ios

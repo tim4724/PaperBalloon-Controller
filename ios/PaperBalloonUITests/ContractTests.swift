@@ -135,12 +135,15 @@ final class ContractTests: XCTestCase {
     }
 }
 
+// A cold simulator can take over 90 seconds to launch WebKit's networking
+// process, even for loopback. Only the first page needs this allowance.
+let webKitStartupTimeout: TimeInterval = 120
+
 extension XCUIApplication {
     func waitForContractPage() {
         // The page's script has run once it has filled in its mode badge, and touches reach
-        // it once the launcher's join cover has faded (on the page's first frame). The load
-        // on a slow CI runner has taken over 80 s.
-        XCTAssertTrue(webViews.firstMatch.staticTexts["launcher shell"].waitForExistence(timeout: 120))
+        // it once the launcher's join cover has faded (on the page's first frame).
+        XCTAssertTrue(webViews.firstMatch.staticTexts["launcher shell"].waitForExistence(timeout: webKitStartupTimeout))
         let joining = staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Joining'")).firstMatch
         XCTAssertTrue(joining.waitForNonExistence(timeout: 30))
     }
