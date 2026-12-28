@@ -338,8 +338,13 @@ struct MainScreen: View {
                     Text(profile.name)
                         .font(.pbLabelLarge)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.9)
+                        .padding(.trailing, 6)
                 }
             }
+            // Leave room for About even as the icon scales with Dynamic Type.
+            // Otherwise a wide name moves both buttons into the overflow menu on SE.
+            .frame(maxWidth: window.width * 0.7)
             .foregroundStyle(Color.primary)
         }
         .accessibilityLabel(Text(profile?.name ?? String(localized: "Name")))
