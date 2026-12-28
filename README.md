@@ -131,8 +131,8 @@ manual entry. The keyboard should stay open even if the QR remains in view.
 
 The full PaperBalloon scheme also runs the UI tests. They pass
 `-uitest.playerName` to the debug app to keep profile edits and the Local
-Network prompt marker in memory. Only the nearby-room listing shot requests
-live Bonjour discovery.
+Network prompt marker in memory. An empty name simulates a new player. Only the
+nearby-room listing shot requests live Bonjour discovery.
 
 Both platforms' UI suites need internet. The room tests create temporary
 rooms on the live relay and close them automatically. They enter an expired

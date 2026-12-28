@@ -78,7 +78,7 @@ struct SkyBackdrop: View {
     private static let fleet: [(width: CGFloat, end: CGFloat, top: CGFloat)] = [
         (50, 66, -47), (28, 31, -46), (17, 8, -34),
     ]
-    private static let balloonAspect: CGFloat = 60 / 87.45  // SkyBalloon's viewBox
+    static let balloonAspect: CGFloat = 60 / 87.45  // SkyBalloon's viewBox
     /// Each balloon's bob, in seconds per cycle — no two alike, so the fleet never moves as one.
     private static let bobPeriods: [Double] = [6.2, 5.1, 7.3]
     /// How far a balloon bobs either way, as a share of its width.

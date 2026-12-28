@@ -4,17 +4,15 @@ import android.content.Context
 import androidx.core.content.edit
 
 /**
- * The player's shared identity — just a name, entered once and handed to every game
+ * The player's shared identity — just a name, picked once and handed to every game
  * (CONTRACT.md §1). Color is deliberately NOT part of the native identity: each game owns its own color
  * (it resolves slot-conflicts), so the launcher stays out of it.
  */
 data class Profile(val name: String)
 
 /**
- * Wholesome-funny fallback identity. Every device gets a random "Adjective Noun"
- * handle on first launch (see [ProfileStore.load]) so players jump straight into a
- * game instead of hitting a name wall — they can still rename or reroll (the 🎲 in
- * ProfileSheet). English-only by design (v1): gamer tags read as English across all
+ * The dice button generates an "Adjective Noun" name on demand.
+ * English-only by design (v1): gamer tags read as English across all
  * our locales, and it sidesteps a per-culture review of 500+ combos. Every word is
  * ≤7 chars so "Adjective Noun" always fits the 16-char name limit. Keep this
  * list in sync with the iOS FunnyName in Models.swift.
@@ -42,17 +40,15 @@ object ProfileStore {
   private const val PREFS = "pb_profile"
   private const val KEY_NAME = "name"
 
-  /**
-   * Get-or-create: returns the stored name, or on first launch mints a [FunnyName]
-   * and persists it — so every screen's load() reads the same identity instead of
-   * each minting its own.
-   */
-  fun load(context: Context): Profile {
-    val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-    val stored = p.getString(KEY_NAME, "").orEmpty()
-    if (stored.isNotBlank()) return Profile(stored)
-    return Profile(FunnyName.random()).also { save(context, it) }
-  }
+  /** Stable fallback for the game bridge if the saved name disappears during play. */
+  private val fallback by lazy { Profile(FunnyName.random()) }
+
+  /** The saved name. Null until the player has picked one: older installs may have an auto-generated name. */
+  fun picked(context: Context): Profile? =
+    context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+      .getString(KEY_NAME, null)?.takeIf { it.isNotBlank() }?.let(::Profile)
+
+  fun load(context: Context): Profile = picked(context) ?: fallback
 
   fun save(context: Context, profile: Profile) {
     context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {

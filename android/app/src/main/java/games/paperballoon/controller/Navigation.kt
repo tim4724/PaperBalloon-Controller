@@ -29,6 +29,7 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import games.paperballoon.controller.data.ManifestStore
+import games.paperballoon.controller.data.ProfileStore
 import games.paperballoon.controller.data.RecentRoomStore
 import games.paperballoon.controller.ui.about.AboutScreen
 import games.paperballoon.controller.ui.about.LicensesScreen
@@ -40,6 +41,7 @@ import games.paperballoon.controller.ui.legal.LegalLinks
 import games.paperballoon.controller.ui.legal.WebDocScreen
 import games.paperballoon.controller.ui.main.HomeRoomPoll
 import games.paperballoon.controller.ui.main.MainScreen
+import games.paperballoon.controller.ui.main.NameScreen
 import java.util.UUID
 import kotlinx.coroutines.delay
 
@@ -228,6 +230,19 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
         )
       }
       entry<GameHost> { key ->
+        // Every join ends up here, however it began, so this is where a player without a
+        // name is asked for one. The game loads after: it joins under the name at once.
+        var named by remember { mutableStateOf(ProfileStore.picked(context) != null) }
+        if (!named) {
+          NameScreen(
+            onPlay = {
+              ProfileStore.save(context, it)
+              named = true
+            },
+            onBack = { pop(key) },
+          )
+          return@entry
+        }
         GameHostScreen(
           joinUrl = key.joinUrl,
           title = key.title,

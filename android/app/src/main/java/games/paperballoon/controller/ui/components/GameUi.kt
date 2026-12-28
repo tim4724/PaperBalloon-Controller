@@ -64,7 +64,7 @@ import kotlinx.coroutines.withContext
 // The tappable player identity in the home header: a pill over the sky, where iOS has its
 // glass toolbar chip.
 @Composable
-fun PlayerChip(name: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun PlayerChip(name: String?, onClick: () -> Unit, modifier: Modifier = Modifier) {
   Surface(
     onClick = onClick,
     modifier = modifier,
@@ -73,22 +73,24 @@ fun PlayerChip(name: String, onClick: () -> Unit, modifier: Modifier = Modifier)
     contentColor = MaterialTheme.colorScheme.onSurface,
   ) {
     Row(
-      Modifier.heightIn(min = 44.dp).padding(start = 8.dp, end = 16.dp),
+      Modifier.heightIn(min = 44.dp).padding(start = 8.dp, end = if (name == null) 8.dp else 16.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Icon(
         Icons.Filled.AccountCircle,
-        contentDescription = null,
+        contentDescription = if (name == null) stringResource(R.string.name) else null,
         Modifier.size(28.dp),
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
       )
-      Text(
-        name,
-        style = MaterialTheme.typography.bodyLarge,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
+      if (name != null) {
+        Text(
+          name,
+          style = MaterialTheme.typography.bodyLarge,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      }
     }
   }
 }

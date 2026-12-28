@@ -3,20 +3,25 @@ package games.paperballoon.controller.ui.main
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.TextSelectionColors
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,14 +41,16 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import games.paperballoon.controller.R
 import games.paperballoon.controller.data.FunnyName
 import games.paperballoon.controller.data.Profile
+import games.paperballoon.controller.theme.DisplayFont
 import games.paperballoon.controller.ui.components.KeyboardSheet
 
 /** Below this window height the keyboard leaves too little room to stack — see [ProfileSheet]. */
-private val COMPACT_HEIGHT_BREAKPOINT = 480.dp
+internal val COMPACT_HEIGHT_BREAKPOINT = 480.dp
 
 /**
  * Name-only identity sheet. The primary button stays disabled until a non-blank
@@ -51,8 +58,7 @@ private val COMPACT_HEIGHT_BREAKPOINT = 480.dp
  *
  * Two layouts: stacked, and — on a screen too short to fit it above the keyboard — the
  * field and button sharing a row with the title dropped. The title is what goes because
- * it's the one piece carrying no information: [ProfileStore] never yields a blank name
- * (it mints one on first run), so the field always opens showing the name in force.
+ * the field can show its own placeholder.
  *
  * Opens with the keyboard up in both. Portrait is content-height and rides on top of
  * the keyboard; landscape fills the screen at the keyboard's width and the keyboard
@@ -63,7 +69,7 @@ private val COMPACT_HEIGHT_BREAKPOINT = 480.dp
  */
 @Composable
 fun ProfileSheet(
-  initial: Profile,
+  initial: Profile?,
   onDismiss: () -> Unit,
   onSave: (Profile) -> Unit,
   // In-game: the host passes the game's theme-color to tint the sheet surface.
@@ -71,7 +77,10 @@ fun ProfileSheet(
 ) {
   // A TextFieldValue so the cursor starts at the end: the sheet focuses the field
   // itself, and a String field would put it at the start.
-  var name by remember { mutableStateOf(TextFieldValue(initial.name, TextRange(initial.name.length))) }
+  var name by remember {
+    val text = initial?.name.orEmpty()
+    mutableStateOf(TextFieldValue(text, TextRange(text.length)))
+  }
 
   val compact = LocalWindowInfo.current.containerDpSize.height < COMPACT_HEIGHT_BREAKPOINT
 
@@ -123,18 +132,43 @@ fun ProfileSheet(
   }
 }
 
+/** The name's one field, with its rules and the 🎲. [large] is [NameScreen]'s look. */
 @Composable
-private fun NameField(
+internal fun NameField(
   name: TextFieldValue,
   onName: (TextFieldValue) -> Unit,
   onSave: () -> Unit,
   modifier: Modifier = Modifier,
+  large: Boolean = false,
 ) {
   val label = stringResource(R.string.name)
+  val scheme = MaterialTheme.colorScheme
+  val centered = MaterialTheme.typography.headlineSmall.copy(fontFamily = DisplayFont, textAlign = TextAlign.Center)
   OutlinedTextField(
     value = name,
     onValueChange = { if (it.text.length <= 16) onName(it) },
     singleLine = true,
+    textStyle = if (large) centered else LocalTextStyle.current,
+    placeholder = {
+      if (LocalWindowInfo.current.containerDpSize.height < COMPACT_HEIGHT_BREAKPOINT) {
+        Text(label, Modifier.fillMaxWidth(), style = if (large) centered else LocalTextStyle.current)
+      }
+    },
+    // As wide as the 🎲, so the name stands in the middle.
+    leadingIcon = if (large) { { Spacer(Modifier.size(48.dp)) } } else null,
+    shape = if (large) CircleShape else OutlinedTextFieldDefaults.shape,
+    colors = if (large) {
+      OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = scheme.onSurface.copy(alpha = 0.09f),
+        unfocusedContainerColor = scheme.onSurface.copy(alpha = 0.09f),
+        focusedBorderColor = Color.Transparent,
+        unfocusedBorderColor = Color.Transparent,
+        cursorColor = scheme.tertiary,
+        selectionColors = TextSelectionColors(scheme.tertiary, scheme.tertiary.copy(alpha = 0.4f)),
+      )
+    } else {
+      OutlinedTextFieldDefaults.colors()
+    },
     // A player name is a proper noun — correcting it is always wrong.
     keyboardOptions = KeyboardOptions(
       capitalization = KeyboardCapitalization.Words,
@@ -151,7 +185,7 @@ private fun NameField(
         Text("🎲", Modifier.clearAndSetSemantics { contentDescription = action })
       }
     },
-    // The compact layout drops the title, so the field names itself.
+    // Compact layouts omit the title, so the field names itself.
     modifier = modifier.semantics { contentDescription = label },
   )
 }

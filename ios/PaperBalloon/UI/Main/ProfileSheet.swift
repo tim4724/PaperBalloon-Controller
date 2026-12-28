@@ -16,9 +16,9 @@ struct ProfileSheet: View {
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.dismiss) private var dismiss
 
-    init(initial: Profile, onSave: @escaping (Profile) -> Void) {
+    init(initial: Profile?, onSave: @escaping (Profile) -> Void) {
         self.onSave = onSave
-        _name = State(initialValue: initial.name)
+        _name = State(initialValue: initial?.name ?? "")
     }
 
     private var trimmedName: String {
@@ -32,8 +32,7 @@ struct ProfileSheet: View {
 
     /// Two layouts, like Android's: stacked, and in a compact height (a phone in
     /// landscape, in-game) the field and Save sharing a row with the title dropped —
-    /// the title carries no information, since the field always opens showing the
-    /// name in force. AnyLayout switches without rebuilding the field, so a page
+    /// the field can show its own placeholder. AnyLayout switches without rebuilding the field, so a page
     /// turning the screen mid-rename keeps its focus and keyboard.
     ///
     /// The compact row leads with a close button. UIKit presents the sheet
@@ -58,7 +57,7 @@ struct ProfileSheet: View {
             }
             layout {
                 if compact { GlassCloseButton(label: String(localized: "Cancel")) { dismiss() } }
-                nameField
+                NameField(name: $name, focused: $nameFocused, onSubmit: save)
                 saveButton(fullWidth: !compact)
             }
         }
@@ -68,19 +67,48 @@ struct ProfileSheet: View {
         .onAppear { nameFocused = true }
     }
 
-    private var nameField: some View {
+    private func saveButton(fullWidth: Bool) -> some View {
+        Button(action: save) {
+            Text(String(localized: "Save"))
+                .font(.pbTitleMedium)
+                .foregroundStyle(palette.onPrimary)
+                .frame(maxWidth: fullWidth ? .infinity : nil)
+        }
+        .modifier(ProminentGlassButton())
+        .buttonBorderShape(.roundedRectangle(radius: 14))
+        .controlSize(.large)
+        .disabled(trimmedName.isEmpty)
+    }
+}
+
+// MARK: - NameField
+
+/// The name's one field, with its rules and the 🎲. `large` is `NameScreen`'s look.
+struct NameField: View {
+    @Binding var name: String
+    let focused: FocusState<Bool>.Binding
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    var large = false
+    let onSubmit: () -> Void
+
+    @Environment(\.pbPalette) private var palette
+
+    var body: some View {
         HStack(spacing: 8) {
-            TextField("", text: $name)
+            // As wide as the 🎲, so the name stands in the middle.
+            if large { Color.clear.frame(width: 44, height: 44) }
+            TextField(verticalSizeClass == .compact ? String(localized: "Name") : "", text: $name)
                 .accessibilityLabel(String(localized: "Name"))
-                .focused($nameFocused)
+                .focused(focused)
                 .textInputAutocapitalization(.words)
                 // A player name is a proper noun — correcting it is always wrong. It
                 // also drops the QuickType bar, which is height this sheet can't spare
                 // in landscape.
                 .autocorrectionDisabled()
                 .submitLabel(.done)
-                .onSubmit(save)
-                .font(.pbBodyLarge)
+                .onSubmit(onSubmit)
+                .font(large ? .pbDisplay(24, relativeTo: .title2) : .pbBodyLarge)
+                .multilineTextAlignment(large ? .center : .leading)
                 .foregroundStyle(palette.onSurface)
                 .onChange(of: name) { _, newValue in
                     let capped = Profile.capped(newValue)
@@ -99,25 +127,12 @@ struct ProfileSheet: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Generate a random name")
         }
-        .padding(.horizontal, 16)
-        .frame(minHeight: 52)
+        .padding(.horizontal, large ? 8 : 16)
+        .frame(minHeight: large ? 60 : 52)
         .frame(maxWidth: .infinity)
         .background(
-            Color(uiColor: .tertiarySystemFill),
-            in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+            large ? palette.onSurface.opacity(0.09) : Color(uiColor: .tertiarySystemFill),
+            in: RoundedRectangle(cornerRadius: large ? 30 : 12, style: .continuous)
         )
-    }
-
-    private func saveButton(fullWidth: Bool) -> some View {
-        Button(action: save) {
-            Text(String(localized: "Save"))
-                .font(.pbTitleMedium)
-                .foregroundStyle(palette.onPrimary)
-                .frame(maxWidth: fullWidth ? .infinity : nil)
-        }
-        .modifier(ProminentGlassButton())
-        .buttonBorderShape(.roundedRectangle(radius: 14))
-        .controlSize(.large)
-        .disabled(trimmedName.isEmpty)
     }
 }

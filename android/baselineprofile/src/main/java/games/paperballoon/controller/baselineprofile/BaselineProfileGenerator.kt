@@ -28,7 +28,7 @@ private const val CONTRACT_PAGE = "https://test.paperballoon.games/PBTEST"
 /**
  * Records the launcher's hot paths for the baseline profile: cold start to the home
  * catalog with a nearby room's card, the sheets most sessions open — a game's info sheet
- * (trailer), and the two keyboard sheets: the name sheet every player fills in first and
+ * (trailer), and the two keyboard sheets: the name sheet and
  * the room-code sheet — a game opened by App Link, as a scanned QR code opens one, a
  * scroll through the posters, then home by night. That covers Activity/Compose init,
  * manifest parse, sky + catalog composition, art decode, nearby discovery and the relay

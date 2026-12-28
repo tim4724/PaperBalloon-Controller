@@ -36,7 +36,7 @@ struct MainScreen: View {
     /// spin forever with the TV off. Settle to a plain "not found" after a grace period.
     @State private var nearbySearchSettled = false
     @State private var poll = HomeRoomPoll()
-    @State private var profile: Profile = ProfileStore.load()
+    @State private var profile: Profile? = ProfileStore.picked()
     // Item-based presentation: values are snapshotted into the request at
     // present time. @State read inside a sheet/cover content closure is not
     // dependency-tracked and can be stale (verified on-device), so the sheets
@@ -202,7 +202,7 @@ struct MainScreen: View {
                 // the store, and home's chip — and the next game's name — must follow.
                 // (Android gets this for free: its Main entry is disposed under the game
                 // host, so the remembered load re-runs on return.)
-                profile = ProfileStore.load()
+                profile = ProfileStore.picked()
                 // And the ask: a first join may have shown the prompt meanwhile.
                 lanAsked = LocalNetworkAsked.isSet
             } else {
@@ -334,12 +334,15 @@ struct MainScreen: View {
             HStack(spacing: 6) {
                 Image(systemName: "person.crop.circle.fill")
                     .symbolRenderingMode(.hierarchical)
-                Text(profile.name)
-                    .font(.pbLabelLarge)
-                    .lineLimit(1)
+                if let profile {
+                    Text(profile.name)
+                        .font(.pbLabelLarge)
+                        .lineLimit(1)
+                }
             }
             .foregroundStyle(Color.primary)
         }
+        .accessibilityLabel(Text(profile?.name ?? String(localized: "Name")))
     }
 
     private func aboutButton() -> some View {
@@ -413,7 +416,7 @@ private enum SheetAction {
 
 private struct ProfileSheetRequest: Identifiable {
     let id = UUID()
-    let profile: Profile
+    let profile: Profile?
 }
 
 private struct ScanRequest: Identifiable {

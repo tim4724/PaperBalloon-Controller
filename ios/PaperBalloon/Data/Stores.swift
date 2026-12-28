@@ -6,14 +6,15 @@ import UIKit
 /// the shared App Clip group or the Local Network marker.
 final class UITestSession {
     static let current = UserDefaults.standard.string(forKey: "uitest.playerName").map {
-        UITestSession(name: $0, lanAsked: UserDefaults.standard.bool(forKey: "uitest.lanAsked"))
+        // An empty name is a player who hasn't picked one.
+        UITestSession(name: $0.isEmpty ? nil : $0, lanAsked: UserDefaults.standard.bool(forKey: "uitest.lanAsked"))
     }
 
-    var profile: Profile
+    var profile: Profile?
     var lanAsked: Bool
 
-    init(name: String, lanAsked: Bool) {
-        profile = Profile(name: name)
+    init(name: String?, lanAsked: Bool) {
+        profile = name.map(Profile.init)
         self.lanAsked = lanAsked
     }
 }
@@ -29,36 +30,30 @@ enum ProfileStore {
     /// every save; read only when .standard has no name, i.e. on a fresh install.
     private static let shared = UserDefaults(suiteName: "group.games.paperballoon.controller")
 
-    /// Last loaded/saved profile. load() is a @State default expression on the main
-    /// screens, so it re-runs on every struct init (each parent body re-eval).
+    /// Cache the saved name across SwiftUI view initializations.
     /// Main-thread only.
     private static var cached: Profile?
 
-    /// Get-or-create: returns the stored name, or on first launch mints a `FunnyName`
-    /// and persists it — so every screen's load() reads the same identity instead of
-    /// each minting its own.
-    static func load() -> Profile {
+    /// Stable fallback for the game bridge if the saved name disappears during play.
+    private static let fallback = Profile(name: FunnyName.random())
+
+    static func load() -> Profile { picked() ?? fallback }
+
+    /// The saved name. Nil until the player has picked one: older installs may have an auto-generated name.
+    static func picked() -> Profile? {
         #if DEBUG
         if let test = UITestSession.current { return test.profile }
         #endif
-        if let cached {
-            return cached
-        }
-        let profile: Profile
+        if let cached { return cached }
         var stored = UserDefaults.standard.string(forKey: nameKey) ?? ""
         if stored.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             stored = shared?.string(forKey: nameKey) ?? ""
         }
         // Earlier builds capped at 16 characters, which could hold more units.
         stored = Profile.capped(stored)
-        if !stored.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            profile = Profile(name: stored)
-        } else {
-            profile = Profile(name: FunnyName.random())
-            save(profile)
-        }
-        cached = profile
-        return profile
+        if stored.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return nil }
+        cached = Profile(name: stored)
+        return cached
     }
 
     /// Writes the name verbatim — no trimming on save.

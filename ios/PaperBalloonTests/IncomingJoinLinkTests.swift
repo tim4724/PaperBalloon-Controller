@@ -38,6 +38,7 @@ final class IncomingJoinLinkTests: XCTestCase {
         XCTAssertTrue(router.join(game: game, roomCode: "UVWXYZ", url: second))
         XCTAssertFalse(router.join(game: game, roomCode: "ABCDEF", url: first))
         XCTAssertEqual(RecentRoomStore.current()?.joinUrl, second)
-        XCTAssertEqual(router.path, [.gameHost(GameHostParams(joinUrl: second, title: "Demo", allowedHosts: []))])
+        let params = GameHostParams(joinUrl: second, title: "Demo", allowedHosts: [])
+        XCTAssertEqual(router.path, [ProfileStore.picked() == nil ? .chooseName(params) : .gameHost(params)])
     }
 }

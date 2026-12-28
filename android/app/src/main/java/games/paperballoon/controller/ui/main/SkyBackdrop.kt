@@ -417,7 +417,7 @@ private const val TITLE_ASPECT = 6.375f
 // Made once: the fleet is drawn every frame.
 private val FLEET_PAPER = Fleet.map { ColorFilter.tint(it) }
 private val FLEET_FOLDS = FleetDeep.map { ColorFilter.tint(it) }
-private const val SKY_BALLOON_ASPECT = 60f / 87.45f // res/drawable/sky_balloon.xml's viewport
+internal const val SKY_BALLOON_ASPECT = 60f / 87.45f // res/drawable/sky_balloon.xml's viewport
 // How far a balloon bobs either way, as a share of its width.
 private const val SKY_FLEET_BOB = 0.06f
 // How far below the status bar the fleet reaches at the bottom of its bob.

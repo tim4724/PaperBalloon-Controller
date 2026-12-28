@@ -7,6 +7,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.UiDevice
+import games.paperballoon.controller.data.Profile
+import games.paperballoon.controller.data.ProfileStore
 import games.paperballoon.controller.data.clearLocalNetworkAsked
 import games.paperballoon.controller.data.localNetworkPermissionGranted
 import java.util.regex.Pattern
@@ -46,6 +48,8 @@ class LocalNetworkGateTest {
     assumeFalse("Nearby devices is already granted", localNetworkPermissionGranted(context))
     // A stale "asked" would read the re-askable permission as locked, and nothing would wait.
     clearLocalNetworkAsked(context)
+    // Not seedDevice(), which grants the permission.
+    ProfileStore.save(context, Profile(PLAYER_NAME))
     settings.prepare()
   }
 

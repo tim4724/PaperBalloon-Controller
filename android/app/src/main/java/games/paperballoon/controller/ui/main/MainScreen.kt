@@ -141,7 +141,7 @@ internal fun MainScreen(
   // Seeded synchronously (cached fetch, else bundled); the once-per-launch
   // refresh (MainNavigation) updates it live when the served manifest differs.
   val games by ManifestStore.shared.games(context).collectAsState()
-  var profile by remember { mutableStateOf(ProfileStore.load(context)) }
+  var profile by remember { mutableStateOf(ProfileStore.picked(context)) }
   var showProfile by remember { mutableStateOf(false) }
   var showScanner by remember { mutableStateOf(false) }
   val joins = remember(scope) { JoinCoordinator(scope) }
@@ -473,7 +473,7 @@ private class InfoSheet(val game: Game)
 // Home chrome over the sky: the name chip and About at the top right, the title
 // large beneath them (iOS's large navigation title) with the fleet flying beside it.
 @Composable
-private fun HomeTopBar(profile: Profile, onEditProfile: () -> Unit, onOpenAbout: () -> Unit) {
+private fun HomeTopBar(profile: Profile?, onEditProfile: () -> Unit, onOpenAbout: () -> Unit) {
   Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
     Row(
       Modifier.fillMaxWidth(),
@@ -481,7 +481,7 @@ private fun HomeTopBar(profile: Profile, onEditProfile: () -> Unit, onOpenAbout:
       verticalAlignment = Alignment.CenterVertically,
     ) {
       // Weighted, so a long name ellipsizes rather than squeezing About out of the row.
-      PlayerChip(name = profile.name, onClick = onEditProfile, modifier = Modifier.weight(1f, fill = false))
+      PlayerChip(name = profile?.name, onClick = onEditProfile, modifier = Modifier.weight(1f, fill = false))
       IconButton(
         onClick = onOpenAbout,
         modifier = Modifier.size(44.dp),

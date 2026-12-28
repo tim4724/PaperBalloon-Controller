@@ -60,7 +60,7 @@ internal fun ComposeTestRule.awaitContractPage(scenario: ActivityScenario<MainAc
 
 /**
  * Puts the device where the UI tests expect it, BEFORE the activity starts: [PLAYER_NAME] as
- * the profile name (first launch would mint a random one), and every one-time ask a fresh
+ * the profile name (without one, the first game would ask for it), and every one-time ask a fresh
  * device would show already answered.
  */
 internal fun seedDevice() {

@@ -27,7 +27,7 @@ const name = window.PaperBalloonHost?.name ?? myBrowserName;
 
 The player's name, shared across games: a non-blank string of at most 16 UTF-16 code
 units (`name.length <= 16`). It is there before the page's first script runs and always
-current. On first run the launcher makes one up, so there is no need to ask for one. An
+current. The launcher asks for it before the player's first game, so a game never has to. An
 Android WebView too old for document-start scripts has neither `name` nor `editName` —
 the fallback above covers it.
 
