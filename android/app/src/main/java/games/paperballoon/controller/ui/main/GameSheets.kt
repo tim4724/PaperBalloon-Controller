@@ -1,7 +1,5 @@
 package games.paperballoon.controller.ui.main
 
-import android.content.Context
-import android.content.Intent
 import android.graphics.SurfaceTexture
 import android.media.AudioFocusRequest
 import android.media.AudioManager
@@ -47,12 +45,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SliderState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -102,6 +100,8 @@ import games.paperballoon.controller.ui.components.GameArt
 import games.paperballoon.controller.ui.components.JoinButtons
 import games.paperballoon.controller.ui.components.PlaySteps
 import games.paperballoon.controller.ui.components.PuckButton
+import games.paperballoon.controller.ui.components.openUrl
+import games.paperballoon.controller.ui.components.shareUrl
 import java.io.File
 import java.text.NumberFormat
 import java.util.concurrent.Executors
@@ -217,7 +217,7 @@ private fun PlatformChips(game: Game, stacked: Boolean) {
           stacked,
           corner = R.drawable.ic_arrow_outward,
           onClickLabel = stringResource(R.string.get_tv_app),
-          onClick = { context.openUrl(store) },
+          onClick = { context.openUrl(store.toUri()) },
         )
       } else {
         PlatformChip(R.drawable.ic_tv, stringResource(nameRes), chip, stacked, soon = soon)
@@ -362,18 +362,6 @@ private fun PlatformChip(
       )
     }
   }
-}
-
-// A store page: whatever handles it (Google Play for its own pages), else nothing —
-// there's no in-app fallback worth a dialog.
-private fun Context.openUrl(url: String) {
-  runCatching { startActivity(Intent(Intent.ACTION_VIEW, url.toUri())) }
-}
-
-// The system share sheet with the bare address, so any target gets a working link.
-private fun Context.shareUrl(url: String) {
-  val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, url)
-  runCatching { startActivity(Intent.createChooser(send, null)) }
 }
 
 @Composable
@@ -736,9 +724,9 @@ private fun TrailerSeekBar(durationMs: Int, player: () -> MediaPlayer?, modifier
   val label = stringResource(R.string.trailer_position)
   val percent = remember { NumberFormat.getPercentInstance() }
   val end = (durationMs - 200).coerceAtLeast(1).toFloat()
-  var position by remember { mutableFloatStateOf(0f) }
+  val slider = remember(end) { SliderState(trackRange = 0f..end) }
   var dragging by remember { mutableStateOf(false) }
-  LaunchedEffect(dragging) {
+  LaunchedEffect(slider, dragging) {
     // The player's own position jitters, even backwards, and stands still after a seek. So
     // the thumb runs on the frame clock, sped up or slowed down toward the player's.
     var last = withFrameMillis { it }
@@ -746,8 +734,8 @@ private fun TrailerSeekBar(durationMs: Int, player: () -> MediaPlayer?, modifier
       withFrameMillis { now ->
         val elapsed = (now - last).toFloat()
         last = now
-        val drift = (player() ?: return@withFrameMillis).currentPosition - (position + elapsed)
-        position += if (abs(drift) > 1000) {
+        val drift = (player() ?: return@withFrameMillis).currentPosition - (slider.value + elapsed)
+        slider.value += if (abs(drift) > 1000) {
           elapsed + drift
         } else {
           (elapsed + drift * (elapsed / 200).coerceAtMost(1f)).coerceAtLeast(0f)
@@ -756,9 +744,9 @@ private fun TrailerSeekBar(durationMs: Int, player: () -> MediaPlayer?, modifier
     }
   }
   Slider(
-    value = position,
+    state = slider,
     onValueChange = {
-      position = it
+      slider.value = it
       player()?.run {
         if (!dragging) pause()
         seekToNearestKeyframe(it.toInt())
@@ -768,7 +756,7 @@ private fun TrailerSeekBar(durationMs: Int, player: () -> MediaPlayer?, modifier
     onValueChangeFinished = {
       dragging = false
       player()?.run {
-        seekToExact(position.toInt())
+        seekToExact(slider.value.toInt())
         start()
       }
     },
@@ -778,9 +766,8 @@ private fun TrailerSeekBar(durationMs: Int, player: () -> MediaPlayer?, modifier
       .semantics {
         contentDescription = label
         // Material's own is the bare value, in milliseconds here.
-        stateDescription = percent.format(position / end)
+        stateDescription = percent.format(slider.value / end)
       },
-    valueRange = 0f..end,
     colors = SliderDefaults.colors(
       thumbColor = Color.White,
       activeTrackColor = Color.White,
@@ -815,9 +802,9 @@ private class TrailerPlayer(
   init {
     trailerThread.execute {
       if (released) return@execute
-      val mp = MediaPlayer().also { player = it }
       // A clip that won't open leaves the cover art up, as a slow one does.
       runCatching {
+        val mp = MediaPlayer().also { player = it }
         mp.setSurface(surface)
         mp.setDataSource(file.absolutePath)
         mp.setup()
@@ -825,6 +812,9 @@ private class TrailerPlayer(
         val audio = mp.trackInfo.any { it.trackType == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO }
         mp.start()
         mainHandler.post { if (!released) onStarted(mp, audio) }
+      }.onFailure {
+        player?.release()
+        player = null
       }
     }
   }

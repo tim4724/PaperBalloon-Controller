@@ -1,6 +1,5 @@
 package games.paperballoon.controller
 
-import android.content.Intent
 import android.content.pm.ActivityInfo
 import androidx.core.net.toUri
 import androidx.compose.animation.ContentTransform
@@ -35,6 +34,7 @@ import games.paperballoon.controller.ui.about.AboutScreen
 import games.paperballoon.controller.ui.about.LicensesScreen
 import games.paperballoon.controller.ui.components.BarIcons
 import games.paperballoon.controller.ui.components.findActivity
+import games.paperballoon.controller.ui.components.openUrl
 import games.paperballoon.controller.ui.components.themeBarIcons
 import games.paperballoon.controller.ui.game.GameHostScreen
 import games.paperballoon.controller.ui.legal.LegalLinks
@@ -202,10 +202,7 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
           // the system browser rather than the in-app WebDocScreen viewer.
           onOpenWebsite = {
             val language = resources.configuration.locales[0].language
-            // No browser to take it: nothing happens, rather than a crash.
-            runCatching {
-              context.startActivity(Intent(Intent.ACTION_VIEW, LegalLinks.websiteUrl(language).toUri()))
-            }
+            context.openUrl(LegalLinks.websiteUrl(language).toUri())
           },
           onBack = { pop(key) },
         )

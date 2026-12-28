@@ -1,8 +1,5 @@
 package games.paperballoon.controller.ui.game
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.webkit.RenderProcessGoneDetail
@@ -15,6 +12,7 @@ import androidx.core.net.toUri
 import games.paperballoon.controller.BuildConfig
 import games.paperballoon.controller.data.hostInDomain
 import games.paperballoon.controller.data.isPrivateHost
+import games.paperballoon.controller.ui.components.openUrl
 import games.paperballoon.controller.ui.components.shouldRetryDocument
 
 internal enum class GameNavigation { Load, External, Block }
@@ -55,7 +53,7 @@ internal class AllowListWebViewClient(
 
   override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
     val action = gameNavigation(request.url, allowedDomains, request.isForMainFrame && request.hasGesture())
-    if (action == GameNavigation.External) openExternally(view.context, request.url)
+    if (action == GameNavigation.External) view.context.openUrl(request.url, newTask = true)
     return action != GameNavigation.Load
   }
 
@@ -86,16 +84,6 @@ internal class AllowListWebViewClient(
   // exists is the bug, not a safety net (a stalled page keeps the honest spinner and Leave
   // stays available; load failures surface the retry cover via onReceivedError).
   override fun onPageFinished(view: WebView, url: String) = view.whenDrawn(onLoaded)
-
-  private fun openExternally(context: Context, uri: Uri) {
-    try {
-      context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    } catch (_: ActivityNotFoundException) {
-      // No handler for web links. Keep the player in the game.
-    } catch (_: SecurityException) {
-      // The selected browser cannot be launched by this app.
-    }
-  }
 }
 
 /**

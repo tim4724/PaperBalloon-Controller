@@ -1,6 +1,5 @@
 package games.paperballoon.controller.ui.legal
 
-import android.content.Intent
 import android.os.Bundle
 import android.view.ViewGroup
 import android.webkit.RenderProcessGoneDetail
@@ -31,6 +30,7 @@ import games.paperballoon.controller.data.LAUNCHER_HOST
 import games.paperballoon.controller.ui.components.BackScaffold
 import games.paperballoon.controller.ui.components.ServerUnreachableRetry
 import games.paperballoon.controller.ui.components.denyLocalFileAccess
+import games.paperballoon.controller.ui.components.openUrl
 import games.paperballoon.controller.ui.components.shouldRetryDocument
 
 // The nav bar already shows the title, so hide what the page has of its own: a legal page's
@@ -134,7 +134,7 @@ fun WebDocScreen(
                   onOpenDoc(target)
                   return true
                 }
-                runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, request.url)) }
+                ctx.openUrl(request.url)
                 return true
               }
               override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {

@@ -31,7 +31,10 @@ object WebViewWarmer {
     // Never let a broken/updating WebView provider crash the launcher over an
     // optimization. The provider loads inside the library's background task, so that is
     // what the catch wraps.
-    val background = Executor { task -> Dispatchers.IO.asExecutor().execute { runCatching { task.run() } } }
+    val io = Dispatchers.IO.asExecutor()
+    val background = Executor { task ->
+      io.execute { val _ = runCatching { task.run() } }
+    }
     WebViewCompat.startUpWebView(
       appContext,
       WebViewStartUpConfig.Builder(background).build(),
@@ -39,7 +42,7 @@ object WebViewWarmer {
         // Start-up leaves out the first instance's own one-time setup, which must be on
         // the main thread: a throwaway takes it off the first join.
         Looper.getMainLooper().queue.addIdleHandler {
-          runCatching { WebView(appContext).destroy() }
+          val _ = runCatching { WebView(appContext).destroy() }
           false
         }
       },

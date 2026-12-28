@@ -71,7 +71,7 @@ internal class RubberBand(private val scope: CoroutineScope) : OverscrollEffect 
       // Let go off the end, it springs back, taking a fling further out with it; the list
       // gets no fling of its own (but must be asked, once). The finger moved the pull, so
       // its speed is the pull's.
-      performFling(Velocity.Zero)
+      val _ = performFling(Velocity.Zero)
       return springBack(if (sign(velocity.y) == sign(pull)) velocity.y else 0f, BAND_SPRING)
     }
     // A fling that hits an end runs on into the band at the speed it arrived with, as on

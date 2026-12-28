@@ -1,7 +1,6 @@
 package games.paperballoon.controller.ui.components
 
 import android.graphics.Color as AndroidColor
-import android.graphics.drawable.ColorDrawable
 import android.os.Build
 import android.view.ViewGroup
 import android.view.WindowManager
@@ -61,6 +60,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import games.paperballoon.controller.R
@@ -225,7 +225,7 @@ private fun SheetWindow(onBack: () -> Unit, content: @Composable () -> Unit) {
       window.onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY) { currentOnBack() }
     }
     window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
-    window.setBackgroundDrawable(ColorDrawable(AndroidColor.TRANSPARENT))
+    window.setBackgroundDrawable(AndroidColor.TRANSPARENT.toDrawable())
     WindowCompat.setDecorFitsSystemWindows(window, false)
     @Suppress("DEPRECATION") // the only mode that animates keyboard insets to the window
     window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)

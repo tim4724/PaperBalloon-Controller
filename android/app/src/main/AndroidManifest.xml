@@ -76,18 +76,12 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="hexstacker.com" android:pathPattern="/......" />
-                <data android:scheme="https" android:host="*.hexstacker.com" android:pathPattern="/......" />
-            </intent-filter>
-
-            <!-- Launcher subdomains, under the same rule: games hosted there
-                 (tinytrack.paperballoon.games) and preview deployments. The bare domain
-                 is the website and is not claimed — no room lives there. -->
-            <intent-filter android:autoVerify="true">
-                <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https" android:host="*.paperballoon.games" android:pathPattern="/......" />
+                <data android:scheme="https" />
+                <data android:pathPattern="/......" />
+                <data android:host="hexstacker.com" />
+                <data android:host="*.hexstacker.com" />
+                <!-- Only games and previews use launcher subdomains. The apex is the website. -->
+                <data android:host="*.paperballoon.games" />
             </intent-filter>
         </activity>
     </application>

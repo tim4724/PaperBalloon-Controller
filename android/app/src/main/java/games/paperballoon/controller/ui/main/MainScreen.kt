@@ -1,10 +1,7 @@
 package games.paperballoon.controller.ui.main
 
 import android.Manifest
-import android.content.Intent
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -102,6 +99,7 @@ import games.paperballoon.controller.ui.components.JoinButtons
 import games.paperballoon.controller.ui.components.JoiningCover
 import games.paperballoon.controller.ui.components.PlayerChip
 import games.paperballoon.controller.ui.components.findActivity
+import games.paperballoon.controller.ui.components.openAppSettings
 import games.paperballoon.controller.ui.components.stableScreenInsets
 import games.paperballoon.controller.ui.legal.LegalLinks
 import kotlin.math.roundToInt
@@ -358,16 +356,8 @@ internal fun MainScreen(
               refreshDiscovery()
             }
           }
-          val onOpenSettings = {
-            context.startActivity(
-              Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", context.packageName, null),
-              ),
-            )
-          }
           HomeRoomSection(
-            home, rejoin, nearbyState, wide, onAsk, onOpenSettings,
+            home, rejoin, nearbyState, wide, onAsk, context::openAppSettings,
             gameEndBanner = gameEndBanner,
             onDismissGameEndBanner = onDismissGameEndBanner,
             onRejoin = { room ->

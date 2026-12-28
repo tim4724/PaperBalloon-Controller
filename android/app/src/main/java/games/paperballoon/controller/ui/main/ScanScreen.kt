@@ -2,13 +2,10 @@ package games.paperballoon.controller.ui.main
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.hardware.camera2.CameraCharacteristics
 import android.hardware.camera2.CaptureRequest
 import android.hardware.camera2.params.MeteringRectangle
-import android.net.Uri
-import android.provider.Settings
 import android.util.Log
 import android.util.Rational
 import android.util.Size
@@ -99,6 +96,7 @@ import games.paperballoon.controller.data.JoinResolver
 import games.paperballoon.controller.data.originlessCode
 import games.paperballoon.controller.ui.components.PuckButton
 import games.paperballoon.controller.ui.components.findActivity
+import games.paperballoon.controller.ui.components.openAppSettings
 import games.paperballoon.controller.ui.components.stableScreenInsets
 import games.paperballoon.controller.ui.legal.LegalLinks
 import java.util.concurrent.Executors
@@ -209,12 +207,7 @@ internal fun ScanScreen(games: List<Game>, onFinish: (QRScanResult) -> Unit) {
           if (activity != null &&
             !ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.CAMERA)
           ) {
-            context.startActivity(
-              Intent(
-                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                Uri.fromParts("package", context.packageName, null),
-              ),
-            )
+            context.openAppSettings()
           } else {
             permissionLauncher.launch(Manifest.permission.CAMERA)
           }

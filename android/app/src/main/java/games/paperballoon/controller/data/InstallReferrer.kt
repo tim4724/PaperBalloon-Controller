@@ -23,7 +23,7 @@ object InstallReferrer {
     if (prefs.getBoolean(KEY_CHECKED, false)) return
     val client = InstallReferrerClient.newBuilder(context.applicationContext).build()
     // Some devices refuse the bind with a SecurityException instead of a response code.
-    runCatching {
+    val _ = runCatching {
       client.startConnection(object : InstallReferrerStateListener {
         override fun onInstallReferrerSetupFinished(responseCode: Int) {
           // Any answer settles it: a sideload or a missing Play Store won't change on retry.
