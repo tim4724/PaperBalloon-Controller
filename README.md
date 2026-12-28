@@ -193,7 +193,10 @@ use, so every install would download art it already has. Trailers (`video`)
 are never bundled, so a changed trailer only needs a `?v=` bump once the new
 file is live.
 
-For remote media, both apps share concurrent requests for the same file.
+Both apps share concurrent downloads and image decodes for the same artwork.
+Android rounds the screen width up to a multiple of 16 pixels, caps the poster
+at 1280×720 and keeps the largest decoded size when the window shrinks.
+The same trailer download can also serve multiple views.
 Each image is limited to 8 MiB and each trailer to 64 MiB. Missing covers
 use a gradient, missing icons use a TV symbol, and failed trailers leave
 the cover visible. Artwork never retries on a timer. A later view can retry

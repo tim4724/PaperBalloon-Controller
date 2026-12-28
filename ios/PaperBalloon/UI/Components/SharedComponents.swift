@@ -223,9 +223,10 @@ struct JoiningCover: View {
         // bitmap decode happens lazily inside the main thread's first CA commit,
         // defeating this off-main task. preparingThumbnail also downsamples
         // (aspect-preserving) in the same pass.
-        if image.size.width > maxPixelSize.width || image.size.height > maxPixelSize.height,
-           let thumbnail = image.preparingThumbnail(of: maxPixelSize) {
-            return thumbnail
+        if image.size.width > maxPixelSize.width || image.size.height > maxPixelSize.height {
+            // A failed thumbnail leaves the placeholder. Decoding the full image
+            // here could exceed the poster memory limit by an arbitrary amount.
+            return image.preparingThumbnail(of: maxPixelSize)
         }
         return image.preparingForDisplay() ?? image
     }

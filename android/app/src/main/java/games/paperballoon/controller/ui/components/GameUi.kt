@@ -1,9 +1,5 @@
 package games.paperballoon.controller.ui.components
 
-import android.content.Context
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.os.SystemClock
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,34 +28,22 @@ import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import games.paperballoon.controller.R
-import games.paperballoon.controller.data.ArtworkCache
 import games.paperballoon.controller.data.Game
 import games.paperballoon.controller.data.PLATFORM_ANDROID_TV
 import games.paperballoon.controller.data.PLATFORM_TVOS
 import games.paperballoon.controller.data.PLATFORM_WEB
-import games.paperballoon.controller.data.remoteArtUrl
-import java.io.InputStream
-import java.util.concurrent.ConcurrentHashMap
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 // The tappable player identity in the home header: a pill over the sky, where iOS has its
 // glass toolbar chip.
@@ -93,132 +77,6 @@ fun PlayerChip(name: String?, onClick: () -> Unit, modifier: Modifier = Modifier
       }
     }
   }
-}
-
-/**
- * Decoded-bitmap ceiling, the same 1280×720 as iOS's ArtCache (which goes lower on 2x
- * screens; this side decodes at the ceiling everywhere): a poster card renders at most
- * ~410dp wide (~1230px at 3x), so 720p covers every device. The bundled covers are
- * encoded to exactly this (tools/encode_artwork.sh); the ceiling is what stops a
- * larger one — served art, or a future master — from decoding at full size.
- */
-private const val MAX_ART_WIDTH = 1280
-private const val MAX_ART_HEIGHT = 720
-
-/** Cooldown between separate requests for unavailable artwork. */
-private const val ART_RETRY_MS = 60_000L
-
-/**
- * Decoded artwork plus what the status-bar icons need to know when a poster scrolls
- * under them: the mean relative luminance of each of [ART_LUMINANCE_ROWS] horizontal
- * bands, top to bottom.
- */
-class Art(val image: ImageBitmap, val rowLuminance: FloatArray)
-
-const val ART_LUMINANCE_ROWS = 16
-
-/**
- * Cache decoded images by manifest path. A miss shows the placeholder until a later
- * request, with a cooldown so opening several views cannot hammer an offline server.
- */
-private object ArtCache {
-  private val images = ConcurrentHashMap<String, Art>()
-  // When each failed, on the elapsedRealtime clock.
-  private val failures = ConcurrentHashMap<String, Long>()
-
-  /** Non-null only after a successful decode has been memoized. */
-  fun cached(art: String): Art? = images[art]
-
-  suspend fun load(context: Context, art: String): Art? {
-    images[art]?.let { return it }
-    failures[art]?.let { if (SystemClock.elapsedRealtime() - it < ART_RETRY_MS) return null }
-    val decoded = withContext(Dispatchers.IO) { decode(context, art) }
-    if (decoded == null) failures[art] = SystemClock.elapsedRealtime() else images[art] = decoded
-    return decoded
-  }
-
-  /**
-   * The bundled asset when one ships under artwork/<file> (matched by file name —
-   * the bundled and served manifests root the same art differently), else the
-   * ArtworkCache copy downloaded from the manifest URL. Both lookups key on the
-   * URL/name, never on content, so a changed image must ship under a new file
-   * name. See “Where things live” in the README.
-   */
-  private fun decode(context: Context, art: String): Art? {
-    val assetPath = "artwork/" + art.substringAfterLast('/')
-    val bitmap = decodeScaled { runCatching { context.assets.open(assetPath) }.getOrNull() }
-      ?: remoteArtUrl(art)?.let { url -> ArtworkCache.fetch(context, url) }
-        ?.let { file -> decodeScaled { runCatching { file.inputStream() }.getOrNull() } }
-      ?: return null
-    return Art(bitmap.asImageBitmap(), rowLuminance(bitmap))
-  }
-}
-
-/**
- * Mean relative luminance (sRGB-linearized, 0..1) of each band, off a coarse grid: 32
- * columns by 4 scanlines per band is plenty for a yes/no on icon contrast.
- */
-private fun rowLuminance(bitmap: Bitmap): FloatArray {
-  val columns = 32
-  val lines = 4
-  return FloatArray(ART_LUMINANCE_ROWS) { row ->
-    var sum = 0f
-    repeat(lines) { line ->
-      val y = (bitmap.height * (row * lines + line + 0.5f) / (ART_LUMINANCE_ROWS * lines)).toInt()
-      repeat(columns) { column ->
-        val x = (bitmap.width * (column + 0.5f) / columns).toInt()
-        sum += Color(bitmap.getPixel(x, y)).luminance()
-      }
-    }
-    sum / (columns * lines)
-  }
-}
-
-/** Read once per path. Leave undecodable files in the URL cache until the manifest changes. */
-@Composable
-fun rememberArt(path: String?): Art? {
-  val context = LocalContext.current
-  val art by produceState(initialValue = path?.let(ArtCache::cached), path) {
-    value = path?.let(ArtCache::cached)
-    if (path != null && value == null) value = ArtCache.load(context, path)
-  }
-  return art
-}
-
-/**
- * Decodes [open]'s bytes scaled down inside the decoder, so an oversized source
- * never materializes at full size: a power-of-two prepass (all `inSampleSize`
- * offers) gets within 2x of the ceiling, then inDensity/inTargetDensity lands the
- * exact aspect-preserving fit. Needs TWO streams — the bounds pass consumes one.
- */
-private fun decodeScaled(open: () -> InputStream?): Bitmap? {
-  val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-  // The bounds pass returns null BY DESIGN — the dimensions land on `bounds`, so
-  // the stream, not the decode result, is what says whether there was anything read.
-  (open() ?: return null).use { BitmapFactory.decodeStream(it, null, bounds) }
-  val width = bounds.outWidth
-  val height = bounds.outHeight
-  if (width <= 0 || height <= 0) return null
-  val opts = BitmapFactory.Options().apply { inSampleSize = 1 }
-  while (width / (opts.inSampleSize * 2) >= MAX_ART_WIDTH &&
-    height / (opts.inSampleSize * 2) >= MAX_ART_HEIGHT
-  ) {
-    opts.inSampleSize *= 2
-  }
-  val sampledWidth = width / opts.inSampleSize
-  val sampledHeight = height / opts.inSampleSize
-  if (sampledWidth > MAX_ART_WIDTH || sampledHeight > MAX_ART_HEIGHT) {
-    opts.inScaled = true
-    // Whichever axis binds first supplies the one ratio, so the aspect holds.
-    if (sampledWidth * MAX_ART_HEIGHT >= sampledHeight * MAX_ART_WIDTH) {
-      opts.inDensity = sampledWidth
-      opts.inTargetDensity = MAX_ART_WIDTH
-    } else {
-      opts.inDensity = sampledHeight
-      opts.inTargetDensity = MAX_ART_HEIGHT
-    }
-  }
-  return open()?.use { BitmapFactory.decodeStream(it, null, opts) }
 }
 
 /**

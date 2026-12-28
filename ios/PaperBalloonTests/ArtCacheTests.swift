@@ -8,7 +8,7 @@ import XCTest
         XCTAssertEqual(small, CGSize(width: 752, height: 423))
         XCTAssertEqual(large, CGSize(width: 1280, height: 720))
 
-        let art = try XCTUnwrap(GamesManifest.load().first?.art)
+        let art = try XCTUnwrap(GamesManifest.load().lazy.compactMap(\.art).first)
         let file = try XCTUnwrap(Bundle.main.url(forResource: (art as NSString).lastPathComponent,
                                                  withExtension: nil))
         let data = try Data(contentsOf: file)
@@ -21,7 +21,7 @@ import XCTest
     }
 
     func testConcurrentRequestsShareDecodedImage() async throws {
-        let path = try XCTUnwrap(GamesManifest.load().first?.icon)
+        let path = try XCTUnwrap(GamesManifest.load().lazy.compactMap(\.icon).first)
         async let first = ArtCache.uiImage(forArt: path)
         async let second = ArtCache.uiImage(forArt: path)
         let images = await [first, second]

@@ -120,5 +120,4 @@ fun pruneDownloadCaches(context: Context, games: List<Game>) {
 
 private fun cacheKey(url: String): String = MessageDigest.getInstance("SHA-256")
   .digest(url.toByteArray())
-  .joinToString("") { "%02x".format(it) }
-  .take(16)
+  .toHexString(0, 8)
