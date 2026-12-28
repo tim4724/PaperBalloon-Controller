@@ -309,6 +309,11 @@ internal fun MainScreen(
         },
     ) {
       val scroll = rememberScrollState()
+      // The pinned dock can open a game from anywhere in the catalog.
+      // Reveal the temporary banner on return. A normal exit keeps the scroll position.
+      LaunchedEffect(gameEndBanner) {
+        if (gameEndBanner != null) scroll.scrollTo(0)
+      }
       // iOS's band at the ends rather than a stretch, so a pull-down shows the sky above.
       val band = rememberRubberBand()
       val slowList = rememberSlowList(scroll, band)

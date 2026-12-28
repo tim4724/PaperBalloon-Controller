@@ -1,8 +1,25 @@
 import XCTest
 @testable import PaperBalloon
 
-/// Player names (§1) and inputs from game pages (§11, §12).
+/// Player names (§1) and inputs from game pages (§3, §11, §12).
 final class BridgeInputTests: XCTestCase {
+
+    func testSessionEndBanners() throws {
+        struct Spec: Decodable {
+            struct Case: Decodable { let reason: String?; let banner: String }
+            let cases: [Case]
+        }
+        let banners = [
+            "lost": String(localized: "Connection lost. Scan your QR code on the big screen to rejoin."),
+            "notFound": String(localized: "Room not found"),
+            "full": String(localized: "Room is full"),
+            "replaced": String(localized: "You joined from another device"),
+            "ended": String(localized: "The party ended")
+        ]
+        for c in try sharedSpec("game-end", as: Spec.self).cases {
+            XCTAssertEqual(gameEndMessage(c.reason), banners[c.banner], c.reason ?? "nil")
+        }
+    }
 
     func testPlayerNameCapsLongPastesOnWholeCharacters() {
         let fifteen = "123456789012345"

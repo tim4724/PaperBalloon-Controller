@@ -1,7 +1,10 @@
 package games.paperballoon.controller
 
 import android.content.Intent
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
@@ -9,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -70,6 +74,35 @@ class RoomJourneyTest {
   // Outlasts one lost room lookup: 5 s to time out, then ROOM_POLL_MS until the next.
   private fun awaitText(text: String) = compose.waitUntil(30_000) {
     compose.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
+  }
+
+  @Test fun lostRoomShowsRejoinInstructions() {
+    val html = instrumentation.context.assets.open("room-lost.html").bufferedReader().use { it.readText() }
+    LoopbackPage("/LOST01", html).use { page ->
+      val intent = Intent(Intent.ACTION_VIEW, page.url.toUri(), context, MainActivity::class.java)
+      ActivityScenario.launch(MainActivity::class.java).use { scenario ->
+        // The dock can open a game while the top of the catalog is off screen.
+        awaitText(context.getString(R.string.games_title))
+        compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { scrollBy ->
+          check(scrollBy(0f, context.resources.displayMetrics.heightPixels.toFloat()))
+        }
+        compose.waitForIdle()
+        scenario.onActivity { activity ->
+          // onNewIntent replaces the intent ActivityScenario uses to identify this activity.
+          val launch = activity.intent
+          instrumentation.callActivityOnNewIntent(activity, intent)
+          activity.intent = launch
+        }
+        compose.waitUntil(30_000) { scenario.evalJs("document.title") == "Room recovery" }
+        scenario.evalJs("document.querySelector('#lose').click()")
+        val message = context.getString(R.string.game_end_room_lost)
+        awaitText(message)
+        compose.onNodeWithText(message).assertIsDisplayed()
+        // The banner's LaunchedEffect runs on Compose's test clock.
+        compose.mainClock.advanceTimeBy(5_000)
+        compose.onNodeWithText(message).assertDoesNotExist()
+      }
+    }
   }
 
   @Test fun backgroundDisconnectsAndReturnReclaimsThePlayerSlot() {

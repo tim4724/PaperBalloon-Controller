@@ -60,6 +60,7 @@
     <string name="send_feedback">의견 보내기</string>
 
     <string name="game_end_room_not_found">방을 찾을 수 없어요</string>
+    <string name="game_end_room_lost">연결이 끊겼어요. 큰 화면에서 내 QR 코드를 스캔해 다시 참여하세요.</string>
     <string name="game_end_room_full">방이 가득 찼어요</string>
     <string name="game_end_replaced">다른 기기에서 참여했어요</string>
     <string name="game_end_generic">파티가 끝났어요</string>

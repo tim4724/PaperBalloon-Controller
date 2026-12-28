@@ -60,6 +60,7 @@
     <string name="send_feedback">フィードバックを送信</string>
 
     <string name="game_end_room_not_found">ルームが見つかりません</string>
+    <string name="game_end_room_lost">接続が切れました。大画面の自分のQRコードをスキャンして再参加してください。</string>
     <string name="game_end_room_full">ルームが満員です</string>
     <string name="game_end_replaced">別のデバイスから参加しました</string>
     <string name="game_end_generic">パーティーが終了しました</string>

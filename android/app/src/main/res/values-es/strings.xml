@@ -59,6 +59,7 @@
     <string name="send_feedback">Enviar comentarios</string>
 
     <string name="game_end_room_not_found">Sala no encontrada</string>
+    <string name="game_end_room_lost">Se perdió la conexión. Escanea tu código QR en la pantalla grande para volver a la partida.</string>
     <string name="game_end_room_full">Sala llena</string>
     <string name="game_end_replaced">Te has unido desde otro dispositivo</string>
     <string name="game_end_generic">La fiesta ha terminado</string>

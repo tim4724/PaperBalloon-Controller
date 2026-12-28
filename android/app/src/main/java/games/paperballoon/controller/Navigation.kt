@@ -271,8 +271,9 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
 
 // Player-facing copy for the contract's session-end reasons. The string comes from
 // web content (untrusted), so anything unrecognized falls back to the generic line.
-private fun gameEndMessage(reason: String?): Int = when (reason) {
+internal fun gameEndMessage(reason: String?): Int = when (reason) {
   "room_not_found" -> R.string.game_end_room_not_found
+  "room_lost" -> R.string.game_end_room_lost
   "game_full" -> R.string.game_end_room_full
   "replaced" -> R.string.game_end_replaced
   else -> R.string.game_end_generic

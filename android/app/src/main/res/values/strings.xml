@@ -68,6 +68,7 @@
     <!-- Game-reported session end (Navigation.gameEndMessage), shown as a banner on
          return home. -->
     <string name="game_end_room_not_found">Room not found</string>
+    <string name="game_end_room_lost">Connection lost. Scan your QR code on the big screen to rejoin.</string>
     <string name="game_end_room_full">Room is full</string>
     <string name="game_end_replaced">You joined from another device</string>
     <string name="game_end_generic">The party ended</string>

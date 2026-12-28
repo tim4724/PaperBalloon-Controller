@@ -59,6 +59,7 @@
     <string name="send_feedback">发送反馈</string>
 
     <string name="game_end_room_not_found">找不到房间</string>
+    <string name="game_end_room_lost">连接已断开。扫描大屏幕上你的二维码，重新加入游戏。</string>
     <string name="game_end_room_full">房间已满</string>
     <string name="game_end_replaced">你已从其他设备加入</string>
     <string name="game_end_generic">派对结束了</string>

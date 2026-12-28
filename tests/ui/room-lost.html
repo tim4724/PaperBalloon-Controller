@@ -1,0 +1,12 @@
+<!doctype html>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Room recovery</title>
+<style>button { margin: 100px 16px; padding: 16px; }</style>
+<button id="lose">Lose room</button>
+<script>
+  document.getElementById('lose').onclick = () => {
+    const host = window.PaperBalloonHost;
+    const supported = host.supportsRoomLost && host.supportsRoomLost();
+    host.gameEnded(supported ? 'room_lost' : 'room_not_found');
+  };
+</script>

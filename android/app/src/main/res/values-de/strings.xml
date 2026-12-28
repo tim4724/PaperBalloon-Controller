@@ -59,6 +59,7 @@
     <string name="send_feedback">Feedback senden</string>
 
     <string name="game_end_room_not_found">Raum nicht gefunden</string>
+    <string name="game_end_room_lost">Verbindung verloren. Scanne deinen QR-Code auf dem großen Bildschirm, um wieder mitzuspielen.</string>
     <string name="game_end_room_full">Raum ist voll</string>
     <string name="game_end_replaced">Du bist von einem anderen Gerät beigetreten</string>
     <string name="game_end_generic">Die Party ist vorbei</string>

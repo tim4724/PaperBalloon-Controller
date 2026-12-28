@@ -59,6 +59,7 @@
     <string name="send_feedback">Envoyer des commentaires</string>
 
     <string name="game_end_room_not_found">Salle introuvable</string>
+    <string name="game_end_room_lost">Connexion perdue. Scanne ton QR code sur le grand écran pour revenir dans la partie.</string>
     <string name="game_end_room_full">Salle pleine</string>
     <string name="game_end_replaced">Tu as rejoint depuis un autre appareil</string>
     <string name="game_end_generic">La partie est terminée</string>

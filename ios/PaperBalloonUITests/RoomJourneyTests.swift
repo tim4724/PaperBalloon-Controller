@@ -53,6 +53,22 @@ final class RoomJourneyTests: XCTestCase {
     }
 
     @MainActor
+    func testLostRoomShowsRejoinInstructions() throws {
+        let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "room-lost", withExtension: "html"))
+        let page = try LoopbackPage(path: "/LOST01", html: String(contentsOf: file, encoding: .utf8))
+        defer { page.stop() }
+        app.launchArguments += ["-uitest.deepLink", "http://127.0.0.1:\(page.port)/LOST01"]
+        app.launch()
+        let lose = app.webViews.firstMatch.buttons["Lose room"]
+        try require(lose.waitForExistence(timeout: 30))
+        lose.tap()
+        let banner = app.buttons["Connection lost. Scan your QR code on the big screen to rejoin."]
+        try require(banner.waitForExistence(timeout: 10))
+        try require(banner.isHittable)
+        try require(banner.waitForNonExistence(timeout: 8))
+    }
+
+    @MainActor
     func testBackgroundDisconnectsAndReturnReclaimsThePlayerSlot() async throws {
         let room = try await RelayRoom.create()
         addTeardownBlock { try await room.close() }

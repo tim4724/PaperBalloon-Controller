@@ -59,6 +59,7 @@
     <string name="send_feedback">Invia feedback</string>
 
     <string name="game_end_room_not_found">Stanza non trovata</string>
+    <string name="game_end_room_lost">Connessione persa. Scansiona il tuo codice QR sullo schermo grande per rientrare in partita.</string>
     <string name="game_end_room_full">Stanza piena</string>
     <string name="game_end_replaced">Sei entrato da un altro dispositivo</string>
     <string name="game_end_generic">La festa è finita</string>

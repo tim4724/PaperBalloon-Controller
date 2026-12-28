@@ -59,6 +59,7 @@
     <string name="send_feedback">Geri bildirim gönder</string>
 
     <string name="game_end_room_not_found">Oda bulunamadı</string>
+    <string name="game_end_room_lost">Bağlantı kesildi. Tekrar katılmak için büyük ekrandaki QR kodunu tara.</string>
     <string name="game_end_room_full">Oda dolu</string>
     <string name="game_end_replaced">Başka bir cihazdan katıldın</string>
     <string name="game_end_generic">Parti sona erdi</string>

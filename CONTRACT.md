@@ -78,9 +78,19 @@ stays alive in the background, not one that is closed.)
 |---|---|
 | `game_ended` | "The party ended" |
 | `room_not_found` | "Room not found" |
+| `room_lost` | "Connection lost. Scan your QR code on the big screen to rejoin." |
 | `game_full` | "Room is full" |
 | `replaced` | "You joined from another device" |
 | anything else | "The party ended" |
+
+Use `room_lost` when the player was already in the lobby or match and the relay
+confirms that the room no longer exists. The display may have moved the same game
+to a new room. Keep retrying temporary connection failures in the controller.
+An explicit room closure is still `game_ended`.
+
+Use `room_not_found` if the room was already missing on the first join. Also
+send it in place of `room_lost` unless `PaperBalloonHost.supportsRoomLost?.()`
+returns true. Older launchers show “The party ended” for unknown reasons.
 
 ## 4. Game → launcher: `<meta name="color-scheme">`
 

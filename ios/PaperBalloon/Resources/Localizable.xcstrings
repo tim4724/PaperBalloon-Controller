@@ -909,6 +909,70 @@
         }
       }
     },
+    "Connection lost. Scan your QR code on the big screen to rejoin." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verbindung verloren. Scanne deinen QR-Code auf dem großen Bildschirm, um wieder mitzuspielen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se perdió la conexión. Escanea tu código QR en la pantalla grande para volver a la partida."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion perdue. Scanne ton QR code sur le grand écran pour revenir dans la partie."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connessione persa. Scansiona il tuo codice QR sullo schermo grande per rientrare in partita."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "接続が切れました。大画面の自分のQRコードをスキャンして再参加してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "연결이 끊겼어요. 큰 화면에서 내 QR 코드를 스캔해 다시 참여하세요."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conexão perdida. Escaneie seu código QR na tela grande para voltar ao jogo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Связь прервалась. Отсканируй свой QR-код на большом экране, чтобы вернуться в игру."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bağlantı kesildi. Tekrar katılmak için büyük ekrandaki QR kodunu tara."
+          }
+        },
+        "zh" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "连接已断开。扫描大屏幕上你的二维码，重新加入游戏。"
+          }
+        }
+      }
+    },
     "Controller" : {
       "comment" : "Home screen subtitle under the app name.",
       "localizations" : {

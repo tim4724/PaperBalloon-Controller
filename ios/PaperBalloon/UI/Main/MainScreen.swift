@@ -70,7 +70,7 @@ struct MainScreen: View {
                                   height: proxy.size.height + insets.top + insets.bottom)
                 } action: { window = $0 }
 
-            ScrollView {
+            homeList {
                 // One rhythm for the whole stack: the banner, every room card and every
                 // poster are cards in a single list, so they all sit 12 apart. The two
                 // sections, rooms you can enter and the catalog, each open under a heading
@@ -322,6 +322,18 @@ struct MainScreen: View {
         if nearby.permissionDenied { return .denied }
         if !lan.hasLan { return .noWifi }
         return nearbySearchSettled ? .none : .searching
+    }
+
+    // The pinned dock can open a game from anywhere in the catalog.
+    // Reveal the temporary banner on return. A normal exit keeps the scroll position.
+    private func homeList<Content: View>(@ViewBuilder content: @escaping () -> Content) -> some View {
+        let top = "home-top"
+        return ScrollViewReader { proxy in
+            ScrollView { content().id(top) }
+                .onChange(of: messages.gameEndBanner) { _, message in
+                    if message != nil { proxy.scrollTo(top, anchor: .top) }
+                }
+        }
     }
 
     private func chipButton() -> some View {

@@ -141,9 +141,9 @@ internal const val RESEND_PAGE_MODES_JS = "window.__pbResendModes && window.__pb
 
 /**
  * Document-start script: defines `window.PaperBalloonHost` (CONTRACT.md) over the raw
- * `__pbHost` and `__pbName` Java interfaces, for the two members a Java interface can't
- * express — a `name` property and an `editName()` that returns a Promise — and for the one
- * argument it can't take, `hapticComposition()`'s array of steps, flattened to a string.
+ * `__pbHost` and `__pbName` Java interfaces. The shim exposes the `name`
+ * property, returns a Promise for `editName()` and flattens
+ * `hapticComposition()`'s array of steps to a string.
  * Everything else passes straight through, so the Java bridge's own argument conversions
  * still apply. Every `editName()` reaches the launcher and gets its own Promise; the
  * launcher answers them in order through `__pbNameResult(name | null)`.
@@ -186,6 +186,7 @@ internal val HOST_SHIM_JS = """
           names.editName();
         });
       },
+      supportsRoomLost: () => host.supportsRoomLost(),
       gameEnded: (reason) => host.gameEnded(reason),
       leave: () => host.leave(),
       setBackMode: (mode) => { backMode = [mode]; host.setBackMode(mode); },

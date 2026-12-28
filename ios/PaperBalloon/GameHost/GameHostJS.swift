@@ -2,7 +2,7 @@ import Foundation
 
 enum GameHostJS {
     /// Document-start user script (all frames): defines
-    /// `window.PaperBalloonHost.{name,editName,gameEnded,leave,setBackMode,setOrientation,haptic,hapticComposition}`
+    /// `window.PaperBalloonHost` with the player's name, `supportsRoomLost()` and bridge methods
     /// posting `{type, value}` to `window.webkit.messageHandlers.pbHost`, and polyfills
     /// `navigator.vibrate` over the same channel (CONTRACT.md §11) — WebKit ships no
     /// Vibration API, which is why a game's haptics are silent on iOS but not on
@@ -46,6 +46,7 @@ enum GameHostJS {
             post('editName', null);
           });
         },
+        supportsRoomLost: function () { return true; },
         gameEnded: function (reason) { post('gameEnded', reason); },
         leave: function () { post('leave', null); },
         setBackMode: function (mode) {

@@ -124,6 +124,10 @@ private class PaperBalloonHostBridge(
   private val onLandscape: (Boolean) -> Unit,
   private val haptics: GameHaptics,
 ) {
+  // A method works on WebViews that expose this object directly as well as through the shim.
+  @JavascriptInterface
+  fun supportsRoomLost(): Boolean = true
+
   // Both exits (CONTRACT.md §3) are fire-once together through the host's exit guard, so
   // a queued second call (or a game spamming one) can't pop extra nav entries.
   @JavascriptInterface

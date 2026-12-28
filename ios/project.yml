@@ -241,6 +241,8 @@ targets:
       - path: PaperBalloonUITests
       - path: ../tests/ui/reconnect.html
         buildPhase: resources
+      - path: ../tests/ui/room-lost.html
+        buildPhase: resources
     dependencies:
       - target: PaperBalloon
     settings:

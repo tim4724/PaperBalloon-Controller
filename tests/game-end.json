@@ -1,0 +1,12 @@
+{
+  "about": "Game-reported reasons choose the same home banner on Android and iOS (CONTRACT.md §3).",
+  "cases": [
+    { "reason": "room_lost", "banner": "lost" },
+    { "reason": "room_not_found", "banner": "notFound" },
+    { "reason": "game_full", "banner": "full" },
+    { "reason": "replaced", "banner": "replaced" },
+    { "reason": "game_ended", "banner": "ended" },
+    { "reason": "unknown", "banner": "ended" },
+    { "reason": null, "banner": "ended" }
+  ]
+}

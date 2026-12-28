@@ -59,6 +59,7 @@
     <string name="send_feedback">Отправить отзыв</string>
 
     <string name="game_end_room_not_found">Комната не найдена</string>
+    <string name="game_end_room_lost">Связь прервалась. Отсканируй свой QR-код на большом экране, чтобы вернуться в игру.</string>
     <string name="game_end_room_full">Комната заполнена</string>
     <string name="game_end_replaced">Вход выполнен с другого устройства</string>
     <string name="game_end_generic">Вечеринка закончилась</string>

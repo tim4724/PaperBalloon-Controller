@@ -78,6 +78,7 @@ extension GameWebView.Coordinator: WKScriptMessageHandler {
 func gameEndMessage(_ reason: String?) -> String {
     switch reason {
     case "room_not_found": return String(localized: "Room not found")
+    case "room_lost": return String(localized: "Connection lost. Scan your QR code on the big screen to rejoin.")
     case "game_full": return String(localized: "Room is full")
     case "replaced": return String(localized: "You joined from another device")
     default: return String(localized: "The party ended")
