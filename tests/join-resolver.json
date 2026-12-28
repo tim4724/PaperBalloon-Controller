@@ -38,6 +38,16 @@
     { "input": "HTTPS://hexstacker.com/A3KX9p", "game": "hexstacker", "room": "A3KX9p" },
     { "input": "https://hexstacker.com@evil.com/A3KX9p", "reject": true }
   ],
+  "roomResponses": [
+    { "body": "{\"url\":\"https://hexstacker.com/A3KX9p\",\"clients\":3,\"maxClients\":8}", "url": "https://hexstacker.com/A3KX9p", "clients": 3, "maxClients": 8 },
+    { "body": "{\"url\":null}" },
+    { "body": "{\"url\":\"  \",\"clients\":false,\"maxClients\":true}" },
+    { "body": "{\"url\":5,\"clients\":\"7\",\"maxClients\":1.5}" },
+    { "body": "{\"clients\":-1,\"maxClients\":2147483648}" },
+    { "body": "{\"clients\":1.0,\"maxClients\":4}", "clients": 1, "maxClients": 4 },
+    { "body": "[]", "error": true },
+    { "body": "{", "error": true }
+  ],
   "resolveLookup": [
     { "code": "UVWXYZ", "lookup": { "kind": "found", "url": "https://hexstacker.com/ABCDEF?mode=play" }, "game": "hexstacker", "url": "https://hexstacker.com/ABCDEF?mode=play", "note": "the lookup code identifies the room even if another URL token looks like a code" },
     { "code": "A3KX9p", "lookup": { "kind": "found", "url": "https://hexstacker.com/controller" }, "hasSpace": true, "game": "hexstacker", "url": "https://hexstacker.com/controller", "note": "the relay accepts static controller URLs without placeholders" },

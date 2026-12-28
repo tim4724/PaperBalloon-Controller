@@ -117,6 +117,24 @@ struct Game: Identifiable, Hashable {
     static let syntheticLauncher = Game(id: "paperballoon", name: "Paper Balloon", status: "live")
 }
 
+// MARK: - Shared JSON fields
+
+/// Match Android's Int range. JSONSerialization bridges true to NSNumber(1).
+func optPositiveInt(_ value: Any?) -> Int? {
+    guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
+          let count = number as? Int32, count > 0 else { return nil }
+    return Int(count)
+}
+
+/// Absent, non-string, empty, or whitespace-only → nil.
+func blankToNil(_ value: Any?) -> String? {
+    guard let s = value as? String,
+          !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        return nil
+    }
+    return s
+}
+
 // MARK: - Manifest loading
 
 enum GamesManifest {
@@ -183,22 +201,6 @@ enum GamesManifest {
     /// Drops the leading "/" of a site-relative path (see `remoteArtURL`).
     private static func artPath(_ value: Any?) -> String? {
         blankToNil(value).map { $0.hasPrefix("/") ? String($0.dropFirst()) : $0 }
-    }
-
-    /// Match Android's Int range. JSONSerialization bridges true to NSNumber(1).
-    private static func optPositiveInt(_ value: Any?) -> Int? {
-        guard let number = value as? NSNumber, CFGetTypeID(number) != CFBooleanGetTypeID(),
-              let count = number as? Int32, count > 0 else { return nil }
-        return Int(count)
-    }
-
-    /// Absent, non-string, empty, or whitespace-only → nil.
-    private static func blankToNil(_ value: Any?) -> String? {
-        guard let s = value as? String,
-              !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            return nil
-        }
-        return s
     }
 
     /// The manifest may arrive over the network, and its URLs get loaded /

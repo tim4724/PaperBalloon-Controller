@@ -41,22 +41,17 @@ enum RoomDirectory {
     static func lookup(code: String) async -> RoomLookup {
         guard let room = originlessCode(code) else { return .notFound }
         guard let url = URL(string: PB.relayBase + "/room/" + room),
-              let (data, response) = try? await session.data(from: url) else { return .error }
-        switch (response as? HTTPURLResponse)?.statusCode {
-        case 200:
-            guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
-                return .error
-            }
-            let template = (body["url"] as? String)
-                .flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
-            return .found(url: template,
-                          clients: body["clients"] as? Int ?? 0,
-                          maxClients: body["maxClients"] as? Int ?? 0)
-        case 404:
-            return .notFound
-        default:
-            return .error
-        }
+              let response = try? await session.jsonResponse(from: url) else { return .error }
+        if response.status == 404 { return .notFound }
+        guard let body = response.body else { return .error }
+        return parse(body)
+    }
+
+    static func parse(_ data: Data) -> RoomLookup {
+        guard let body = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return .error }
+        return .found(url: blankToNil(body["url"]),
+                      clients: optPositiveInt(body["clients"]) ?? 0,
+                      maxClients: optPositiveInt(body["maxClients"]) ?? 0)
     }
 }
 

@@ -48,6 +48,18 @@ class JoinResolverTest {
   }
 
   @Test
+  fun roomResponses() {
+    for (case in cases.objects("roomResponses")) {
+      val expected = if (case.optBoolean("error")) RoomLookup.Error else RoomLookup.Found(
+        url = case.opt("url") as? String,
+        clients = case.optInt("clients"),
+        maxClients = case.optInt("maxClients"),
+      )
+      assertEquals("$case", expected, RoomDirectory.parse(case.getString("body")))
+    }
+  }
+
+  @Test
   fun resolveLookup() {
     for (case in cases.objects("resolveLookup")) {
       val l = case.getJSONObject("lookup")

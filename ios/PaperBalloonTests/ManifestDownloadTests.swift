@@ -9,7 +9,7 @@ private final class ManifestProtocol: URLProtocol {
         let url = request.url!
         let limit = 1 << 20
         let headers = url.lastPathComponent == "declared" ? ["Content-Length": String(limit + 1)] : [:]
-        let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: headers)!
+        let response = HTTPURLResponse(url: url, statusCode: url.lastPathComponent == "missing" ? 404 : 200, httpVersion: "HTTP/1.1", headerFields: headers)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(repeating: 32, count: limit))
         if url.lastPathComponent == "oversized" { client?.urlProtocol(self, didLoad: Data([32])) }
@@ -41,10 +41,11 @@ final class ManifestDownloadTests: XCTestCase {
         config.protocolClasses = [ManifestProtocol.self]
         let session = URLSession(configuration: config)
         defer { session.invalidateAndCancel() }
-        for (path, expected) in [("exact", 1 << 20), ("oversized", nil), ("declared", nil)] {
+        for (path, expected) in [("exact", 1 << 20), ("oversized", nil), ("declared", nil), ("missing", nil)] {
             let url = URL(string: "https://manifest.example/")!.appendingPathComponent(path)
-            let data = try await ManifestStore.fetchManifest(from: url, session: session)
-            XCTAssertEqual(data?.count, expected, path)
+            let response = try await session.jsonResponse(from: url)
+            XCTAssertEqual(response.status, path == "missing" ? 404 : 200, path)
+            XCTAssertEqual(response.body?.count, expected, path)
         }
     }
 }

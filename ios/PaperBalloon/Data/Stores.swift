@@ -90,8 +90,6 @@ enum ProfileStore {
         .urls(for: .cachesDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("games-manifest.json")
     private static let manifestURL = URL(string: "https://\(PB.launcherHost)/games-manifest.json")!
-    /// Sanity cap for a served manifest (ours is ~1 KB) — a deploy mistake must not balloon memory.
-    nonisolated private static let maxBytes = 1 << 20
 
     private var refreshed = false
 
@@ -102,21 +100,6 @@ enum ProfileStore {
         } else {
             games = GamesManifest.load()
         }
-    }
-
-    /// Check both the advertised length and the bytes delivered. Chunked responses
-    /// may omit the length and compressed responses can expand beyond it.
-    nonisolated static func fetchManifest(from url: URL, session: URLSession = .shared) async throws -> Data? {
-        let (bytes, response) = try await session.bytes(from: url)
-        defer { bytes.task.cancel() }
-        guard (response as? HTTPURLResponse)?.statusCode == 200,
-              response.expectedContentLength <= maxBytes else { return nil }
-        var data = Data()
-        for try await byte in bytes {
-            guard data.count < maxBytes else { return nil }
-            data.append(byte)
-        }
-        return data
     }
 
     /// Keep disk access and parsing off the main actor during the launch refresh.
@@ -132,7 +115,7 @@ enum ProfileStore {
     func refresh() async {
         guard !refreshed else { return }
         refreshed = true
-        guard let data = try? await Self.fetchManifest(from: Self.manifestURL),
+        guard let data = try? await URLSession.shared.jsonResponse(from: Self.manifestURL).body,
               let fresh = await Self.refreshedGames(data, current: games, cacheFile: Self.cacheFile)
         else { return }
         if games != fresh { games = fresh }

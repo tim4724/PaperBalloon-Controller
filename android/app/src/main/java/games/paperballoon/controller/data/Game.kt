@@ -92,8 +92,8 @@ object GamesManifest {
         status = g.opt("status") as? String ?: "soon",
         // Player counts are structural data; the display copy is rendered from them
         // as the numeric players chip (GameSheets), not stored per game.
-        minPlayers = g.optIntOrNull("minPlayers"),
-        maxPlayers = g.optIntOrNull("maxPlayers"),
+        minPlayers = g.optPositiveInt("minPlayers"),
+        maxPlayers = g.optPositiveInt("maxPlayers"),
         video = g.optHttpsUrl("video"),
         accentColor = parseHexColor(g.optNonBlank("accentColor").orEmpty()),
         art = g.optNonBlank("art")?.removePrefix("/"),
@@ -131,7 +131,7 @@ fun remoteArtUrl(art: String): String? = when {
 }
 
 // getString/optString also stringify numbers, objects and JSON null.
-private fun JSONObject.optNonBlank(name: String): String? = (opt(name) as? String)?.ifBlank { null }
+internal fun JSONObject.optNonBlank(name: String): String? = (opt(name) as? String)?.ifBlank { null }
 
 /**
  * The manifest may arrive over the network, and its URLs get loaded / probed —
@@ -141,7 +141,7 @@ private fun JSONObject.optHttpsUrl(name: String): String? =
   optNonBlank(name)?.takeIf { it.startsWith("https://") }
 
 /** Both platforms accept only positive whole numbers that fit in a signed 32-bit Int. */
-private fun JSONObject.optIntOrNull(name: String): Int? {
+internal fun JSONObject.optPositiveInt(name: String): Int? {
   val number = (opt(name) as? Number)?.toDouble() ?: return null
   return number.toInt().takeIf { it > 0 && it.toDouble() == number }
 }

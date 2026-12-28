@@ -4,8 +4,6 @@ import games.paperballoon.controller.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 
 // One relay for every game. It doubles as the room→controller directory: a room
 // stores the controller-URL template its host declared on create, and the probe
@@ -42,31 +40,22 @@ sealed interface RoomLookup {
 
 object RoomDirectory {
   /** Probe the relay for a room code. Never throws; network failure → [RoomLookup.Error]. */
-  suspend fun lookup(code: String): RoomLookup = withContext(Dispatchers.IO) {
-    val room = originlessCode(code) ?: return@withContext RoomLookup.NotFound
-    runCatching {
-      val conn = (URL("$RELAY_BASE/room/$room").openConnection() as HttpURLConnection).apply {
-        connectTimeout = 5000
-        readTimeout = 5000
-      }
-      try {
-        when (conn.responseCode) {
-          200 -> {
-            val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-            RoomLookup.Found(
-              // Not optString: that reads a JSON null as the string "null".
-              url = (json.opt("url") as? String)?.ifBlank { null },
-              clients = json.optInt("clients"),
-              maxClients = json.optInt("maxClients"),
-            )
-          }
-          404 -> RoomLookup.NotFound
-          else -> RoomLookup.Error
-        }
-      } finally {
-        conn.disconnect()
-      }
-    }.getOrDefault(RoomLookup.Error)
+  suspend fun lookup(code: String): RoomLookup {
+    val room = originlessCode(code) ?: return RoomLookup.NotFound
+    return withContext(Dispatchers.IO) {
+      httpGet<RoomLookup>("$RELAY_BASE/room/$room", connectTimeoutMs = 5_000, notFound = RoomLookup.NotFound) { input, length ->
+        readJsonText(input, length)?.let(::parse)
+      } ?: RoomLookup.Error
+    }
+  }
+
+  internal fun parse(text: String): RoomLookup {
+    val json = runCatching { JSONObject(text) }.getOrNull() ?: return RoomLookup.Error
+    return RoomLookup.Found(
+      url = json.optNonBlank("url"),
+      clients = json.optPositiveInt("clients") ?: 0,
+      maxClients = json.optPositiveInt("maxClients") ?: 0,
+    )
   }
 }
 

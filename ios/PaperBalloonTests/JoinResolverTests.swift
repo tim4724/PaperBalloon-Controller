@@ -16,6 +16,13 @@ final class JoinResolverTests: XCTestCase {
             let submit: String?
             let reject: Bool?
         }
+        struct RoomResponse: Decodable {
+            let body: String
+            let url: String?
+            let clients: Int?
+            let maxClients: Int?
+            let error: Bool?
+        }
         struct LookupCase: Decodable {
             struct Lookup: Decodable { let kind: String; let url: String?; let clients: Int?; let maxClients: Int? }
             let code: String
@@ -28,6 +35,7 @@ final class JoinResolverTests: XCTestCase {
         let codeEdits: [Edit]
         let games: [GameCase]
         let resolve: [Resolve]
+        let roomResponses: [RoomResponse]
         let resolveLookup: [LookupCase]
         let originlessCode: [Originless]
     }
@@ -55,6 +63,14 @@ final class JoinResolverTests: XCTestCase {
                 XCTAssertEqual(roomCode, c.room, c.input)
                 XCTAssertEqual(joinUrl, c.input.trimmingCharacters(in: .whitespacesAndNewlines), c.input)
             }
+        }
+    }
+
+    func testRoomResponses() throws {
+        for c in try loadCases().roomResponses {
+            let expected: RoomLookup = c.error == true ? .error
+                : .found(url: c.url, clients: c.clients ?? 0, maxClients: c.maxClients ?? 0)
+            XCTAssertEqual(RoomDirectory.parse(Data(c.body.utf8)), expected, c.body)
         }
     }
 

@@ -193,6 +193,10 @@ use, so every install would download art it already has. Trailers (`video`)
 are never bundled, so a changed trailer only needs a `?v=` bump once the new
 file is live.
 
+Both launchers limit each catalog or room directory response to 1 MiB,
+including responses sent without a content length. Invalid occupancy counts
+are treated as missing.
+
 Both apps share concurrent downloads and image decodes for the same artwork.
 Android rounds the screen width up to a multiple of 16 pixels, caps the poster
 at 1280×720 and keeps the largest decoded size when the window shrinks.

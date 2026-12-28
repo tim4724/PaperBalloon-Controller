@@ -2,7 +2,6 @@ package games.paperballoon.controller.data
 
 import android.content.Context
 import androidx.core.content.edit
-import java.io.ByteArrayOutputStream
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,7 +22,6 @@ internal class ManifestStore {
     private const val MANIFEST_URL = "https://$LAUNCHER_HOST/games-manifest.json"
     private const val PREFS = "pb_manifest"
     private const val KEY_JSON = "json"
-    private const val MAX_BYTES = 1 shl 20
   }
 
   // Composition-driven, so main-thread only.
@@ -59,18 +57,7 @@ internal class ManifestStore {
     withContext(Dispatchers.IO) { pruneDownloadCaches(context, fresh) }
   }
 
-  private fun fetchText(): String? = httpGet(MANIFEST_URL) { input, length ->
-    if (length > MAX_BYTES) return@httpGet null
-    val out = ByteArrayOutputStream()
-    val buf = ByteArray(16 * 1024)
-    while (true) {
-      val n = input.read(buf)
-      if (n < 0) break
-      out.write(buf, 0, n)
-      if (out.size() > MAX_BYTES) return@httpGet null
-    }
-    out.toString(Charsets.UTF_8.name())
-  }
+  private fun fetchText(): String? = httpGet(MANIFEST_URL, read = ::readJsonText)
 
   private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 }

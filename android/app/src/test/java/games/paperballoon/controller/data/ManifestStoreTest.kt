@@ -6,6 +6,7 @@ import java.security.MessageDigest
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -15,6 +16,15 @@ import org.robolectric.RuntimeEnvironment
 @RunWith(RobolectricTestRunner::class)
 class ManifestStoreTest {
   private val store = ManifestStore()
+
+  @Test
+  fun jsonDownloadsBoundDeclaredAndStreamedSizes() {
+    val limit = 1 shl 20
+    val body = ByteArray(limit + 1)
+    assertEquals(limit, readJsonText(body.inputStream(0, limit), -1)?.length)
+    assertNull(readJsonText(body.inputStream(), -1))
+    assertNull(readJsonText(body.inputStream(0, 1), limit + 1L))
+  }
 
   @Test
   fun refreshPublishesOnceAndSeedsNextLaunch() = runBlocking {
