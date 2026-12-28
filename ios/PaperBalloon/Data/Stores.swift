@@ -178,17 +178,24 @@ struct RecentRoom: Equatable {
         return room
     }
 
+    /// Keep the rejoin slot alive throughout play. Only the full app advertises
+    /// the room code, after the Local Network prompt (§8).
     static func enter() {
+        guard !inRoom else { return }
         inRoom = true
+        if !PB.isAppClip, let room { NearbyAdvertiser.shared.start(roomCode: room.roomCode) }
     }
 
     static func leave() {
+        // A scene can disconnect from home too. Preserve the original expiry then.
+        guard inRoom else { return }
+        if !PB.isAppClip { NearbyAdvertiser.shared.stop() }
         inRoom = false
         savedAt = Date()
     }
 
-    static func current() -> RecentRoom? {
-        if !inRoom, Date().timeIntervalSince(savedAt) > ttl { room = nil }
+    static func current(at now: Date = Date()) -> RecentRoom? {
+        if !inRoom, now.timeIntervalSince(savedAt) > ttl { room = nil }
         return room
     }
 

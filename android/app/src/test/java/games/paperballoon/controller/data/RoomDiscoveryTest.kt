@@ -11,6 +11,7 @@ import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -169,6 +170,36 @@ class RoomDiscoveryTest {
 
   @Test
   @Config(shadows = [FakeNsd::class])
+  fun pendingResolvesKeepOnlyTheLatestRecordAndStopWithDiscovery() = runBlocking {
+    val updates = nearbyAdverts(RuntimeEnvironment.getApplication()).produceIn(this)
+    fun announce(name: String) = NsdServiceInfo().apply {
+      serviceName = name
+      FakeNsd.discovery.onServiceFound(this)
+    }
+    try {
+      assertTrue(withTimeout(2_000) { updates.receive() }.isEmpty())
+      val first = announce("TV")
+      announce("Other")
+      val newest = announce("Other")
+      val last = announce("Last")
+      FakeNsd.resolver.onResolveFailed(first, 0)
+      assertSame(newest, FakeNsd.resolving)
+      FakeNsd.resolver.onResolveFailed(newest, 0)
+      assertSame(last, FakeNsd.resolving)
+
+      announce("Queued")
+      updates.cancel()
+      yield()
+      FakeNsd.resolver.onResolveFailed(last, 0)
+      announce("Late")
+      assertSame(last, FakeNsd.resolving)
+    } finally {
+      updates.cancel()
+    }
+  }
+
+  @Test
+  @Config(shadows = [FakeNsd::class])
   fun lostWhileResolvingCannotPublishEvenIfRediscovered() = runBlocking {
     val updates = nearbyAdverts(RuntimeEnvironment.getApplication()).produceIn(this)
     try {
@@ -195,6 +226,7 @@ class RoomDiscoveryTest {
     companion object {
       lateinit var discovery: NsdManager.DiscoveryListener
       lateinit var resolver: NsdManager.ResolveListener
+      lateinit var resolving: NsdServiceInfo
     }
 
     @Implementation
@@ -204,6 +236,7 @@ class RoomDiscoveryTest {
 
     @Implementation
     fun resolveService(info: NsdServiceInfo, listener: NsdManager.ResolveListener) {
+      resolving = info
       resolver = listener
     }
   }

@@ -1,7 +1,21 @@
+import UIKit
 import XCTest
 @testable import PaperBalloon
 
 @MainActor final class HomeRoomTests: XCTestCase {
+    func testSceneDisconnectRestoresRejoinExpiry() throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.first)
+        // A code-less link exercises the same lifetime without advertising on the LAN.
+        RecentRoomStore.remember(game: .syntheticLauncher, joinUrl: "https://demo.paperballoon.games/", roomCode: "")
+        defer { RecentRoomStore.leave(); RecentRoomStore.clear() }
+        RecentRoomStore.enter()
+        let later = Date(timeIntervalSinceNow: 21 * 60)
+        XCTAssertNotNil(RecentRoomStore.current(at: later))
+        SceneDelegate().sceneDidDisconnect(scene)
+        XCTAssertNotNil(RecentRoomStore.current())
+        XCTAssertNil(RecentRoomStore.current(at: later))
+    }
+
     func testSharedControllerUrlKeepsDistinctRooms() throws {
         let url = "https://demo.paperballoon.games/controller"
         let rooms = try ["UVWXYZ", "ABCDEF"].map { code in
@@ -92,6 +106,20 @@ import XCTest
         RecentRoomStore.clear()
         let gone = NSPredicate { _, _ in poll.rejoin == nil }
         await fulfillment(of: [expectation(for: gone, evaluatedWith: nil)], timeout: 3)
+    }
+
+    func testPendingLookupDoesNotKeepPollAlive() async {
+        let started = expectation(description: "lookup started")
+        var reply: CheckedContinuation<RoomLookup, Never>?
+        var poll: HomeRoomPoll? = HomeRoomPoll { _ in
+            await withCheckedContinuation { reply = $0; started.fulfill() }
+        }
+        weak let owner = poll
+        poll?.update([NearbyAdvert(label: "TV", code: "ABCDEF", relayed: false)])
+        await fulfillment(of: [started], timeout: 2)
+        poll = nil
+        XCTAssertNil(owner)
+        reply?.resume(returning: .notFound)
     }
 
     func testPauseKeepsCardsAndResumeProbesAgain() async {

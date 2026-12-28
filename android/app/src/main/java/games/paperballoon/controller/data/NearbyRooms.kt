@@ -310,7 +310,7 @@ object NearbyAdvertiser {
     }
     val ok = runCatching { nsd.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener) }.isSuccess
     if (!ok) {
-      runCatching { server.close() }
+      val _ = runCatching { server.close() }
       return
     }
     manager = nsd
@@ -320,8 +320,8 @@ object NearbyAdvertiser {
 
   @Synchronized
   fun stop() {
-    registration?.let { reg -> runCatching { manager?.unregisterService(reg) } }
-    runCatching { socket?.close() }
+    val _ = runCatching { registration?.let { manager?.unregisterService(it) } }
+    val _ = runCatching { socket?.close() }
     manager = null
     registration = null
     socket = null
@@ -377,7 +377,7 @@ fun lanAvailable(context: Context): Flow<Boolean> = callbackFlow {
     .build()
   runCatching { cm.registerNetworkCallback(request, callback) }
     .onFailure { trySend(true) } // can't watch — stay optimistic, never hide behind the hint
-  awaitClose { runCatching { cm.unregisterNetworkCallback(callback) } }
+  awaitClose { val _ = runCatching { cm.unregisterNetworkCallback(callback) } }
 }
 
 /**
@@ -410,7 +410,9 @@ fun nearbyAdverts(context: Context): Flow<List<NearbyAdvert>> = callbackFlow {
   // services queue for a strictly serial resolve.
   val lock = Any()
   val found = LinkedHashMap<String, NearbyAdvert>()
-  val pending = ArrayDeque<NsdServiceInfo>()
+  // Keep the latest record per name in arrival order while a lookup is running.
+  val pending = linkedMapOf<String, NsdServiceInfo>()
+  var stopped = false
   var resolving = false
   var activeName: String? = null
 
@@ -420,8 +422,9 @@ fun nearbyAdverts(context: Context): Flow<List<NearbyAdvert>> = callbackFlow {
 
   fun resolveNext() {
     val next = synchronized(lock) {
-      if (resolving) return
-      val head = pending.removeFirstOrNull() ?: return
+      if (resolving || stopped) return
+      val head = pending.values.firstOrNull() ?: return
+      pending.remove(head.serviceName)
       resolving = true
       activeName = head.serviceName
       head
@@ -434,6 +437,7 @@ fun nearbyAdverts(context: Context): Flow<List<NearbyAdvert>> = callbackFlow {
       resolveNext()
     }
     runCatching {
+      @Suppress("DEPRECATION") // One-shot discovery also runs on API 24–33.
       nsd.resolveService(
         next,
         object : NsdManager.ResolveListener {
@@ -468,7 +472,10 @@ fun nearbyAdverts(context: Context): Flow<List<NearbyAdvert>> = callbackFlow {
     }
 
     override fun onServiceFound(info: NsdServiceInfo) {
-      synchronized(lock) { pending.addLast(info) }
+      synchronized(lock) {
+        if (stopped) return
+        pending[info.serviceName] = info
+      }
       resolveNext()
     }
 
@@ -477,7 +484,7 @@ fun nearbyAdverts(context: Context): Flow<List<NearbyAdvert>> = callbackFlow {
         // Purge the resolve queue too, or a lost-while-queued service resolves later
         // and re-enters `found` as a ghost that never goes away.
         if (activeName == info.serviceName) activeName = null
-        pending.removeAll { it.serviceName == info.serviceName }
+        pending.remove(info.serviceName)
         if (found.remove(info.serviceName) != null) emitLocked()
       }
     }
@@ -488,8 +495,13 @@ fun nearbyAdverts(context: Context): Flow<List<NearbyAdvert>> = callbackFlow {
     .onFailure { close() } // as in onStartDiscoveryFailed
 
   awaitClose {
-    runCatching { nsd.stopServiceDiscovery(listener) }
-    runCatching { multicast?.release() }
+    synchronized(lock) {
+      stopped = true
+      pending.clear()
+      activeName = null
+    }
+    val _ = runCatching { nsd.stopServiceDiscovery(listener) }
+    val _ = runCatching { multicast?.release() }
   }
 }
 

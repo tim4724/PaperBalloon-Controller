@@ -187,6 +187,7 @@ enum LocalNetworkAsked {
         .appendingPathComponent("lan-asked")
 
     static var isSet: Bool {
+        guard !PB.isAppClip else { return false }
         #if DEBUG
         if let test = UITestSession.current { return test.lanAsked }
         #endif
@@ -277,13 +278,16 @@ enum LocalNetworkAsked {
     private var monitor: NWPathMonitor?
 
     func start() {
-        guard monitor == nil else { return }
+        guard !PB.isAppClip, monitor == nil else { return }
         // "Any path that isn't cellular" — Wi-Fi or Ethernet satisfies, cellular-only
         // (or nothing at all) doesn't.
         let monitor = NWPathMonitor(prohibitedInterfaceTypes: [.cellular])
-        monitor.pathUpdateHandler = { [weak self] path in
+        monitor.pathUpdateHandler = { [weak self, weak monitor] path in
             let up = path.status == .satisfied
-            Task { @MainActor in self?.hasLan = up }
+            Task { @MainActor in
+                guard let self, let monitor, monitor === self.monitor, self.hasLan != up else { return }
+                self.hasLan = up
+            }
         }
         self.monitor = monitor
         monitor.start(queue: .main)
@@ -292,7 +296,7 @@ enum LocalNetworkAsked {
     func stop() {
         monitor?.cancel()
         monitor = nil
-        hasLan = true
+        if !hasLan { hasLan = true }
     }
 }
 
@@ -318,28 +322,32 @@ enum LocalNetworkAsked {
         // Only the listing test needs to discover an actual advertised room.
         if UITestSession.current != nil && !UserDefaults.standard.bool(forKey: "uitest.liveDiscovery") { return }
         #endif
-        guard browser == nil else { return }
+        guard !PB.isAppClip, browser == nil else { return }
         let browser = NWBrowser(
             for: .bonjourWithTXTRecord(type: nearbyServiceType, domain: nil),
             using: NWParameters.tcp
         )
-        browser.browseResultsChangedHandler = { [weak self] results, _ in
-            let parsed = Self.parse(results)
-            Task { @MainActor in self?.adverts = parsed }
+        // A callback queued before a stop must never update or stop its replacement.
+        browser.browseResultsChangedHandler = { [weak self, weak browser] results, _ in
+            Task { @MainActor in
+                guard let self, let browser, browser === self.browser else { return }
+                let parsed = Self.parse(results)
+                if self.adverts != parsed { self.adverts = parsed }
+            }
         }
-        browser.stateUpdateHandler = { [weak self] state in
-            switch state {
-            // Any other .waiting is transient (no network yet) and resolves itself, so
-            // leave the browser running.
-            case .waiting(.dns(dnsPolicyDeniedCode)):
-                Task { @MainActor in self?.permissionDenied = true }
-            case .ready:
-                Task { @MainActor in self?.permissionDenied = false }
-            case .failed:
-                // Terminal — the browser won't recover on its own.
-                Task { @MainActor in self?.stop() }
-            default:
-                break
+        browser.stateUpdateHandler = { [weak self, weak browser] state in
+            Task { @MainActor in
+                guard let self, let browser, browser === self.browser else { return }
+                switch state {
+                case .waiting(.dns(dnsPolicyDeniedCode)):
+                    if !self.permissionDenied { self.permissionDenied = true }
+                case .ready:
+                    if self.permissionDenied { self.permissionDenied = false }
+                case .failed:
+                    self.stop()
+                default:
+                    break  // Other waiting states, including no network, are transient.
+                }
             }
         }
         self.browser = browser
@@ -349,12 +357,11 @@ enum LocalNetworkAsked {
     func stop() {
         browser?.cancel()
         browser = nil
-        adverts = []
-        permissionDenied = false
+        if !adverts.isEmpty { adverts = [] }
+        if permissionDenied { permissionDenied = false }
     }
 
-    // Nonisolated because the browser's handler, a nonisolated @Sendable closure, calls it.
-    private nonisolated static func parse(_ results: Set<NWBrowser.Result>) -> [NearbyAdvert] {
+    private static func parse(_ results: Set<NWBrowser.Result>) -> [NearbyAdvert] {
         var adverts: [NearbyAdvert] = []
         for result in results {
             guard case .service(let name, _, _, _) = result.endpoint,
@@ -368,7 +375,8 @@ enum LocalNetworkAsked {
             adverts.append(NearbyAdvert(label: sanitizeAdvertLabel(name), code: code,
                                         relayed: txt[relayedKey] == "1"))
         }
-        return adverts
+        // NWBrowser delivers a Set. A different iteration order is not a new scan.
+        return adverts.sorted { ($0.code, $0.label) < ($1.code, $1.label) }
     }
 
 }

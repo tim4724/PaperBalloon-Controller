@@ -20,6 +20,11 @@ import Observation
         self.lookup = lookup
     }
 
+    deinit {
+        membership?.cancel()
+        for job in jobs.values { job.cancel() }
+    }
+
     // An ended room leaves on the first frame back, before `update` runs.
     var rejoin: RecentRoom? {
         guard let recent, !RecentRoomStore.isEnded(recent.roomCode),
@@ -58,15 +63,11 @@ import Observation
             answers.removeValue(forKey: code)
         }
         for code in codes.subtracting(jobs.keys) {
-            jobs[code] = Task {
+            jobs[code] = Task { [weak self, lookup] in
                 while !Task.isCancelled {
                     let answer = await lookup(code)
                     guard !Task.isCancelled else { return }
-                    if answers[code] != answer { answers[code] = answer }
-                    if recent?.roomCode == code {
-                        let updated = RecentRoomStore.applyLookup(code: code, answer: answer)
-                        if recent != updated { recent = updated }
-                    }
+                    self?.apply(answer, for: code)
                     do { try await Task.sleep(for: roomPollInterval) } catch { return }
                 }
             }
@@ -82,6 +83,13 @@ import Observation
             guard !Task.isCancelled else { return }
             self?.update(adverts)
         }
+    }
+
+    private func apply(_ answer: RoomLookup, for code: String) {
+        if answers[code] != answer { answers[code] = answer }
+        guard recent?.roomCode == code else { return }
+        let updated = RecentRoomStore.applyLookup(code: code, answer: answer)
+        if recent != updated { recent = updated }
     }
 
     /// Stops polling but keeps the cards, so leaving for a game and coming back shows

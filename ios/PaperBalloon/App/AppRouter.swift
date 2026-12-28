@@ -190,16 +190,16 @@ struct RootView: View {
         // Pull the served manifest once per launch. Here, above the stack: a join pushes
         // the game host over home, and ManifestStore doesn't retry a cancelled fetch.
         .task { await ManifestStore.shared.refresh() }
-        // Keep-awake, status-bar style and the §10 interface orientation follow the
-        // ROUTE, not view lifecycle:
-        // onAppear/onDisappear don't fire reliably across NavigationStack
-        // push/pop. (Indicator/edge-gesture chrome is view-scoped SwiftUI on
-        // GameHostScreen and needs no reset.)
+        // NavigationStack can skip appearance callbacks. Tie the room lifetime,
+        // idle timer and system chrome to the same route transition.
         .onChange(of: router.path, initial: true) { oldPath, path in
             let isGame: (Route) -> Bool = { if case .gameHost = $0 { return true } else { return false } }
-            let inGame = path.contains(where: isGame)
-            UIApplication.shared.isIdleTimerDisabled = inGame
-            if !inGame {
+            let previous = oldPath.first(where: isGame)
+            let game = path.first(where: isGame)
+            if previous != nil, previous != game { RecentRoomStore.leave() }
+            if game != nil { RecentRoomStore.enter() }
+            UIApplication.shared.isIdleTimerDisabled = game != nil
+            if game == nil {
                 ChromeState.shared.reset()
             } else if ChromeState.shared.orientation == nil {
                 // A page is portrait until it asks (§10), except on the Duo's inner
@@ -207,7 +207,7 @@ struct RootView: View {
                 ChromeState.shared.orientation = .portrait
             }
             if PB.isAppClip {
-                offerFullApp = !inGame && oldPath.contains(where: isGame)
+                offerFullApp = game == nil && previous != nil
             }
         }
         .appStoreOverlay(isPresented: $offerFullApp) {
@@ -217,7 +217,7 @@ struct RootView: View {
             // Warm the web engine for the first game join, once launch has settled.
             // A join can't realistically happen this early (it needs a scan or typed
             // code), and if one does, retire() makes this a no-op.
-            try? await Task.sleep(for: .seconds(1))
+            do { try await Task.sleep(for: .seconds(1)) } catch { return }
             // Creating the web view blocks the main thread for several frames. A scroll runs
             // the main loop in tracking mode, so in default mode this waits for it to end.
             RunLoop.main.perform(inModes: [.default]) {

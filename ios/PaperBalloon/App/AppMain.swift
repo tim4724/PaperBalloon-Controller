@@ -89,6 +89,12 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         #endif
     }
 
+    // UIKit can discard the scene without popping its route or ending the process.
+    // A normal trip to the background still keeps the game active.
+    func sceneDidDisconnect(_ scene: UIScene) {
+        RecentRoomStore.leave()
+    }
+
     // Universal Links while running. A link replaces any live game page, but continue()
     // lands after willEnterForeground — the outgoing page would already have been told it's
     // visible and reconnected, so the display sees join, leave, join. willContinue comes
