@@ -18,6 +18,8 @@ Deliberately NOT a build step, like encode_artwork.sh: run it when the icon chan
 what it writes. Rasters are rendered with headless Google Chrome and ImageMagick (macOS paths).
 """
 import json, math, os, subprocess, tempfile
+from itertools import pairwise
+
 import pathops
 from fontTools.pens.svgPathPen import SVGPathPen
 from fontTools.svgLib.path import parse_path
@@ -96,7 +98,7 @@ keys = on_tile(union(stroked('M-10.2 -5.2 L-10.2 5.2 M-15.4 0 L-5 0', 4), dot(8,
 rigging = pathops.op(union(path(SKIRT_D), stroked(ROPES, 2.6)), slab(41, 21.5, 5.7), CUT)
 
 PAPER = d(union(path(fold(-1, 1)), phone))  # all that is in the player's colour, under the folds
-FOLD_D = [fold(a, b) for a, b in zip(FOLDS, FOLDS[1:])]
+FOLD_D = [fold(a, b) for a, b in pairwise(FOLDS)]
 gaps = stroked(' '.join(f'M{pt(u, TOP - 1)} L' + ' L'.join(pt(u, y) for y in SIDE) + f' {pt(u, SKIRT)}' for u in FOLDS[1:-1]), SEAM)
 MONO = d(union(pathops.op(path(fold(-1, 1)), gaps, CUT), rigging, pathops.op(phone, keys, CUT)))
 
@@ -106,13 +108,13 @@ def mixed(color, over, a):
     return '#' + ''.join(f'{round(int(color[i:i + 2], 16) * (1 - a) + int(over[i:i + 2], 16) * a):02X}' for i in (1, 3, 5))
 def balloon(look):
     folds = [mixed(CORAL, '#FFFFFF', LIGHT), CORAL, mixed(CORAL, CORAL_DEEP, DEEP[0]), CORAL_DEEP]
-    return [(CORAL, PAPER), *zip(folds, FOLD_D), *TRIM[look]]
+    return [(CORAL, PAPER), *zip(folds, FOLD_D, strict=True), *TRIM[look]]
 
 SCENE_AT = (0.93, 3.5, 3)  # the balloon's scale and offset on the tile
 # The hills run a quarter tile past either side, for Android's masks and parallax.
 FAR = 'M-26 72C-16 72 -8 69 0 63C16 51 36 53 55 61S86 67 100 57C114 47 120 50 126 50V126H-26Z'
 NEAR = 'M-26 92C-16 92 -8 89.2 0 84C20 71 44 73 64 80S90 83 100 78C112 72 120 73 126 73V126H-26Z'
-def hills(look): return list(zip(HILLS[look], (FAR, NEAR)))
+def hills(look): return list(zip(HILLS[look], (FAR, NEAR), strict=True))
 
 def write(rel, text):
     p = os.path.join(ROOT, rel)
@@ -186,7 +188,7 @@ write(ICON + 'icon.json', json.dumps(icon, indent=2, separators=(',', ' : ')) + 
 # The balloon cropped to its art, as three images laid over each other: the envelope with the
 # phone, and the deep folds, filled black for the apps to tint, so the balloon colours live in the
 # theme, not in assets; and over them the light fold and the trim, by day and by night.
-FOLDS_DEEP = [(('#000000', a), f) for a, f in zip(DEEP, FOLD_D[2:])]
+FOLDS_DEEP = [(('#000000', a), f) for a, f in zip(DEEP, FOLD_D[2:], strict=True)]
 OVERLAY = {look: [(('#FFFFFF', LIGHT), FOLD_D[0])] + TRIM[look] for look in TRIM}
 X0, Y0, X1, Y1 = union(path(PAPER), rigging).bounds
 VW, VH = f'{X1 - X0:.2f}', f'{Y1 - Y0:.2f}'

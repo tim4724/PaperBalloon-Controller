@@ -28,6 +28,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 LOCALES = ["de", "es", "fr", "it", "ja", "ko", "pt", "ru", "tr", "zh"]
+ALL_LOCALES = {"en", *LOCALES}
 
 ANDROID_RES = ROOT / "android/app/src/main/res"
 IOS_RESOURCES = ROOT / "ios/PaperBalloon/Resources"
@@ -199,7 +200,7 @@ for game in manifest["games"]:
             else:
                 expected.add(path.rsplit("/", 1)[-1])
     for field, value in game.items():
-        if isinstance(value, dict) and value.keys() & set(LOCALES):
+        if isinstance(value, dict) and value.keys() & ALL_LOCALES:
             problem("manifest", f"{gid}.{field}: per-locale map in the manifest — "
                                 f"translated copy belongs in string resources")
 
@@ -219,5 +220,5 @@ if problems:
     sys.exit(1)
 
 print(f"OK: {len(android_en)} Android keys, {len(ios)} iOS keys, "
-      f"{len(matched_ios)} matched cross-platform, {len(LOCALES)} locales, "
+      f"{len(matched_ios)} matched cross-platform, {len(ALL_LOCALES)} locales including English, "
       f"{len(bundled)} bundled images.")

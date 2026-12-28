@@ -37,7 +37,7 @@ FILE = {
 }
 # The stores take these sizes exactly (portrait, or the same turned).
 SIZE = {'ios': (1284, 2778), 'duo': (2853, 2007), 'duo-cover': (1398, 2034), 'android': (1080, 1920)}
-WORK = Path(tempfile.mkdtemp(prefix='store-screenshots-'))
+WORK: Path
 
 
 def run(*cmd, **kw):
@@ -163,21 +163,6 @@ def ios_tests(xctestrun, udid, tests, env, display=None):
     return shots
 
 
-def capture_ios(xctestrun, locales, rooms):
-    udid = simulator('PB Store 6.5', 'com.apple.CoreSimulator.SimDeviceType.iPhone-14-Plus')
-    for i, locale in enumerate(locales):
-        print(f'iOS 6.5", {locale}')
-        room = rooms[locale]
-        room.up()
-        shots = ios_tests(xctestrun, udid, ['testHomeNearby'], {'LISTING_LOCALE': locale, 'LISTING_ROOM': room.label})
-        room.down()  # home behind the game sheet shows "Searching…", not the room
-        shots |= ios_tests(xctestrun, udid, ['testGamePage'] + (['testTinyTrack'] if i == 0 else []),
-                           {'LISTING_LOCALE': locale, 'LISTING_ROOM': room.label})
-        for shot, png in shots.items():
-            write('ios', locale, shot, png)
-        if i: copy_shot('ios', 'tiny-track', locales[0], locale)
-
-
 def lit(udid, display):
     png = WORK / 'pose.png'
     run('xcrun', 'simctl', 'io', udid, 'screenshot', f'--display={display}', str(png))
@@ -210,33 +195,42 @@ def wait_for_pose(udid, pose):
     time.sleep(3)  # the screens settle
 
 
-def capture_duo(xctestrun, locales, rooms):
-    udid = simulator('PB Store Duo', 'com.apple.CoreSimulator.SimDeviceType.iPhone-Duo')
+def capture_ios(xctestrun, target, locales, rooms):
+    if target == 'duo':
+        udid = simulator('PB Store Duo', 'com.apple.CoreSimulator.SimDeviceType.iPhone-Duo')
+    else:
+        udid = simulator('PB Store 6.5', 'com.apple.CoreSimulator.SimDeviceType.iPhone-14-Plus')
     for i, locale in enumerate(locales):
-        print(f'iPhone Duo, {locale}')
+        print(f'iPhone Duo, {locale}' if target == 'duo' else f'iOS 6.5", {locale}')
         room = rooms[locale]
-        env = {'LISTING_LOCALE': locale, 'LISTING_ROOM': room.label}
-        inner = ['testGamePage'] + (['testTinyTrack'] if i == 0 else [])
+        tests = ['testGamePage'] + (['testTinyTrack'] if i == 0 else [])
+        poses = [None]
+        if target == 'duo':
+            # Start on the active screen so each language needs only one fold.
+            poses = ['open', 'folded'] if settled_pose(udid) == 'open' else ['folded', 'open']
 
-        def cover():
-            wait_for_pose(udid, 'folded')
+        shots = {}
+        for pose in poses:
+            env = {'LISTING_LOCALE': locale, 'LISTING_ROOM': room.label}
+            display = None
+            if pose:
+                wait_for_pose(udid, pose)
+                env['DUO_POSE'] = pose
+                display = 'primary' if pose == 'folded' else 'primary-1'
+
             room.up()
-            return {'cover-home': ios_tests(xctestrun, udid, ['testHomeNearby'], {**env, 'DUO_POSE': 'folded'},
-                                            'primary')['home-nearby']}
+            home = ios_tests(xctestrun, udid, ['testHomeNearby'], env, display)
+            if pose == 'folded':
+                shots['cover-home'] = home['home-nearby']
+                continue
+            shots.update(home)
+            room.down()  # Keep the room out of the background of the game sheet.
+            shots.update(ios_tests(xctestrun, udid, tests, env, display))
 
-        def open_():
-            wait_for_pose(udid, 'open')
-            room.up()
-            shots = ios_tests(xctestrun, udid, ['testHomeNearby'], {**env, 'DUO_POSE': 'open'}, 'primary-1')
-            room.down()
-            return shots | ios_tests(xctestrun, udid, inner, {**env, 'DUO_POSE': 'open'}, 'primary-1')
-
-        # Whichever pose it's in first, so one press covers both.
-        shots = open_() | cover() if settled_pose(udid) == 'open' else cover() | open_()
         room.down()
         for shot, png in shots.items():
-            write('duo', locale, shot, png)
-        if i: copy_shot('duo', 'tiny-track', locales[0], locale)
+            write(target, locale, shot, png)
+        if i: copy_shot(target, 'tiny-track', locales[0], locale)
 
 
 # ---- Android -----------------------------------------------------------------------
@@ -283,6 +277,8 @@ def capture_android(locales, rooms):
             time.sleep(2)
         run(*adb, 'shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1')
         run(*adb, 'shell', 'am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS')
+        # Compile the QR decoder only for the running emulator.
+        abi = run(*adb, 'shell', 'getprop', 'ro.product.cpu.abi').strip()
         for i, locale in enumerate(locales):
             print(f'Android, {locale}')
             room = rooms[locale]
@@ -292,7 +288,8 @@ def capture_android(locales, rooms):
             arg = '-Pandroid.testInstrumentationRunnerArguments.'
             log = WORK / f'android-{locale}.log'
             with open(log, 'w') as f:
-                result = subprocess.run(['./gradlew', ':app:connectedInstrumentedAndroidTest',
+                result = subprocess.run(['./gradlew', f'-Pandroid.injected.build.abi={abi}',
+                                         ':app:connectedInstrumentedAndroidTest',
                                          arg + 'class=games.paperballoon.controller.ListingScreenshotTest',
                                          arg + 'listingShots=' + ','.join(shots), arg + 'listingLocale=' + locale,
                                          arg + 'listingRoomCode=' + room.up(),
@@ -313,6 +310,7 @@ def capture_android(locales, rooms):
 
 
 def main():
+    global WORK
     sys.stdout.reconfigure(line_buffering=True)  # progress shows when piped, too
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('targets', nargs='*', choices=['ios', 'duo', 'android'], help='default: all three')
@@ -320,12 +318,16 @@ def main():
     args = parser.parse_args()
     targets = args.targets or ['ios', 'duo', 'android']
     locales = args.locales.split(',')
+    if not set(locales) <= ROOM_LABEL.keys():
+        parser.error('--locales must be a comma-separated list of ' + ', '.join(ROOM_LABEL))
     rooms = {locale: NearbyRoom(ROOM_LABEL[locale]) for locale in locales}
+    # Create this only for an actual capture. Keep logs available if a test fails.
+    WORK = Path(tempfile.mkdtemp(prefix='store-screenshots-'))
     try:
         if {'ios', 'duo'} & set(targets):
             xctestrun = build_ios()
-            if 'ios' in targets: capture_ios(xctestrun, locales, rooms)
-            if 'duo' in targets: capture_duo(xctestrun, locales, rooms)
+            for target in ('ios', 'duo'):
+                if target in targets: capture_ios(xctestrun, target, locales, rooms)
         if 'android' in targets: capture_android(locales, rooms)
     finally:
         for room in rooms.values(): room.down()
