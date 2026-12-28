@@ -31,7 +31,6 @@ import androidx.camera.lifecycle.awaitInstance
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -61,18 +60,17 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size as GeometrySize
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
@@ -278,6 +276,21 @@ internal fun ScanScreen(games: List<Game>, onFinish: (QRScanResult) -> Unit) {
   }
 }
 
+internal fun roomCodeReader() = BarcodeReader(
+  BarcodeReader.Options(
+    formats = setOf(BarcodeReader.Format.QR_CODE),
+    // The extra passes mostly cost time on frames the plain pass can't decode
+    // anyway: tryHarder finds small codes scanned from across the couch,
+    // tryInvert light-on-dark codes from dark-themed games, tryDownscale
+    // oversized close-ups.
+    tryHarder = true,
+    tryInvert = true,
+    tryDownscale = true,
+    // Raw payload exactly as encoded — what JoinResolver expects.
+    textMode = BarcodeReader.TextMode.PLAIN,
+  ),
+)
+
 // The camera side, isolated so use-case/analyzer lifecycle stays in one place.
 @Composable
 private fun CameraPreview(onQr: (List<String>) -> Unit, onUnavailable: () -> Unit) {
@@ -312,20 +325,7 @@ private fun CameraPreview(onQr: (List<String>) -> Unit, onUnavailable: () -> Uni
     // the scan rate instead of queueing work.
     val decodeExecutor = Executors.newSingleThreadExecutor()
     val mainExecutor = ContextCompat.getMainExecutor(context)
-    val reader = BarcodeReader(
-      BarcodeReader.Options(
-        formats = setOf(BarcodeReader.Format.QR_CODE),
-        // The extra passes mostly cost time on frames the plain pass can't decode
-        // anyway: tryHarder finds small codes scanned from across the couch,
-        // tryInvert light-on-dark codes from dark-themed games, tryDownscale
-        // oversized close-ups.
-        tryHarder = true,
-        tryInvert = true,
-        tryDownscale = true,
-        // Raw payload exactly as encoded — what JoinResolver expects.
-        textMode = BarcodeReader.TextMode.PLAIN,
-      ),
-    )
+    val reader = roomCodeReader()
     // Single-arg setSurfaceProvider: CameraX drives the provider on the main thread,
     // which is what CameraPreviewView's state machine assumes.
     val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView) }
@@ -420,29 +420,25 @@ private fun applyCenterMeteringRegions(camera: Camera) {
   }
 }
 
-// Dim everything except a centered rounded window, with a white outline. The
-// clear-out needs its own layer (Offscreen) or BlendMode.Clear punches through
-// to the app background instead of this Canvas's scrim.
+// A hole in the scrim keeps the camera visible without a full-screen offscreen layer.
 @Composable
 private fun ViewfinderOverlay(modifier: Modifier = Modifier) {
-  Canvas(modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)) {
+  Spacer(modifier.drawWithCache {
     val side = size.minDimension * 0.66f
     val topLeft = Offset((size.width - side) / 2f, (size.height - side) / 2f - size.height * 0.06f)
     val corner = CornerRadius(28.dp.toPx())
-    drawRect(Color.Black.copy(alpha = 0.45f))
-    drawRoundRect(
-      color = Color.Transparent,
-      topLeft = topLeft,
-      size = GeometrySize(side, side),
-      cornerRadius = corner,
-      blendMode = BlendMode.Clear,
-    )
-    drawPath(
-      Path().apply { addRoundRect(RoundRect(Rect(topLeft, GeometrySize(side, side)), corner)) },
-      color = Color.White.copy(alpha = 0.9f),
-      style = Stroke(width = 2.dp.toPx()),
-    )
-  }
+    val windowSize = GeometrySize(side, side)
+    val scrim = Path().apply {
+      fillType = PathFillType.EvenOdd
+      addRect(Rect(Offset.Zero, size))
+      addRoundRect(RoundRect(Rect(topLeft, windowSize), corner))
+    }
+    val outline = Stroke(width = 2.dp.toPx())
+    onDrawBehind {
+      drawPath(scrim, Color.Black.copy(alpha = 0.45f))
+      drawRoundRect(Color.White.copy(alpha = 0.9f), topLeft, windowSize, corner, style = outline)
+    }
+  })
 }
 
 // Camera denied (maybe permanently). The screen still earns its keep: explain,

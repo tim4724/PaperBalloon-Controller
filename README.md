@@ -128,8 +128,11 @@ renaming or removing a fixture or source file, rerun `xcodegen generate`
 from `ios/`.
 
 The [scanner cases](tests/qr-scan.json) feed decoded QR values to both apps.
-Each step represents a camera frame or a user action. To check the camera
-itself, scan a room QR on a phone, then reopen the scanner and switch to
+Each step represents a camera frame or a user action. Android's
+`QRDecoderTest` also sends a room QR image through the packaged native
+decoder in normal and inverted colors, including a quarter turn.
+
+To check the camera itself, scan a room QR on a phone, then reopen the scanner and switch to
 manual entry. The keyboard should stay open even if the QR remains in view.
 
 The full PaperBalloon scheme also runs the UI tests. They pass
