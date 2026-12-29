@@ -73,7 +73,7 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
   // here, above the destroyed GameHost entry).
   var gameEndBanner by remember { mutableStateOf<String?>(null) }
   // Home's room cards, kept here for the same reason: they must survive the Main entry
-  // being disposed under a game host (iOS: MainScreen's @State).
+  // being disposed under a game host (iOS: AppRouter).
   val homeRoomPoll = remember { HomeRoomPoll() }
   // Auto-dismiss lives HERE, not in the banner composable: pushing GameHost disposes
   // the Main entry (cancelling any view-scoped timer) without clearing the state, and
@@ -148,7 +148,11 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
   // An external App Link routes through MainScreen (which owns the join).
   // Pop back to Main first so it's the active entry and can handle it.
   LaunchedEffect(deepLink) {
-    if (deepLink != null) while (backStack.size > 1) backStack.removeLastOrNull()
+    if (deepLink != null) {
+      val leftGame = backStack.any { it is GameHost }
+      while (backStack.size > 1) backStack.removeLastOrNull()
+      if (leftGame) homeRoomPoll.offerRejoin()
+    }
   }
 
   NavDisplay(
@@ -246,7 +250,10 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
           allowedHosts = key.allowedHosts,
           onBarIcons = { gameBars = it },
           onLandscape = { if (backStack.lastOrNull() == key) landscapeHost = if (it) key else null },
-          onLeave = { pop(key) },
+          onLeave = {
+            pop(key)
+            homeRoomPoll.offerRejoin()
+          },
           // Back home like leave(), plus a banner in the rejoin slot — the player didn't
           // choose to leave, so silence would read as a crash. (A load failure isn't a
           // session end: the host shows a retry overlay in place, not a pop.)
@@ -260,6 +267,7 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
               "replaced" -> {}
               else -> RecentRoomStore.end()
             }
+            homeRoomPoll.offerRejoin()
             gameEndBanner = resources.getString(gameEndMessage(reason))
           },
         )

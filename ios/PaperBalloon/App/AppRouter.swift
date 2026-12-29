@@ -31,6 +31,8 @@ enum Route: Hashable {
     /// the link (FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY in MainActivity).
     var deepLinkIsRepeat = false
     let messages = MessageCenter()
+    /// Home's room cards. Here, not in MainScreen, so a game's exit can reach them.
+    let homeRoomPoll = HomeRoomPoll()
 
     private static let lastLinkKey = "clip.lastLink"
 
@@ -142,6 +144,7 @@ struct RootView: View {
                     deepLink: router.pendingDeepLink,
                     deepLinkIsRepeat: router.deepLinkIsRepeat,
                     isTopVisible: router.path.isEmpty,
+                    poll: router.homeRoomPoll,
                     onDeepLinkConsumed: { router.consumeDeepLink() },
                     onJoin: router.join,
                     // A privacy/imprint link opens the in-app doc viewer over Main,
@@ -196,6 +199,8 @@ struct RootView: View {
             let previous = oldPath.first(where: isGame)
             let game = path.first(where: isGame)
             if previous != nil, previous != game { RecentRoomStore.leave() }
+            // Here because a swipe back pops the path without going through the router.
+            if previous != nil, game == nil { router.homeRoomPoll.offerRejoin() }
             if game != nil { RecentRoomStore.enter() }
             UIApplication.shared.isIdleTimerDisabled = game != nil
             if game == nil {

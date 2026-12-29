@@ -162,6 +162,57 @@ import XCTest
         await fulfillment(of: [expectation(for: back, evaluatedWith: nil)], timeout: 3)
     }
 
+    func testLeavingALoadedGameOffersRejoinBeforeTheRelayAnswers() async {
+        let url = "https://demo.paperballoon.games/ABCDEF"
+        var answer = RoomLookup.error
+        var calls = 0
+        let poll = HomeRoomPoll { _ in calls += 1; return answer }
+        defer {
+            poll.pause()
+            // Un-ends the code for other tests.
+            RecentRoomStore.remember(game: .syntheticLauncher, joinUrl: url, roomCode: "ABCDEF")
+            RecentRoomStore.clear()
+        }
+        // Each update after a pause probes again, like a return to home.
+        func probe(_ next: RoomLookup) async {
+            answer = next
+            let before = calls
+            poll.pause()
+            poll.update([NearbyAdvert(label: "TV", code: "ABCDEF", relayed: false)])
+            let probed = NSPredicate { _, _ in calls == before + 1 }
+            await fulfillment(of: [expectation(for: probed, evaluatedWith: nil)], timeout: 3)
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        // The page never loaded: only the relay can say the room is there.
+        RecentRoomStore.remember(game: .syntheticLauncher, joinUrl: url, roomCode: "ABCDEF")
+        poll.offerRejoin()
+        XCTAssertNil(poll.rejoin)
+
+        RecentRoomStore.putTitle("Demo")
+        poll.offerRejoin()
+        XCTAssertEqual(poll.rejoin?.roomCode, "ABCDEF")
+        await probe(.error)
+        XCTAssertEqual(poll.rejoin?.roomCode, "ABCDEF")
+        // The first count can still include the player who left, a later one can't.
+        let full = RoomLookup.found(url: url, clients: 4, maxClients: 4)
+        await probe(full)
+        XCTAssertEqual(poll.rejoin?.roomCode, "ABCDEF")
+        // That benefit of the doubt is the leaver's alone, not a seat for anyone nearby.
+        XCTAssertTrue(poll.rooms(games: []).isEmpty)
+        await probe(full)
+        XCTAssertNil(poll.rejoin)
+
+        poll.offerRejoin()
+        await probe(.notFound)
+        XCTAssertNil(poll.rejoin)
+
+        RecentRoomStore.remember(game: .syntheticLauncher, joinUrl: url, roomCode: "ABCDEF")
+        RecentRoomStore.putTitle("Demo")
+        RecentRoomStore.end()
+        poll.offerRejoin()
+        XCTAssertNil(poll.rejoin)
+    }
+
     func testDiscoveryChangesShareOutstandingAndFreshAnswers() async {
         let started = expectation(description: "first lookup started")
         var release: CheckedContinuation<Void, Never>?

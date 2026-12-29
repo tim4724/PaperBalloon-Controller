@@ -12,6 +12,11 @@ import Observation
     private var answers: [String: RoomLookup] = [:]
     private var held: [NearbyAdvert] = []
     private var recent: RecentRoom?
+    /// The room the player just left, known open until the relay says otherwise.
+    private var justLeft: String?
+    /// The page closes only after the pop animation, so the first count can still hold
+    /// the player's own seat.
+    @ObservationIgnored private var ownSeatCounted = false
     @ObservationIgnored private var pausedAt: Date?
 
     init(membershipInterval: Duration = roomPollInterval,
@@ -28,7 +33,8 @@ import Observation
     // An ended room leaves on the first frame back, before `update` runs.
     var rejoin: RecentRoom? {
         guard let recent, !RecentRoomStore.isEnded(recent.roomCode),
-              answers[recent.roomCode]?.hasSpace == true else { return nil }
+              recent.roomCode == justLeft || answers[recent.roomCode]?.hasSpace == true
+        else { return nil }
         return recent
     }
 
@@ -37,6 +43,20 @@ import Observation
             guard !RecentRoomStore.isEnded(advert.code) else { return nil }
             return answers[advert.code].flatMap { nearbyRoom(advert, lookup: $0, games: games) }
         }
+    }
+
+    /// Call when a game hands back to home, after recording how it ended. If its page
+    /// loaded (it gave the room a title), the rejoin card needn't wait for the relay.
+    /// Without a page only a relay answer says the room exists.
+    func offerRejoin() {
+        refreshRecent()
+        justLeft = recent?.title == nil ? nil : recent?.roomCode
+        ownSeatCounted = true
+    }
+
+    private func refreshRecent() {
+        let remembered = RecentRoomStore.current().flatMap { $0.roomCode.isEmpty ? nil : $0 }
+        if recent != remembered { recent = remembered }
     }
 
     func update(_ adverts: [NearbyAdvert]) {
@@ -51,8 +71,7 @@ import Observation
             .filter { !RecentRoomStore.isEnded($0.code) }
             .sorted { $0.code < $1.code }
         if held != next { held = next }
-        let remembered = RecentRoomStore.current().flatMap { $0.roomCode.isEmpty ? nil : $0 }
-        if recent != remembered { recent = remembered }
+        refreshRecent()
         var codes = Set(held.map(\.code))
         if let recent { codes.insert(recent.roomCode) }
         for code in Set(jobs.keys).subtracting(codes) {
@@ -86,6 +105,12 @@ import Observation
     }
 
     private func apply(_ answer: RoomLookup, for code: String) {
+        // A failed request says nothing about the room just left.
+        if code == justLeft, answer != .error {
+            let full = answer != .notFound && !answer.hasSpace
+            if !full || !ownSeatCounted { justLeft = nil }
+            ownSeatCounted = false
+        }
         if answers[code] != answer { answers[code] = answer }
         guard recent?.roomCode == code else { return }
         let updated = RecentRoomStore.applyLookup(code: code, answer: answer)

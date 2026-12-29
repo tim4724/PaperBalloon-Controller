@@ -139,6 +139,56 @@ class RoomDiscoveryTest {
   }
 
   @Test
+  fun leavingALoadedGameOffersRejoinBeforeTheRelayAnswers() = runBlocking {
+    val code = "ABCDEF"
+    val url = "https://demo.paperballoon.games/$code"
+    val game = (JoinResolver.resolve(url, emptyList()) as JoinOutcome.Success).game
+    var answer: RoomLookup = RoomLookup.Error
+    val poll = HomeRoomPoll { answer }
+    // Each update after a pause probes again, like a return to home.
+    suspend fun probe(next: RoomLookup) {
+      answer = next
+      poll.pause()
+      poll.update(listOf(NearbyAdvert("TV", code, false)), this)
+      yield()
+    }
+    try {
+      // The page never loaded: only the relay can say the room is there.
+      RecentRoomStore.remember(game, url, code)
+      poll.offerRejoin()
+      assertNull(poll.rejoin)
+
+      RecentRoomStore.putTitle("Demo")
+      poll.offerRejoin()
+      assertEquals(code, poll.rejoin?.roomCode)
+      probe(RoomLookup.Error)
+      assertEquals(code, poll.rejoin?.roomCode)
+      // The first count can still include the player who left, a later one can't.
+      val full = RoomLookup.Found(url, clients = 4, maxClients = 4)
+      probe(full)
+      assertEquals(code, poll.rejoin?.roomCode)
+      // That benefit of the doubt is the leaver's alone, not a seat for anyone nearby.
+      assertTrue(poll.rooms(emptyList()).isEmpty())
+      probe(full)
+      assertNull(poll.rejoin)
+
+      poll.offerRejoin()
+      probe(RoomLookup.NotFound)
+      assertNull(poll.rejoin)
+
+      RecentRoomStore.remember(game, url, code)
+      RecentRoomStore.putTitle("Demo")
+      RecentRoomStore.end()
+      poll.offerRejoin()
+      assertNull(poll.rejoin)
+    } finally {
+      poll.pause()
+      RecentRoomStore.remember(game, url, code) // un-ends the code for other tests
+      RecentRoomStore.clear()
+    }
+  }
+
+  @Test
   fun duplicateAdvertsSharePendingAndFreshLookups() = runBlocking {
     val calls = mutableListOf<String>()
     val release = CompletableDeferred<Unit>()

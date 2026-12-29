@@ -12,6 +12,7 @@ struct MainScreen: View {
     /// proved unreliable as a task trigger here (stuck .inactive at launch), so the
     /// router's path emptiness is the signal — mirroring Android's STARTED gating.
     let isTopVisible: Bool
+    let poll: HomeRoomPoll
     let onDeepLinkConsumed: () -> Void
     let onJoin: (Game, String, String) -> Bool
     let onOpenLegalDoc: (String) -> Void
@@ -35,7 +36,6 @@ struct MainScreen: View {
     /// mDNS discovery never "completes" — it just keeps listening — so a spinner would
     /// spin forever with the TV off. Settle to a plain "not found" after a grace period.
     @State private var nearbySearchSettled = false
-    @State private var poll = HomeRoomPoll()
     @State private var profile: Profile? = ProfileStore.picked()
     // Item-based presentation: values are snapshotted into the request at
     // present time. @State read inside a sheet/cover content closure is not

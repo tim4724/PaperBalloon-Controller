@@ -28,17 +28,34 @@ internal class HomeRoomPoll(private val lookup: suspend (String) -> RoomLookup =
   private val answers = mutableStateMapOf<String, RoomLookup>()
   private var held by mutableStateOf(emptyList<NearbyAdvert>())
   private var recent by mutableStateOf<RecentRoom?>(null)
+  /** The room the player just left, known open until the relay says otherwise. */
+  private var justLeft by mutableStateOf<String?>(null)
+  /** The page closes only after the exit fade, so the first count can still hold the
+   * player's own seat. */
+  private var ownSeatCounted = false
   private var pausedAt: Long? = null
 
   // An ended room leaves on the first frame back, before [update] runs.
   val rejoin: RecentRoom?
     get() = recent?.takeIf {
-      !RecentRoomStore.isEnded(it.roomCode) && answers[it.roomCode]?.hasSpace == true
+      !RecentRoomStore.isEnded(it.roomCode) &&
+        (it.roomCode == justLeft || answers[it.roomCode]?.hasSpace == true)
     }
 
   fun rooms(games: List<Game>): List<NearbyRoom> = held.mapNotNull { advert ->
     if (RecentRoomStore.isEnded(advert.code)) return@mapNotNull null
     answers[advert.code]?.let { nearbyRoom(advert, it, games) }
+  }
+
+  /**
+   * Call when a game hands back to home, after recording how it ended. If its page loaded
+   * (it gave the room a title), the rejoin card needn't wait for the relay. Without a
+   * page only a relay answer says the room exists.
+   */
+  fun offerRejoin() {
+    recent = RecentRoomStore.current()?.takeIf { it.roomCode.isNotEmpty() }
+    justLeft = recent?.takeIf { it.title != null }?.roomCode
+    ownSeatCounted = true
   }
 
   /** Return true while a held advert or remembered room could expire without a discovery event. */
@@ -60,6 +77,12 @@ internal class HomeRoomPoll(private val lookup: suspend (String) -> RoomLookup =
         while (true) {
           val answer = lookup(code)
           ensureActive()
+          // A failed request says nothing about the room just left.
+          if (code == justLeft && answer != RoomLookup.Error) {
+            val full = answer is RoomLookup.Found && !answer.hasSpace
+            if (!full || !ownSeatCounted) justLeft = null
+            ownSeatCounted = false
+          }
           answers[code] = answer
           if (recent?.roomCode == code) recent = RecentRoomStore.applyLookup(code, answer)
           delay(ROOM_POLL_MS)
