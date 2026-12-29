@@ -83,11 +83,12 @@ struct ProfileSheet: View {
 
 // MARK: - NameField
 
-/// The name's one field, with its rules and the 🎲. `large` is `NameScreen`'s look.
+/// The name's one field, with its rules and the dice. `large` is `NameScreen`'s look.
 struct NameField: View {
     @Binding var name: String
     let focused: FocusState<Bool>.Binding
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.colorScheme) private var scheme
     var large = false
     let onSubmit: () -> Void
 
@@ -95,9 +96,10 @@ struct NameField: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            // As wide as the 🎲, so the name stands in the middle.
+            // As wide as the dice, so the name stands in the middle.
             if large { Color.clear.frame(width: 44, height: 44) }
-            TextField(verticalSizeClass == .compact ? String(localized: "Name") : "", text: $name)
+            TextField("", text: $name, prompt: large || verticalSizeClass == .compact
+                ? Text("Name").foregroundStyle(palette.onSurfaceVariant) : nil)
                 .accessibilityLabel(String(localized: "Name"))
                 .focused(focused)
                 .textInputAutocapitalization(.words)
@@ -115,23 +117,26 @@ struct NameField: View {
                     if capped != newValue { name = capped }
                 }
             // The glyph is the whole label, and a `.plain` button is tappable only
-            // where its label draws — so a bare emoji is a ~22pt target. The frame is
+            // where its label draws — so a bare glyph is a ~22pt target. The frame is
             // the touch area, not the art: Android's dice sits in an IconButton and
             // gets the 48dp minimum for free.
             Button { name = FunnyName.random() } label: {
-                Text("🎲")
-                    .font(.title3)
+                Image(systemName: "die.face.5.fill")
+                    .font(.title2)
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                    .foregroundStyle(palette.onSurface)
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Generate a random name")
         }
-        .padding(.horizontal, large ? 8 : 16)
+        .padding(.horizontal, large ? 12 : 16)
         .frame(minHeight: large ? 60 : 52)
         .frame(maxWidth: .infinity)
         .background(
-            large ? palette.onSurface.opacity(0.09) : Color(uiColor: .tertiarySystemFill),
+            // At night the sheets' near-black would be a hole in the sky.
+            large ? (scheme == .dark ? palette.surfaceContainerHighest : palette.sheet) : Color(uiColor: .tertiarySystemFill),
             in: RoundedRectangle(cornerRadius: large ? 30 : 12, style: .continuous)
         )
     }

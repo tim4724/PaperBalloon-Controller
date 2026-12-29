@@ -25,7 +25,7 @@ final class IncomingJoinLinkTests: XCTestCase {
 
     @MainActor func testRouterRejectsJoinsWhileLinkIsPendingOrGameIsOpen() throws {
         let router = AppRouter()
-        let game = Game(id: "demo", name: "Demo", status: "live")
+        let game = Game(id: "demo", name: "Demo", status: "live", icon: "artwork/demo.png")
         let first = "https://demo.example/ABCDEF"
         let second = "https://demo.example/UVWXYZ"
         RecentRoomStore.clear()
@@ -38,7 +38,7 @@ final class IncomingJoinLinkTests: XCTestCase {
         XCTAssertTrue(router.join(game: game, roomCode: "UVWXYZ", url: second))
         XCTAssertFalse(router.join(game: game, roomCode: "ABCDEF", url: first))
         XCTAssertEqual(RecentRoomStore.current()?.joinUrl, second)
-        let params = GameHostParams(joinUrl: second, title: "Demo", allowedHosts: [])
+        let params = GameHostParams(joinUrl: second, title: "Demo", icon: "artwork/demo.png", allowedHosts: [])
         XCTAssertEqual(router.path, [ProfileStore.picked() == nil ? .chooseName(params) : .gameHost(params)])
     }
 }

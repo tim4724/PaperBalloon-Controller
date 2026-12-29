@@ -33,20 +33,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import games.paperballoon.controller.R
 import games.paperballoon.controller.data.FunnyName
 import games.paperballoon.controller.data.Profile
 import games.paperballoon.controller.theme.DisplayFont
+import games.paperballoon.controller.theme.isDark
 import games.paperballoon.controller.ui.components.KeyboardSheet
 
 /** Below this window height the keyboard leaves too little room to stack — see [ProfileSheet]. */
@@ -132,7 +139,7 @@ fun ProfileSheet(
   }
 }
 
-/** The name's one field, with its rules and the 🎲. [large] is [NameScreen]'s look. */
+/** The name's one field, with its rules and the dice. [large] is [NameScreen]'s look. */
 @Composable
 internal fun NameField(
   name: TextFieldValue,
@@ -144,23 +151,40 @@ internal fun NameField(
   val label = stringResource(R.string.name)
   val scheme = MaterialTheme.colorScheme
   val centered = MaterialTheme.typography.headlineSmall.copy(fontFamily = DisplayFont, textAlign = TextAlign.Center)
+  // At night the cards' near-black would be a hole in the sky.
+  val field = if (scheme.isDark) scheme.surfaceContainerHighest else scheme.surfaceContainerLow
   OutlinedTextField(
     value = name,
     onValueChange = { if (it.text.length <= 16) onName(it) },
     singleLine = true,
     textStyle = if (large) centered else LocalTextStyle.current,
     placeholder = {
-      if (LocalWindowInfo.current.containerDpSize.height < COMPACT_HEIGHT_BREAKPOINT) {
-        Text(label, Modifier.fillMaxWidth(), style = if (large) centered else LocalTextStyle.current)
+      if (!large && LocalWindowInfo.current.containerDpSize.height < COMPACT_HEIGHT_BREAKPOINT) {
+        Text(label, Modifier.fillMaxWidth())
       }
     },
-    // As wide as the 🎲, so the name stands in the middle.
-    leadingIcon = if (large) { { Spacer(Modifier.size(48.dp)) } } else null,
+    // A centred field's cursor would stand in the middle of a placeholder. As the empty
+    // field's own text, the label has the cursor in front of it.
+    visualTransformation = if (large && name.text.isEmpty()) {
+      VisualTransformation {
+        TransformedText(
+          AnnotatedString(label, SpanStyle(color = scheme.onSurfaceVariant)),
+          object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = 0
+            override fun transformedToOriginal(offset: Int) = 0
+          },
+        )
+      }
+    } else {
+      VisualTransformation.None
+    },
+    // As wide as the dice and its margin, so the name stands in the middle.
+    leadingIcon = if (large) { { Spacer(Modifier.size(56.dp)) } } else null,
     shape = if (large) CircleShape else OutlinedTextFieldDefaults.shape,
     colors = if (large) {
       OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = scheme.onSurface.copy(alpha = 0.09f),
-        unfocusedContainerColor = scheme.onSurface.copy(alpha = 0.09f),
+        focusedContainerColor = field,
+        unfocusedContainerColor = field,
         focusedBorderColor = Color.Transparent,
         unfocusedBorderColor = Color.Transparent,
         cursorColor = scheme.tertiary,
@@ -180,13 +204,16 @@ internal fun NameField(
       IconButton(onClick = {
         val random = FunnyName.random()
         onName(TextFieldValue(random, TextRange(random.length)))
-      }) {
-        val action = stringResource(R.string.random_name)
-        Text("🎲", Modifier.clearAndSetSemantics { contentDescription = action })
+      }, modifier = Modifier.padding(end = if (large) 8.dp else 0.dp)) {
+        Icon(painterResource(R.drawable.ic_dice), contentDescription = stringResource(R.string.random_name))
       }
     },
-    // Compact layouts omit the title, so the field names itself.
-    modifier = modifier.semantics { contentDescription = label },
+    // Not every layout has a title, so the field names itself.
+    modifier = modifier.semantics {
+      contentDescription = label
+      // What is typed, not the label the empty field shows.
+      editableText = name.annotatedString
+    },
   )
 }
 

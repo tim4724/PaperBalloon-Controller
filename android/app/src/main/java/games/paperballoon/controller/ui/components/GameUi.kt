@@ -38,6 +38,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import games.paperballoon.controller.R
 import games.paperballoon.controller.data.Game
@@ -123,18 +124,18 @@ fun deviceName(platform: String?): String? = when (platform) {
  * so a plate underneath would only show as a ring around a frame.
  */
 @Composable
-fun GameIcon(game: Game) {
-  val bitmap = rememberArt(game.icon)?.image
+fun GameIcon(icon: String?, size: Dp = 48.dp) {
+  val bitmap = rememberArt(icon)?.image
   if (bitmap != null) {
     Image(
       bitmap,
       contentDescription = null,
-      Modifier.size(48.dp).clip(RoundedCornerShape(12.dp)),
+      Modifier.size(size).clip(RoundedCornerShape(size / 4)),
       contentScale = ContentScale.Fit,
     )
   } else {
-    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-      Icon(painterResource(R.drawable.ic_tv), contentDescription = null, Modifier.size(34.dp))
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+      Icon(painterResource(R.drawable.ic_tv), contentDescription = null, Modifier.size(size * 0.7f))
     }
   }
 }

@@ -8,6 +8,8 @@ import StoreKit
 struct GameHostParams: Hashable {
     let joinUrl: String
     let title: String
+    /// The manifest icon, for the name screen.
+    let icon: String?
     let allowedHosts: [String]
 }
 
@@ -55,7 +57,7 @@ enum Route: Hashable {
     func join(game: Game, roomCode: String, url: String) -> Bool {
         guard path.isEmpty, pendingDeepLink == nil else { return false }
         RecentRoomStore.remember(game: game, joinUrl: url, roomCode: roomCode)
-        let params = GameHostParams(joinUrl: url, title: game.name, allowedHosts: game.hosts)
+        let params = GameHostParams(joinUrl: url, title: game.name, icon: game.icon, allowedHosts: game.hosts)
         // Keep the idle timer and App Clip offer tied to actual gameplay.
         path.append(ProfileStore.picked() == nil ? .chooseName(params) : .gameHost(params))
         return true
@@ -155,7 +157,7 @@ struct RootView: View {
                 .navigationDestination(for: Route.self) { route in
                     switch route {
                     case .chooseName(let params):
-                        NameScreen { profile in
+                        NameScreen(game: params.title, icon: params.icon) { profile in
                             guard router.path.last == route else { return }
                             ProfileStore.save(profile)
                             // Replace name entry so leaving the game returns directly home.

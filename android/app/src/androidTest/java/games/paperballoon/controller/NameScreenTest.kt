@@ -2,6 +2,7 @@ package games.paperballoon.controller
 
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
@@ -51,9 +52,10 @@ class NameScreenTest {
   }
 
   @Test fun backGoesHomeWithoutSavingAName() {
-    val intent = Intent(Intent.ACTION_VIEW, CONTRACT_PAGE.toUri(), context, MainActivity::class.java)
+    val intent = Intent(Intent.ACTION_VIEW, "https://hexstacker.com/ABCD".toUri(), context, MainActivity::class.java)
     ActivityScenario.launch<MainActivity>(intent).use {
       awaitNameField()
+      compose.onNodeWithText("HexStacker").assertIsDisplayed()
       val field = compose.onNode(hasSetTextAction())
       field.assertTextEquals("")
       val play = compose.onNodeWithText(context.getString(R.string.join))

@@ -242,7 +242,7 @@ private fun RoomCard(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
       ) {
-        GameIcon(game)
+        GameIcon(game.icon)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
           Text(
             cardTitle(title, roomCode, onCard.copy(alpha = 0.55f)),

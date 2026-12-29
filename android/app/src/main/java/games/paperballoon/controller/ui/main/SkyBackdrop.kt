@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
@@ -210,10 +211,7 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
       drawRect(scheme.sky[0], Offset(0f, -above), Size(size.width, above + 2))
       // Below the hills' foot the activity's Surface already supplies the paper colour.
       val foot = hillsBottom.toPx()
-      drawRect(
-        Brush.verticalGradient(0f to scheme.sky[0], 0.5f to scheme.sky[1], 0.82f to scheme.sky[2], endY = foot),
-        size = Size(size.width, foot),
-      )
+      drawRect(skyBrush(scheme.sky, foot), size = Size(size.width, foot))
     }
     if (dark) {
       // On a layer of their own: the twinkle redraws them every tick, and the sky under
@@ -266,11 +264,7 @@ internal fun SkyBackdrop(scrolled: () -> Float, taps: Flow<Offset>, moving: Bool
       } else {
         drawCircle(scheme.orb, r, middle)
       }
-      translate(top = (statusTop + HILLS_TOP).toPx()) {
-        scale(size.width / 1440, HILLS_HEIGHT.toPx() / 320, pivot = Offset.Zero) {
-          HILLS.forEachIndexed { i, hill -> drawPath(hill, hills[i]) }
-        }
-      }
+      drawHills(hills, (statusTop + HILLS_TOP).toPx())
       // The foot rarely lands on a whole pixel: cover the seam where the layers show through.
       // The layer clips at its edge, so it reaches 2dp past the foot.
       drawRect(scheme.background, Offset(0f, hillsBottom.toPx() - 2), size)
@@ -375,11 +369,23 @@ private val HIDDEN_SKY_STARS = listOf(
 private val DAY_CRAFT = SkyCraft.entries.filter { !it.night }.random()
 private val NIGHT_CRAFT = SkyCraft.entries.filter { it.night }.random()
 
+/** The sky's colours down to [foot], the hills': its lightest band is what shows behind them. */
+internal fun skyBrush(sky: List<Color>, foot: Float) =
+  Brush.verticalGradient(0f to sky[0], 0.5f to sky[1], 0.82f to sky[2], endY = foot)
+
+/** The hills, back to front in [colors], [HILLS_HEIGHT] tall from [top]. */
+internal fun DrawScope.drawHills(colors: List<Color>, top: Float) =
+  translate(top = top) {
+    scale(size.width / 1440, HILLS_HEIGHT.toPx() / 320, pivot = Offset.Zero) {
+      HILLS.forEachIndexed { i, hill -> drawPath(hill, colors[i]) }
+    }
+  }
+
 // How far the sky reaches past the top of the screen, for a pull to show.
 private val SKY_ABOVE = 1000.dp
 // The hills, from the bottom of the status bar.
 private val HILLS_TOP = 126.dp
-private val HILLS_HEIGHT = 72.dp
+internal val HILLS_HEIGHT = 72.dp
 // The room the home list leaves under the header, so its first section clears the hills.
 internal val SKY_BELOW_HEADER = 78.dp
 // The sun and the moon: the middle as a fraction of the width, top dp below the status bar,
@@ -417,7 +423,7 @@ private const val TITLE_ASPECT = 6.375f
 // Made once: the fleet is drawn every frame.
 private val FLEET_PAPER = Fleet.map { ColorFilter.tint(it) }
 private val FLEET_FOLDS = FleetDeep.map { ColorFilter.tint(it) }
-internal const val SKY_BALLOON_ASPECT = 60f / 87.45f // res/drawable/sky_balloon.xml's viewport
+private const val SKY_BALLOON_ASPECT = 60f / 87.45f // res/drawable/sky_balloon.xml's viewport
 // How far a balloon bobs either way, as a share of its width.
 private const val SKY_FLEET_BOB = 0.06f
 // How far below the status bar the fleet reaches at the bottom of its bob.

@@ -78,7 +78,7 @@ struct SkyBackdrop: View {
     private static let fleet: [(width: CGFloat, end: CGFloat, top: CGFloat)] = [
         (50, 66, -47), (28, 31, -46), (17, 8, -34),
     ]
-    static let balloonAspect: CGFloat = 60 / 87.45  // SkyBalloon's viewBox
+    private static let balloonAspect: CGFloat = 60 / 87.45  // SkyBalloon's viewBox
     /// Each balloon's bob, in seconds per cycle — no two alike, so the fleet never moves as one.
     private static let bobPeriods: [Double] = [6.2, 5.1, 7.3]
     /// How far a balloon bobs either way, as a share of its width.
@@ -128,14 +128,7 @@ struct SkyBackdrop: View {
         GeometryReader { geo in
             let width = geo.size.width
             ZStack(alignment: .topLeading) {
-                LinearGradient(
-                    stops: zip(palette.sky, [0, 0.5, 0.82]).map { color, share in
-                        .init(color: color, location: (Self.above + Self.screenTop
-                              + (Self.hillsBottom - Self.screenTop) * share) / height)
-                    },
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
+                skyGradient(palette.sky, above: (Self.above + Self.screenTop) / height)
                 .frame(width: width, height: height)
                 if dark { starField(width: width) }
                 let orb = dark ? Self.moon : Self.sun
@@ -144,11 +137,9 @@ struct SkyBackdrop: View {
                 }
                 .frame(width: orb.size, height: orb.size)
                 .offset(x: orb.x * width - orb.size / 2, y: Self.above + orb.top)
-                ForEach(Hill.allCases, id: \.self) { hill in
-                    hill.fill((palette.hills + [palette.background])[hill.rawValue])
-                        .frame(width: width, height: Self.hillsBottom - Self.hillsTop)
-                        .offset(y: Self.above + Self.hillsTop)
-                }
+                Hills()
+                    .frame(width: width, height: Self.hillsBottom - Self.hillsTop)
+                    .offset(y: Self.above + Self.hillsTop)
                 ForEach(showFleet ? Self.fleet.indices : 0..<0, id: \.self) { i in
                     let balloon = Self.fleet[i]
                     let balloonHeight = balloon.width / Self.balloonAspect
@@ -613,6 +604,28 @@ private struct Slip {
 /// `SLIP_HAPTIC`): a balloon slipping its string swells slowly.
 @MainActor private let launcherHaptics = GameHaptics(idleShutdown: true)
 private let slipHaptic = [HapticStep(primitive: .slowRise, scale: 0.5, delay: 0)]
+
+/// The sky's colours down to the hills' foot: its lightest band is what shows behind them.
+/// `above` is the share of the height that lies past the top of the screen.
+func skyGradient(_ sky: [Color], above: CGFloat = 0) -> LinearGradient {
+    LinearGradient(
+        stops: zip(sky, [0, 0.5, 0.82]).map { .init(color: $0, location: above + (1 - above) * $1) },
+        startPoint: .top,
+        endPoint: .bottom
+    )
+}
+
+struct Hills: View {
+    @Environment(\.pbPalette) private var palette
+
+    var body: some View {
+        ZStack {
+            ForEach(Hill.allCases, id: \.self) { hill in
+                hill.fill((palette.hills + [palette.background])[hill.rawValue])
+            }
+        }
+    }
+}
 
 /// The hills, back to front, each a curve across the site's 1440×320 landscape, stretched to
 /// fit (Android: SkyBackdrop.kt `HILLS`).

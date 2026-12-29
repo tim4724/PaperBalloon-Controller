@@ -18,6 +18,8 @@ data class WebDoc(val url: String) : NavKey, Serializable
 data class GameHost(
   val joinUrl: String,
   val title: String,
+  // The manifest icon, for the name screen.
+  val icon: String?,
   // Domains (subdomains included) the in-game WebView may navigate to; everything
   // else is bounced to the browser. The launcher's own domain is always added by
   // the host screen. This is the trust boundary for relay-supplied URLs.

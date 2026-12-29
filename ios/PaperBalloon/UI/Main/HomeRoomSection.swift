@@ -146,7 +146,7 @@ private struct RoomCard: View {
 
     private var row: some View {
         HStack(spacing: 14) {
-            GameIcon(game: game)
+            GameIcon(icon: game.icon)
             VStack(alignment: .leading, spacing: 2) {
                 cardTitle(title, roomCode,
                           codeColor: palette.onSurface.opacity(0.55))

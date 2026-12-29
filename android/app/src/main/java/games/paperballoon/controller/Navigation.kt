@@ -182,7 +182,7 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
             val accepted = backStack.lastOrNull() == Main && pendingDeepLink() == null
             if (accepted) {
               RecentRoomStore.remember(target.game, target.joinUrl, target.roomCode)
-              push(GameHost(target.joinUrl, target.game.name, target.game.hosts, UUID.randomUUID().toString()))
+              push(GameHost(target.joinUrl, target.game.name, target.game.icon, target.game.hosts, UUID.randomUUID().toString()))
             }
             accepted
           },
@@ -236,6 +236,8 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
         var named by remember { mutableStateOf(ProfileStore.picked(context) != null) }
         if (!named) {
           NameScreen(
+            game = key.title,
+            icon = key.icon,
             onPlay = {
               ProfileStore.save(context, it)
               named = true

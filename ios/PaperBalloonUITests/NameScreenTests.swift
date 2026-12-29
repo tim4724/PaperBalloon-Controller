@@ -4,6 +4,11 @@ import XCTest
 final class NameScreenTests: XCTestCase {
     private let app = XCUIApplication()
     private var field: XCUIElement { app.textFields["Name"] }
+    /// An empty field reports its placeholder as its value.
+    private var typed: String {
+        let value = field.value as? String ?? ""
+        return value == field.placeholderValue ? "" : value
+    }
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -15,15 +20,16 @@ final class NameScreenTests: XCTestCase {
         app.launch()
         XCTAssertTrue(field.waitForExistence(timeout: 15))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10))
-        XCTAssertEqual(field.value as? String ?? "", "")
+        XCTAssertEqual(typed, "")
         XCTAssertFalse(app.buttons["Play"].isEnabled)
+        XCTAssertTrue(app.staticTexts["Paper Balloon"].exists, "The game's name")
     }
 
     func testDiceEnablesPlayAfterBlankInput() {
         app.typeText("   ")
         XCTAssertFalse(app.buttons["Play"].isEnabled)
         app.buttons["Generate a random name"].tap()
-        XCTAssertFalse((field.value as? String ?? "").trimmingCharacters(in: .whitespaces).isEmpty)
+        XCTAssertFalse(typed.trimmingCharacters(in: .whitespaces).isEmpty)
         XCTAssertTrue(app.buttons["Play"].isEnabled)
     }
 
@@ -52,6 +58,6 @@ final class NameScreenTests: XCTestCase {
         XCTAssertFalse(app.webViews.firstMatch.exists)
         app.buttons["Name"].firstMatch.tap()
         XCTAssertTrue(field.waitForExistence(timeout: 5))
-        XCTAssertEqual(field.value as? String ?? "", "")
+        XCTAssertEqual(typed, "")
     }
 }

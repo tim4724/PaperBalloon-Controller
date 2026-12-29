@@ -293,14 +293,16 @@ struct GameArt: View {
 /// clipped to it: icons ship in their own app-icon frame (rounded square, own backdrop),
 /// so a plate underneath would only show as a ring around a frame.
 struct GameIcon: View {
-    let game: Game
+    let icon: String?
+    let size: CGFloat
 
     @State private var image: UIImage?
     @Environment(\.pbPalette) private var palette
 
-    init(game: Game) {
-        self.game = game
-        if let icon = game.icon {
+    init(icon: String?, size: CGFloat = 48) {
+        self.icon = icon
+        self.size = size
+        if let icon {
             _image = State(initialValue: ArtCache.cached(forArt: icon))
         }
     }
@@ -311,21 +313,21 @@ struct GameIcon: View {
                 Image(uiImage: image)
                     .resizable()
                     .scaledToFit()
-                    .frame(width: 48, height: 48)
-                    .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                    .frame(width: size, height: size)
+                    .clipShape(RoundedRectangle(cornerRadius: size / 4, style: .continuous))
             } else {
                 Image(systemName: "tv")
-                    .font(.system(size: 26))
+                    .font(.system(size: size * 0.54))
                     .foregroundStyle(palette.onSurface)
-                    .frame(width: 48, height: 48)
+                    .frame(width: size, height: size)
             }
         }
         .accessibilityHidden(true)
         // Re-read on every icon change: a card slot can switch games under the same view
         // (the rejoin card going from one room to another), and keeping a loaded image
         // would show the previous game's icon.
-        .task(id: game.icon) {
-            guard let icon = game.icon else { image = nil; return }
+        .task(id: icon) {
+            guard let icon else { image = nil; return }
             image = ArtCache.cached(forArt: icon)
             guard image == nil else { return }
             let loaded = await ArtCache.uiImage(forArt: icon)
