@@ -15,7 +15,7 @@
         "androidtv": "https://play.google.com/store/apps/details?id=com.couchgames.stacker"
       },
       "art": "/assets/artwork/hexstacker-16x9-v3-1280.webp",
-      "icon": "/assets/artwork/hexstacker-icon-v3.png",
+      "icon": "/assets/artwork/hexstacker-icon-v4.webp",
       "video": "https://hexstacker.com/artwork/trailer.mp4?v=3",
       "accentColor": "#FF6B6B",
       "controllerBaseUrl": "https://hexstacker.com",
@@ -38,7 +38,7 @@
         "androidtv": "https://play.google.com/store/apps/details?id=games.paperballoon.tinytrack"
       },
       "art": "/assets/artwork/tinytrack-16x9-v10-1280.webp",
-      "icon": "/assets/artwork/tinytrack-icon-v7.png",
+      "icon": "/assets/artwork/tinytrack-icon-v8.webp",
       "video": "https://tinytrack.paperballoon.games/assets/trailer/trailer-v5.mp4",
       "accentColor": "#4ECDC4",
       "controllerBaseUrl": "https://tinytrack.paperballoon.games",

@@ -25,7 +25,7 @@ internal object CardSamples {
     status = "live",
     accentColor = Color(0xFFFF6B6B),
     art = "artwork/hexstacker-16x9-v3-1280.webp",
-    icon = "artwork/hexstacker-icon-v3.png",
+    icon = "artwork/hexstacker-icon-v4.webp",
     controllerBaseUrl = "https://hexstacker.com",
     hosts = listOf("hexstacker.com"),
   )
