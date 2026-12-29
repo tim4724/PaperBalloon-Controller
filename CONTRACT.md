@@ -141,9 +141,12 @@ Use the shared relay for new games. Send JSON text messages as defined in the
 
 For every join, keep the code in the WebSocket path. The relay routes the socket
 before receiving `{ type: 'join', room, clientId }`. You can add `?instance=…` on the
-first attempt. If that instance fails or reports a missing room, retry by code
-without the hint. Only a current, unpinned 404 or `Room not found` confirms a miss.
-A 503 is inconclusive. Ignore stale replies.
+first attempt. After a connection failure, timeout, HTTP 404 or HTTP 503 on a
+pinned attempt, retry by code without the hint. A 503 never confirms a miss.
+Ignore stale replies.
+
+**Phones** must also retry a pinned `Room not found` by code. A 404 or
+`Room not found` without the hint confirms the miss (§3).
 
 Give the display and each phone its own private, unpredictable `clientId`. Reuse it
 on retries. It grants control of the slot, so keep it out of QR links, install
@@ -174,11 +177,14 @@ development. Only debug launchers accept local HTTP links.
 and publishing only if `joined.index === 0`. If assigned a guest slot, disconnect
 immediately without sending game data or `close_room`. The code has been reused.
 
+**If the relay refuses the rejoin** with `Room not found` or `Room is full`, the
+display may treat that reply as final if it used its original `created.instance`
+or no hint. With any other hint, retry by code first. Rooms stay on the
+creating instance and the relay reserves slot 0 for the host.
+
 **If the party is still running**, create a fresh room after a guest assignment,
-a confirmed miss or an unexpected 4001. Replace the old code and QR. The host's
-slot is reserved, so a display refused with `Room is full` should also start fresh
-once confirmed without an instance hint. On 4000, stop and let the replacement
-host continue.
+a confirmed loss or an unexpected 4001. Replace the old code and QR. On 4000,
+stop automatic rejoins so even a reload leaves the replacement host in control.
 
 **When the party ends**, send `{ type: 'close_room' }` before closing the socket.
 On web display exit, try to send it on `pagehide`. When a TV app goes into the
