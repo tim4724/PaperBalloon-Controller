@@ -252,10 +252,9 @@ fun MainNavigation(pendingDeepLink: () -> String?, onDeepLinkConsumed: () -> Uni
           // session end: the host shows a retry overlay in place, not a pop.)
           onGameEnd = { reason ->
             pop(key)
-            // A full room turned this player away: the relay holds no slot for them, or
-            // it would have taken them back, so drop the rejoin card. Any other end but a
-            // replace is the room being over: its cards go now, not when the relay's
-            // record catches up (10s + relay lag), which may still list it as joinable.
+            // A full room can still remember this player's slot. Clear the launcher
+            // card but let the controller keep its clientId for a later join (§6).
+            // Replacement keeps the card. Other ends suppress stale cards immediately.
             when (reason) {
               "game_full" -> RecentRoomStore.clear()
               "replaced" -> {}

@@ -21,9 +21,9 @@ third-party dependencies.
 Tests: unit tests (`cd android && ./gradlew :app:testDebugUnitTest`; iOS `PaperBalloonTests`
 in the app scheme), the store-screenshot UI tests, which double as each app's smoke test
 (`StoreScreenshotTest.kt`, `StoreScreenshotTests.swift`), and the contract UI tests
-(`ContractTest.kt`, `ContractTests.swift`), which drive the deployed contract test page
-(linked under `CONTRACT.md`'s checklist for a new game) through the real bridge. Both UI
-suites load live pages, so they need network. CI runs them from `.github/workflows/` —
+(`ContractTest.kt`, `ContractTests.swift`), which drive the deployed test page through
+the real bridge (see [Tests and versioning](CONTRACT.md#tests-and-versioning)).
+Both UI suites load live pages, so they need network. CI runs them from `.github/workflows/` —
 `checks.yml` (l10n + Android unit) on every push. The stores' screenshots come from
 `uv run tools/store_screenshots.py` on a Mac, not CI: its listing tests
 (`ListingScreenshotTest.kt`, `ListingScreenshotTests.swift`) skip unless it runs them.
