@@ -95,12 +95,12 @@ class StoreScreenshotTest {
 
   private fun walkHomeFlow(suffix: String) {
     // ---- Home: catalog, tags, join dock, profile chip ----
-    compose.waitForText("HexStacker")
+    compose.waitForText("Tiny Track")
     compose.onNodeWithText(str(R.string.nearby_searching)).assertIsDisplayed()
     screenshot("01-home-$suffix")
     compose.onNodeWithText(str(R.string.app_name)).assertIsDisplayed()
-    compose.onNodeWithText("HexStacker").assertIsDisplayed()
-    compose.onNodeWithText("Tiny Track").assertExists()
+    compose.onNodeWithText("Tiny Track").assertIsDisplayed()
+    compose.onNodeWithText("HexStacker").assertExists()
     compose.onNodeWithText("Powder").assertExists()
     compose.onAllNodesWithText(str(R.string.status_coming_soon)).assertCountEquals(1)
     compose.onNodeWithText(str(R.string.games_title)).assertIsDisplayed()
@@ -108,10 +108,10 @@ class StoreScreenshotTest {
     compose.onNodeWithText(PLAYER_NAME).assertIsDisplayed()
 
     // ---- Game info sheet: manifest copy + join actions for the live game ----
-    compose.onNodeWithText("HexStacker").performClick()
+    compose.onNodeWithText("Tiny Track").performClick()
     // Waits key on the sheet's own copy: the home card shows the players count too.
     compose.waitForText(str(R.string.play_step_scan))
-    // The numeric players chip, rendered from the manifest counts (HexStacker is 1–8).
+    // The numeric players chip, rendered from the manifest counts (Tiny Track is 1–4).
     compose.onAllNodesWithText(PLAYERS_RANGE).onFirst().assertExists()
     // The sheet carries the same join row as the home dock behind it: Scan code as text,
     // the manual entry as a keyboard icon — two of each.
@@ -186,9 +186,9 @@ class StoreScreenshotTest {
   private companion object {
     const val ROOM_CODE = "A3KX9p"
     const val SHOT_DIR = "paperballoon-screenshots"
-    // HexStacker's players chip (Game.playersRange over the manifest counts) — numerals
+    // Tiny Track's players chip (Game.playersRange over the manifest counts) — numerals
     // and an en dash, so it reads the same in every locale.
-    const val PLAYERS_RANGE = "1–8"
+    const val PLAYERS_RANGE = "1–4"
 
     // The controller's own gallery/test harness (ControllerTestHarness.js, shipped in
     // the production bundle): renders the playing screen with a stubbed connection.

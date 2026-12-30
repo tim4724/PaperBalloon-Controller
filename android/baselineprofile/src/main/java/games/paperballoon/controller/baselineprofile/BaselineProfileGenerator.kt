@@ -86,8 +86,8 @@ class BaselineProfileGenerator {
       pressHome()
       startActivityAndWait()
       // The nearby room can show the same name and push this title below the dock.
-      val hexStacker = By.res("catalog-hexstacker")
-      device.await(hexStacker, 10_000)
+      val firstGame = By.res("catalog-tinytrack")
+      device.await(firstGame, 10_000)
 
       // The nearby room's card, by the code the relay gave it, once discovery and the relay
       // lookup have placed it. Settle before the next tap: the card's arrival shifts the catalog.
@@ -96,7 +96,7 @@ class BaselineProfileGenerator {
 
       // Game info sheet, long enough for the trailer to start playing.
       val scanStep = By.text("Scan the room code it shows.")
-      device.await(hexStacker).click()
+      device.await(firstGame).click()
       device.await(scanStep)
       Thread.sleep(3_000)
       device.pressBack()
@@ -141,7 +141,7 @@ class BaselineProfileGenerator {
       )
       device.await(By.text("launcher shell"), 30_000)
       device.pressBack()
-      device.await(hexStacker, 10_000)
+      device.await(firstGame, 10_000)
 
       // Scroll the catalog down and back, which exercises art decode + draw. Two flings
       // each way, so the second hits the end and bounces (RubberBand) however long nearby

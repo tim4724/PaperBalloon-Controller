@@ -17,7 +17,7 @@ final class ContractTests: XCTestCase {
     /// The page's buttons are `buttons`, except its aria-pressed ones (the §9 and §10
     /// pickers), which WebKit exposes as `switches`.
     private var web: XCUIElement { app.webViews.firstMatch }
-    private var home: XCUIElement { app.staticTexts["HexStacker"] }
+    private var home: XCUIElement { app.staticTexts["Tiny Track"] }
 
     override func setUpWithError() throws {
         continueAfterFailure = false

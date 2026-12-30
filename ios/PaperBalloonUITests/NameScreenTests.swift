@@ -46,7 +46,7 @@ final class NameScreenTests: XCTestCase {
         let window = app.windows.firstMatch
         window.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
             .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)))
-        XCTAssertFalse(app.staticTexts["HexStacker"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.staticTexts["Tiny Track"].waitForExistence(timeout: 2))
         web.buttons["Leave"].tap()
         XCTAssertTrue(app.buttons["Sam"].firstMatch.waitForExistence(timeout: 10))
     }

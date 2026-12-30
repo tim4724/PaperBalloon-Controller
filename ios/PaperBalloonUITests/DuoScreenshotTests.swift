@@ -47,10 +47,10 @@ final class DuoScreenshotTests: XCTestCase {
         let theme = dark ? "dark" : "light"
 
         let app = launch(dark: dark)
-        XCTAssertTrue(app.staticTexts["HexStacker"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Tiny Track"].firstMatch.waitForExistence(timeout: 10))
         snap("1-home-\(theme)")
 
-        app.staticTexts["HexStacker"].firstMatch.tap()
+        app.staticTexts["Tiny Track"].firstMatch.tap()
         XCTAssertTrue(app.staticTexts["Scan the room code it shows."].waitForExistence(timeout: 5))
         Thread.sleep(forTimeInterval: 2)  // the sheet's slide-up and the trailer's first frames
         snap("2-game-sheet-\(theme)")

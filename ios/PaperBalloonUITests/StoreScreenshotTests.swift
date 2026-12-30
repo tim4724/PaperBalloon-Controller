@@ -63,10 +63,10 @@ final class StoreScreenshotTests: XCTestCase {
         app.launch()
 
         // ---- Home: catalog, tags, join dock, profile chip ----
-        XCTAssertTrue(app.staticTexts["HexStacker"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Tiny Track"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["Searching for rooms nearby…"].exists)
         snap("01-home-\(suffix)")
-        XCTAssertTrue(app.staticTexts["Tiny Track"].firstMatch.exists)
+        XCTAssertTrue(app.staticTexts["HexStacker"].firstMatch.exists)
         XCTAssertTrue(app.staticTexts["Powder"].firstMatch.exists)
         XCTAssertEqual(app.staticTexts.matching(identifier: "Coming soon").count, 1)
         XCTAssertTrue(app.staticTexts["Games"].firstMatch.exists)
@@ -74,12 +74,12 @@ final class StoreScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons[UITestProfile.name].firstMatch.exists)
 
         // ---- Game info sheet: manifest copy + join actions for the live game ----
-        app.staticTexts["HexStacker"].firstMatch.tap()
+        app.staticTexts["Tiny Track"].firstMatch.tap()
         // Waits key on the sheet's own copy: the home card shows the players count too.
         let steps = app.staticTexts["Scan the room code it shows."]
         XCTAssertTrue(steps.waitForExistence(timeout: 5))
         // The numeric players chip (Game.playersRange over the manifest counts).
-        XCTAssertTrue(app.staticTexts["1–8"].exists)
+        XCTAssertTrue(app.staticTexts["1–4"].exists)
         // Give the muted gameplay trailer time to download (first locale only — it's
         // cached after) and render real frames; cover art shows if it isn't ready.
         Thread.sleep(forTimeInterval: 4)
