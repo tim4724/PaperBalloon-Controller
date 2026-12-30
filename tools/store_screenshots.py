@@ -264,8 +264,10 @@ def capture_android(locales, rooms):
     serial = f'emulator-{port}'
     adb = [str(android_sdk / 'platform-tools/adb'), '-s', serial]
     print(f'Android: booting ci_api35 as {serial}')
+    # The Mac's GPU: the software renderer a windowless emulator picks repeats parts of a web
+    # page in the wrong place.
     emulator = subprocess.Popen([str(android_sdk / 'emulator/emulator'), '-avd', 'ci_api35', '-port', str(port), '-read-only',
-                                 '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot'],
+                                 '-gpu', 'host', '-no-window', '-no-audio', '-no-boot-anim', '-no-snapshot'],
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     try:
         # Bounded: a missing AVD or an emulator that dies at start would otherwise hang silently.
