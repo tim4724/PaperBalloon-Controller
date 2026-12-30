@@ -20,7 +20,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 from appclip_card import BALLOON, ROOT, balloon, cover, stars
 
-STEER = 0.57
+STEER = 0.33
 TILT = 24 * (STEER * 0.94 + 0.06)  # degrees: STEER in Tiny Track's protocol.js
 CONTROLLER = 'https://tinytrack.paperballoon.games/A3KX9p?scenario=playing&color=0&name=Mia'
 PHONE = (780, 360)
