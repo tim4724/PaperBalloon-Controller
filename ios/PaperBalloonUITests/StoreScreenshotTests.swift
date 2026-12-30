@@ -68,7 +68,6 @@ final class StoreScreenshotTests: XCTestCase {
         snap("01-home-\(suffix)")
         XCTAssertTrue(app.staticTexts["Tiny Track"].firstMatch.exists)
         XCTAssertTrue(app.staticTexts["Powder"].firstMatch.exists)
-        XCTAssertTrue(app.staticTexts["Beta"].firstMatch.exists)
         XCTAssertEqual(app.staticTexts.matching(identifier: "Coming soon").count, 1)
         XCTAssertTrue(app.staticTexts["Games"].firstMatch.exists)
         XCTAssertTrue(app.buttons["Scan code"].firstMatch.exists)

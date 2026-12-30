@@ -32,8 +32,8 @@ DAY_RIGGING = (ROOT / 'ios/PaperBalloon/Assets.xcassets/SkyBalloon.imageset/sky-
 CORAL, GOLD, GREEN, BLUE = (('#FF7A59', '#D94C2E'), ('#FFC247', '#E2961A'), ('#4CC790', '#239463'), ('#58B4F0', '#2A83C4'))
 
 WORDS = {
-    'en': {'phone': 'Your phone is<br>the controller', 'night': 'Made for<br>game night', 'beta': 'Beta', 'soon': 'Coming soon'},
-    'de': {'phone': 'Dein Handy ist<br>der Controller', 'night': 'Partyspiele<br>für die Couch', 'beta': 'Beta', 'soon': 'Bald verfügbar'},
+    'en': {'phone': 'Your phone is<br>the controller', 'night': 'Made for<br>game night', 'soon': 'Coming soon'},
+    'de': {'phone': 'Dein Handy ist<br>der Controller', 'night': 'Partyspiele<br>für die Couch', 'soon': 'Bald verfügbar'},
 }
 STYLE = f'''
 @font-face {{ font-family: Outfit; src: url({(ROOT / 'ios/PaperBalloon/Resources/outfit_semibold.ttf').as_uri()}); }}
@@ -116,7 +116,7 @@ def game_night(t, screen, h):
                    + fleet(BALLOON[2], (CORAL, 62, top - 14, 172, -5), (GOLD, 250, top - 70, 76, 7), (GREEN, 906, top + 30, 112, 6),
                            (BLUE, 818, top - 62, 70, -6))
                    + ''.join(poster(g, name, tag, (1080 - w) / 2, y + n * (each + gap), w) for n, (g, name, tag) in enumerate(
-                       (('hexstacker', 'HexStacker', ''), ('tinytrack', 'Tiny Track', t['beta']), ('powder', 'Powder', t['soon'])))))
+                       (('hexstacker', 'HexStacker', ''), ('tinytrack', 'Tiny Track', ''), ('powder', 'Powder', t['soon'])))))
 
 
 def feature(t, screen, h):
